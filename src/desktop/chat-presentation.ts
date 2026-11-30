@@ -6,14 +6,14 @@ export type ChatPresentation = Readonly<{
   floating: boolean;
   pending: boolean;
 }>;
-const tile: ChatPresentation = { floating: false, pending: false };
-const pending: ChatPresentation = { floating: false, pending: true };
-const floats: ChatPresentation = { floating: true, pending: false };
+const asTile: ChatPresentation = { floating: false, pending: false };
+const asPending: ChatPresentation = { floating: false, pending: true };
+const asFloating: ChatPresentation = { floating: true, pending: false };
 
 /**
  * How the desktop's lone chat is drawn: floating above the windows, as a tile,
- * or not yet (`pending`) because the member's stored placement or the shell's
- * layer is not known. A pending chat draws neither, so a pinned member's
+ * or not yet (`pending`) because the member's stored placement is not known. A
+ * pending chat draws neither, so a pinned member's
  * reload never mounts a floating frame that the tile then replaces.
  *
  * Only Grove's chat floats: the item must be the chat Gill of the surface that
@@ -26,7 +26,7 @@ export function chatPresentation({
   phone,
   inboxSurfaceId,
   placement,
-  root,
+  floats,
 }: {
   /** The desktop's only widget, if it has just one. */
   item: ChatItem | undefined;
@@ -34,20 +34,18 @@ export function chatPresentation({
   phone: boolean;
   inboxSurfaceId: string | null | undefined;
   placement: ChatPlacement | undefined;
-  /** The shell's layer above windows: `undefined` where the chat never floats. */
-  root: HTMLElement | null | undefined;
+  /** This host floats the chat; absent or false, it stays a tile. */
+  floats: boolean | undefined;
 }): ChatPresentation {
   const candidate =
     item !== undefined &&
     !editing &&
-    root !== undefined &&
+    floats === true &&
     item.gillId === "chat" &&
     inboxSurfaceId !== undefined &&
     inboxSurfaceId !== null &&
     item.surfaceId === inboxSurfaceId;
-  if (!candidate) return tile;
-  if (placement === undefined) return pending;
-  if (!phone && placement !== "floating") return tile;
-  // Floating needs the shell's layer; until it exists, draw nothing.
-  return root === null ? pending : floats;
+  if (!candidate) return asTile;
+  if (placement === undefined) return asPending;
+  return phone || placement === "floating" ? asFloating : asTile;
 }

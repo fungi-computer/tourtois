@@ -28,6 +28,7 @@ export function DesktopMenuBar({
   chatPlacement,
   onChatPlacementChange,
   onChatSlot,
+  onChatPanelSlot,
   focusedControls,
   onOpenSettings,
   onEditAvatar,
@@ -48,6 +49,8 @@ export function DesktopMenuBar({
   onChatPlacementChange?: ((placement: ChatPlacement) => void) | undefined;
   /** Receives the top bar's end slot, where the floating chat's button sits. */
   onChatSlot?: ((slot: HTMLElement | null) => void) | undefined;
+  /** Receives the bar's last slot, where the open chat panel is drawn. */
+  onChatPanelSlot?: ((slot: HTMLElement | null) => void) | undefined;
   focusedControls?: ReactNode;
   onOpenSettings: () => void;
   /** Absent when the host offers no avatar Settings. */
@@ -176,9 +179,16 @@ export function DesktopMenuBar({
         </DropdownMenu>
       ) : null}
       {onChatSlot ? (
-        <span ref={onChatSlot} className="tourtois-chat-slot" data-chat-slot />
+        <div ref={onChatSlot} className="tourtois-chat-slot" data-chat-slot />
       ) : null}
       {focusedControls}
+      {onChatPanelSlot ? (
+        <div
+          ref={onChatPanelSlot}
+          className="tourtois-chat-panel-slot"
+          data-chat-panel-slot
+        />
+      ) : null}
     </ShellMenuBar>
   );
 }

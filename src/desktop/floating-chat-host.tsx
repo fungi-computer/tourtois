@@ -27,8 +27,8 @@ export function FloatingChatHost({
   catalog,
   apps,
   mount,
-  root,
   bar,
+  panel,
   phone,
   open,
   onOpenChange,
@@ -39,8 +39,8 @@ export function FloatingChatHost({
   catalog: readonly DesktopGill[];
   apps: WorkbenchDirectory["apps"];
   mount: SurfaceMount;
-  root: HTMLElement | null;
   bar: HTMLElement | null;
+  panel: HTMLElement | null;
   phone: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -111,8 +111,8 @@ export function FloatingChatHost({
   if (!app || declaration?.view !== "surface" || !gill) return null;
   return (
     <FloatingChat
-      root={root}
       bar={bar}
+      panel={panel}
       phone={phone}
       open={open}
       onOpenChange={onOpenChange}

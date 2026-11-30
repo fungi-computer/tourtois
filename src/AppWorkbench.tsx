@@ -244,12 +244,11 @@ export function AppWorkbench({
   // controls share one state: this is their common ancestor.
   const [desktopEditing, setDesktopEditing] = useState(false);
   const appDialContainer = useLayer("popover");
-  // The floating desktop chat rides above the windows, below popovers.
-  const chromeLayer = useLayer("chrome");
   // The desktop chat floats above the windows; its button lives at the right
   // end of the top bar, drawn only while the desktop has that chat.
   const [floatingChat, setFloatingChat] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
+  const [chatPanelSlot, setChatPanelSlot] = useState<HTMLElement | null>(null);
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
   const { activeId, focus, mode, order } = layout;
@@ -941,6 +940,7 @@ export function AppWorkbench({
             : undefined
         }
         onChatSlot={unlessHeld(!floatingChat, setChatSlot)}
+        onChatPanelSlot={unlessHeld(!floatingChat, setChatPanelSlot)}
         chatPlacement={windowSession.chat}
         onChatPlacementChange={unlessHeld(phone, windowSession.setChat)}
         onRestoreLayout={
@@ -1013,8 +1013,9 @@ export function AppWorkbench({
             onOwner={receiveDesktopOwner}
             chatPlacement={windowSession.chat}
             onChatPlacementChange={windowSession.setChat}
-            floatingRoot={chromeLayer}
+            floats
             chatBar={chatSlot}
+            chatPanel={chatPanelSlot}
             inboxSurfaceId={inboxSurfaceOf(appsQuery.data)}
             readAgent={readAgentOf(appSurfaceHost)}
             chatOpen={windowSession.chatOpen}

@@ -982,8 +982,14 @@ function createFixtureHost(
       let statusAction: AppStatusActionHandler | undefined;
       const status: Pick<
         AppRoot["ui"],
-        "reportStatus" | "onStatusAction" | "reportAgentSessionSelection"
+        | "reportStatus"
+        | "onStatusAction"
+        | "reportAgentSessionSelection"
+        | "showToast"
       > = {
+        // A toast an App raises reaches the shell's own notices, as in the real
+        // host, so a proof sees what a person would.
+        showToast: (toast) => Promise.resolve(events.onToast?.(toast)),
         reportAgentSessionSelection: (selection) =>
           Promise.resolve(events.onAgentSessionSelection(selection)),
         reportStatus: (items) => {

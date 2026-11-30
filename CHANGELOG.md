@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.32.1
+
+### Patch Changes
+
+- Changes since 0.32.0:
+
+  - fix(maosaico): rank the floating chat panel through a Maosaico rank box
+  - fix(tourtois): replace the chat's layer gate with a floats flag and give the
+    panel a landmark
+  - fix(tourtois): draw the floating chat panel beside its button in the top bar
+
+- Updated dependencies
+  - @fungi.computer/maosaico@0.1.3
+  - @fungi.computer/caps@0.14.4
+
 ## 0.32.0
 
 ### Minor Changes

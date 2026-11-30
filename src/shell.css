@@ -1301,6 +1301,11 @@
   align-items: center;
   margin-inline-start: auto;
 }
+/* The panel's slot is the bar's last child. It draws nothing itself (the panel
+   is positioned against the layout), and as `contents` it adds no flex gap. */
+.tourtois-chat-panel-slot {
+  display: contents;
+}
 .tourtois-chat-slot + .tourtois-focused-controls {
   margin-inline-start: var(--spacing-xs);
 }
@@ -1311,6 +1316,9 @@
   padding: 0;
 }
 .tourtois-floating-chat {
+  /* Drawn inside the top bar (for tab order) but positioned against the
+     workbench layout; Maosaico's rank box gives it the chrome layer's rank,
+     over the windows and under menus and dialogs. */
   position: absolute;
   inset-inline-end: var(--spacing-md);
   top: calc(var(--spacing-2xl) + var(--spacing-xs));

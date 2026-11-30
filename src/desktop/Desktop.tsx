@@ -72,13 +72,15 @@ export type DesktopProps = {
    */
   chatPlacement?: ChatPlacement | undefined;
   onChatPlacementChange?: ((placement: ChatPlacement) => void) | undefined;
-  /**
-   * The shell's layer above the windows, where the floating chat rides. Without
-   * one the chat stays a tile.
-   */
-  floatingRoot?: HTMLElement | null | undefined;
+  /** This host floats the chat above the windows. Without it the chat stays a tile. */
+  floats?: boolean | undefined;
   /** The top bar's end slot, where the floating chat's button sits. */
   chatBar?: HTMLElement | null | undefined;
+  /**
+   * Where the open chat panel is drawn: the end of the top bar, after its
+   * right-hand controls, so Tab reaches the panel after them and before the windows.
+   */
+  chatPanel?: HTMLElement | null | undefined;
   /** One Agent from the host's directory, for the floating chat's Sprite and name. */
   readAgent?: ((agentId: string) => Promise<AgentRecord | null>) | undefined;
   /** The surface that holds the inbox role; only its chat floats. */
@@ -244,7 +246,7 @@ function ArrangedDesktop({
     phone: props.phone,
     inboxSurfaceId: props.inboxSurfaceId,
     placement: props.chatPlacement,
-    root: props.floatingRoot,
+    floats: props.floats,
   });
   const floatingItem = presentation.floating ? lone : undefined;
   const reportFloatingChat = props.onFloatingChat;
@@ -746,8 +748,8 @@ function ArrangedDesktop({
           catalog={catalog}
           apps={props.apps}
           mount={props.mountSurface}
-          root={props.floatingRoot ?? null}
           bar={props.chatBar ?? null}
+          panel={props.chatPanel ?? null}
           open={props.chatOpen ?? true}
           onOpenChange={props.onChatOpenChange ?? noop}
           readAgent={props.readAgent}

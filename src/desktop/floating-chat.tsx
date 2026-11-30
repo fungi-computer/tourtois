@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
-import { useLayer } from "@fungi.computer/maosaico";
+import { MaosaicoRank, useLayer } from "@fungi.computer/maosaico";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { AvatarPreview } from "../AvatarPreview.js";
 import type { AgentRecord } from "../agent-record.js";
@@ -25,12 +25,22 @@ const replySpeakMs = 4_000;
  * the chat: it sits at the right end of the shell's top bar, so a collapsed
  * chat covers nothing, and the panel opens from the top-right corner just
  * below the bar. Clicking the Sprite toggles the panel. On a phone the open
- * panel is a bottom sheet and the toggle stays in the top bar. The chat stays mounted while
- * collapsed, so nothing typed or scrolled is lost.
+ * panel is a bottom sheet and the toggle stays in the top bar. The chat stays
+ * mounted while collapsed, so nothing typed or scrolled is lost.
+ *
+ * The button and the panel are drawn inside the top bar, in that order of its
+ * visual layout: the button, the bar's right-hand controls, then the panel. So
+ * Tab reaches the panel after them and before the windows. Kept in a layer root
+ * at the end of the shell, the panel came last in the page's tab order, and Tab
+ * out of the last window then wrapped past the top bar, which left the account
+ * menu unreachable from the keyboard. Its CSS lifts it out of the bar, over the
+ * windows. Because the bar is the "Application menu bar" landmark, the panel
+ * carries a landmark of its own (a complementary region named for the Agent),
+ * so a screen reader does not read the conversation as a menu-bar item.
  */
 export function FloatingChat({
-  root,
   bar,
+  panel,
   phone,
   open,
   onOpenChange,
@@ -42,10 +52,10 @@ export function FloatingChat({
   onAction,
   children,
 }: {
-  /** The shell's chrome layer: above windows, below popovers. */
-  root: HTMLElement | null;
   /** The top bar's end slot, which holds the button. */
   bar: HTMLElement | null;
+  /** The top bar's last slot, which holds the open panel. */
+  panel: HTMLElement | null;
   phone: boolean;
   /** Whether the panel is open; the member's last choice is kept with their windows. */
   open: boolean;
@@ -90,7 +100,7 @@ export function FloatingChat({
       : status.activity;
   const panelId = useId();
   const popover = useLayer("popover");
-  if (root === null || bar === null) return null;
+  if (bar === null || panel === null) return null;
   const toggle = (
     <button
       type="button"
@@ -129,8 +139,10 @@ export function FloatingChat({
   );
   return (
     <>
+      {createPortal(toggle, bar)}
       {createPortal(
-        <div
+        <MaosaicoRank
+          layer="chrome"
           className="tourtois-floating-chat"
           data-floating-chat
           data-open={open ? "true" : "false"}
@@ -138,7 +150,8 @@ export function FloatingChat({
         >
           <section
             id={panelId}
-            aria-label="Chat"
+            role="complementary"
+            aria-label={agent?.name ?? "Chat"}
             className="tourtois-floating-chat-panel"
             hidden={!open}
           >
@@ -200,10 +213,9 @@ export function FloatingChat({
             </header>
             <div className="tourtois-floating-chat-body">{children}</div>
           </section>
-        </div>,
-        root,
+        </MaosaicoRank>,
+        panel,
       )}
-      {createPortal(toggle, bar)}
     </>
   );
 }
