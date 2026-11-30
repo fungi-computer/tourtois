@@ -1,17 +1,51 @@
+import { tileCovered } from "./tile-cover.js";
 import { useEffect, useRef, useState } from "react";
 import type { AppGillDesktopSize } from "@fungi.computer/gills";
 import { ResultState } from "@fungi.computer/caps/blocks/result-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Card } from "@fungi.computer/caps/components/card";
+import type {
+  AgentSessionSelection,
+  AppStatusAction,
+  AppStatusItem,
+} from "@fungi.computer/agar";
 
 /** The placed surface tile whose App frame the host mounts. */
 export type SurfaceTarget = Readonly<{
   itemId: string;
   surfaceId: string;
   gillId: string;
+  /**
+   * The shell draws the frame's header actions and the Agent's avatar itself,
+   * so the App leaves its own out.
+   */
+  floating?: boolean | undefined;
+  /**
+   * The chat is collapsed as it mounts, so the frame starts hidden and never
+   * counts as seen before the host's first visibility report. Read once, at
+   * mount: toggling it later hides the frame, it does not remount it.
+   */
+  hidden?: boolean | undefined;
 }>;
+/** How often a tile checks whether a window hides it completely. */
+const coverWatchMs = 500;
+
 /** A live App frame in a tile; disposing it releases the frame. */
-export type SurfaceHandle = Readonly<{ dispose: () => void | Promise<void> }>;
+export type SurfaceHandle = Readonly<{
+  dispose: () => void | Promise<void>;
+  /** Deliver a use of one of the status items the frame declared. */
+  activateStatus?: (action: AppStatusAction) => boolean | Promise<boolean>;
+  /** Tell the frame whether it can be seen; a collapsed chat is hidden. */
+  setVisibility?: (visibility: "hidden" | "visible") => void | Promise<void>;
+}>;
+/** What the frame tells the shell beyond use: its status items. */
+export type SurfaceEvents = Readonly<{
+  onStatusItems?: (items: readonly AppStatusItem[]) => void;
+  /** The Agent Session the frame selected, as the host parsed it. */
+  onAgentSession?: (selection: AgentSessionSelection | null) => void;
+  /** The live frame, or `null` once it is released. */
+  onHandle?: (handle: SurfaceHandle | null) => void;
+}>;
 /**
  * Mount the App's own frame inside `container`, with the same authority as its
  * window. Abort only while the mount is pending; afterwards call `dispose`.
@@ -26,6 +60,7 @@ export type SurfaceMount = (
    * focus report is the signal to forward.
    */
   onUse: () => void,
+  events?: SurfaceEvents,
 ) => Promise<SurfaceHandle>;
 
 /**
@@ -41,6 +76,9 @@ export function SurfaceGill({
   releaseId,
   mount,
   editing,
+  events,
+  paused = false,
+  windowsOver = false,
 }: {
   title: string;
   appName: string;
@@ -54,13 +92,57 @@ export function SurfaceGill({
   releaseId: string | null;
   mount: SurfaceMount;
   editing: boolean;
+  events?: SurfaceEvents;
+  /** The desktop is covered by windows: the tile cannot be seen. */
+  paused?: boolean | undefined;
+  /**
+   * Floating windows are open over the desktop. The tile is watched for a
+   * window that hides it completely, which counts as covering it.
+   */
+  windowsOver?: boolean | undefined;
 }) {
   const slot = useRef<HTMLDivElement>(null);
   const latest = useRef(mount);
   latest.current = mount;
+  const latestEvents = useRef(events);
+  latestEvents.current = events;
+  const latestTarget = useRef(target);
+  latestTarget.current = target;
+  // The live frame, so a covered tile can be told it is hidden.
+  const live = useRef<SurfaceHandle | null>(null);
+  const [covered, setCovered] = useState(false);
+  // A tile the desktop covers or a window hides completely cannot be seen.
+  const hiddenTile = paused || covered;
+  const latestHidden = useRef(hiddenTile);
+  latestHidden.current = hiddenTile;
+  useEffect(() => {
+    void live.current?.setVisibility?.(hiddenTile ? "hidden" : "visible");
+  }, [hiddenTile]);
+  // The tile's card, found after every render so a tile that renders late is
+  // watched as soon as it exists, not only when windows open or close.
+  const [card, setCard] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setCard(
+      slot.current?.closest<HTMLElement>(".tourtois-surface-card") ?? null,
+    );
+  });
+  useEffect(() => {
+    if (!windowsOver || !card) {
+      setCovered(false);
+      return;
+    }
+    const watch = () => {
+      setCovered(tileCovered(card));
+    };
+    watch();
+    const timer = setInterval(watch, coverWatchMs);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [windowsOver, card]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const { itemId, surfaceId, gillId } = target;
+  const { itemId, surfaceId, gillId, floating } = target;
   // The release the live frame was mounted with. A newer one swaps in at once
   // only when that loses nothing: the widget failed, or the person never used
   // it. Otherwise it waits for the person's own Update, as App windows do, for
@@ -96,27 +178,77 @@ export function SurfaceGill({
     setTouched(false);
     const abort = new AbortController();
     let handle: SurfaceHandle | undefined;
+    // This mount's reports end with it: a report still in flight from a
+    // released frame must not bring its status back.
+    let released = false;
+    // The frame launched hidden, so its first report from the host must be one.
+    const launchedHidden =
+      latestTarget.current.hidden === true || latestHidden.current;
+    const settleVisibility = async (
+      mounted: SurfaceHandle,
+      wasHidden: boolean,
+    ) => {
+      const hiddenNow = () =>
+        latestTarget.current.hidden === true || latestHidden.current;
+      if (hiddenNow()) await mounted.setVisibility?.("hidden");
+      else if (wasHidden) {
+        // Shown before the mount finished: tell the frame it was hidden, then
+        // shown, so what it holds back while hidden is released. It collapsed or
+        // was covered meanwhile? Then it stays hidden: send what is true now.
+        await mounted.setVisibility?.("hidden");
+        if (!hiddenNow()) await mounted.setVisibility?.("visible");
+      }
+    };
     latest
-      .current(node, { itemId, surfaceId, gillId }, abort.signal, () => {
-        setTouched(true);
-      })
+      .current(
+        node,
+        {
+          itemId,
+          surfaceId,
+          gillId,
+          floating,
+          hidden: latestTarget.current.hidden === true || latestHidden.current,
+        },
+        abort.signal,
+        () => {
+          setTouched(true);
+        },
+        {
+          onStatusItems: (items) => {
+            if (!released) latestEvents.current?.onStatusItems?.(items);
+          },
+          onAgentSession: (selection) => {
+            if (!released) latestEvents.current?.onAgentSession?.(selection);
+          },
+        },
+      )
       .then(
         (mounted) => {
           handle = mounted;
           if (abort.signal.aborted) void release(mounted);
+          else {
+            live.current = mounted;
+            void settleVisibility(mounted, launchedHidden);
+            latestEvents.current?.onHandle?.(mounted);
+          }
         },
         (cause: unknown) => {
           if (abort.signal.aborted) return;
           console.error("Surface Gill could not be mounted", cause);
+          latestEvents.current?.onHandle?.(null);
           setFailed(true);
         },
       );
     return () => {
-      if (handle) void release(handle);
-      else abort.abort();
+      released = true;
+      live.current = null;
+      if (handle) {
+        latestEvents.current?.onHandle?.(null);
+        void release(handle);
+      } else abort.abort();
       handle = undefined;
     };
-  }, [itemId, surfaceId, gillId, mountedRelease, attempt]);
+  }, [itemId, surfaceId, gillId, floating, mountedRelease, attempt]);
   return (
     <Card
       aria-label={`${title}, ${appName}`}

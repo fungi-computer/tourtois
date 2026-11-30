@@ -76,11 +76,7 @@ import {
   useAppWindowManager,
   type WindowEvents,
 } from "./useAppWindowManager.js";
-import {
-  useWindowSession,
-  type FocusRequest,
-  type SetupChatPlacement,
-} from "./window-session.js";
+import { useWindowSession, type FocusRequest } from "./window-session.js";
 
 import { useDirectoryCommands } from "./useDirectoryCommands.js";
 
@@ -198,6 +194,26 @@ function phoneShowDesktop(
   };
 }
 
+/** The surface that holds the inbox role, whose chat is the one that floats. */
+function inboxSurfaceOf(
+  directory:
+    { roles: Record<string, { surfaceId: string | null }> } | undefined,
+): string | null {
+  return directory?.roles.inbox?.surfaceId ?? null;
+}
+
+/** One Agent from the host's directory, where the host has one. */
+function readAgentOf(
+  host: { readAgent?: TourtoisAppSurfaceHost["readAgent"] } | null,
+) {
+  return host?.readAgent;
+}
+
+/** A control withheld while `held`, such as the Layout item the phone does not offer. */
+function unlessHeld<Value>(held: boolean, value: Value): Value | undefined {
+  return held ? undefined : value;
+}
+
 export function AppWorkbench({
   paneLayerRef,
   phone,
@@ -228,16 +244,14 @@ export function AppWorkbench({
   // controls share one state: this is their common ancestor.
   const [desktopEditing, setDesktopEditing] = useState(false);
   const appDialContainer = useLayer("popover");
+  // The floating desktop chat rides above the windows, below popovers.
+  const chromeLayer = useLayer("chrome");
+  // The desktop chat floats above the windows; its button lives at the right
+  // end of the top bar, drawn only while the desktop has that chat.
+  const [floatingChat, setFloatingChat] = useState(false);
+  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
-  // Where the desktop's lone chat stands once the desktop has loaded: the
-  // window restore reads it so a returning person's windows keep clear of it.
-  const [setupChat, setSetupChat] = useState<
-    SetupChatPlacement | null | undefined
-  >(undefined);
-  const receiveSetupChat = useCallback((chat: SetupChatPlacement | null) => {
-    setSetupChat(chat);
-  }, []);
   const { activeId, focus, mode, order } = layout;
   const appSurfaceHost = useAppSurfaceHost();
   const selectionRefreshes = useRef(new Map<string, number>());
@@ -706,7 +720,6 @@ export function AppWorkbench({
         status: item.status,
       })),
     },
-    setupChat,
     interacting: layout.interacting,
     phone,
     onTiledChange: onLayoutChange,
@@ -927,6 +940,9 @@ export function AppWorkbench({
               }
             : undefined
         }
+        onChatSlot={unlessHeld(!floatingChat, setChatSlot)}
+        chatPlacement={windowSession.chat}
+        onChatPlacementChange={unlessHeld(phone, windowSession.setChat)}
         onRestoreLayout={
           layout.zoomedId
             ? () => {
@@ -995,14 +1011,22 @@ export function AppWorkbench({
             editing={desktopEditing}
             onEditingChange={setDesktopEditing}
             onOwner={receiveDesktopOwner}
-            onSetupChat={receiveSetupChat}
+            chatPlacement={windowSession.chat}
+            onChatPlacementChange={windowSession.setChat}
+            floatingRoot={chromeLayer}
+            chatBar={chatSlot}
+            inboxSurfaceId={inboxSurfaceOf(appsQuery.data)}
+            readAgent={readAgentOf(appSurfaceHost)}
+            chatOpen={windowSession.chatOpen}
+            onChatOpenChange={windowSession.setChatOpen}
+            onFloatingChat={setFloatingChat}
             launcherItems={launchableItems}
             onAllApps={() => {
               setAppDialOpen(true);
             }}
             installing={installingApps(appsQuery.data)}
             onRetryInstall={platform.retryInstall}
-            mountSurface={(container, target, signal, onUse) => {
+            mountSurface={(container, target, signal, onUse, events) => {
               const app = windowApps.find(
                 (app) => app.surfaceId === target.surfaceId,
               );
@@ -1030,9 +1054,11 @@ export function AppWorkbench({
                 ),
                 signal,
                 onUse,
+                events,
               );
             }}
             paused={covered}
+            windowsOver={visibility === "partial"}
             apps={windowApps}
             needsUpdate={needsUpdate}
             onAppSettings={(app) => {

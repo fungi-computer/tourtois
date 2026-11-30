@@ -30,6 +30,7 @@ import { type PlatformControls } from "./platform-controls.js";
 import type { GillReply } from "@fungi.computer/gills";
 import type { MemberAvatar } from "@fungi.computer/sprite-zdog/avatar";
 import { parseMemberAvatar } from "./member-avatar.js";
+import { parseAgentRecord } from "./agent-record.js";
 import * as z from "zod";
 import {
   appOpenInputSchema,
@@ -388,6 +389,8 @@ export function createTourtoisShell(
     mount,
     reportAgentSessionSelection: (_teamId, windowId, selection) =>
       workbench.reportAgentSessionSelection(windowId, selection),
+    readAgent: async (agentId) =>
+      parseAgentRecord(await workbench.agent(agentId)),
     focus: commands.focus,
     registerShellCommands: commands.registerShellCommands,
     registerDirectoryCommands: commands.registerDirectoryCommands,

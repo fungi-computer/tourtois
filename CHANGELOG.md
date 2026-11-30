@@ -1,5 +1,45 @@
 # @fungi.computer/tourtois
 
+## 0.32.0
+
+### Minor Changes
+
+- Changes since 0.31.37:
+
+  - fix(tourtois): bound the chat Agent read and re-check visibility after the
+    handshake
+  - fix(tourtois): hold the chat Sprite until its record loads and settle tile
+    visibility
+  - fix(tourtois): draw the chat's Agent during setup and record visits only
+    when seen
+  - fix(tourtois): read the chat's Agent from the host and unread from Grove
+  - fix(tourtois): float only Grove's chat, keep placement unknown until loaded,
+    show the Agent
+  - fix(tourtois): move the floating chat's Sprite into the top bar
+  - fix(tourtois): put the floating chat's Sprite in a bottom bar with live
+    status
+  - fix(tourtois): keep the chat placement schema private to its module
+  - feat(tourtois): float the desktop chat above windows by default
+  - fix(computers): own the idle-sleep window in agar so Tourtois needs no
+    Computer dependency
+  - fix(computers): say the idle sleep window from its one constant everywhere
+  - feat(computers): say how many starts are ahead of a queued Computer in
+    Tourtois and the Hub card
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.31.0
+  - @fungi.computer/nacre@0.10.0
+  - @fungi.computer/parakeet@0.19.12
+  - @fungi.computer/puffball@0.18.3
+  - @fungi.computer/whistle@0.3.1
+  - @fungi.computer/shiitake@0.24.7
+
 ## 0.31.37
 
 ### Patch Changes
