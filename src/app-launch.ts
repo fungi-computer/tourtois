@@ -81,17 +81,34 @@ export type ComputerOption = Readonly<{ computerId: string; name: string }>;
  */
 export function launchForSurfaceGill(
   launch: AppLaunchDescriptor,
-  target: Readonly<{ itemId: string; gillId: string }>,
+  target: Readonly<{
+    itemId: string;
+    gillId: string;
+    floating?: boolean | undefined;
+    hidden?: boolean | undefined;
+  }>,
   requestId: string,
 ): AppLaunchDescriptor {
+  // The floating chat and the pinned tile are one widget in two places; each
+  // has its own scope so switching never meets the other's frame still closing.
+  const scope =
+    (target.floating === true ? "gill-floating:" : "gill:") + target.itemId;
   return {
     ...launch,
-    windowId: "gill:" + target.itemId,
-    commandScope: "gill:" + target.itemId,
+    windowId: scope,
+    commandScope: scope,
     openRequest: {
       kind: "navigate",
       requestId,
-      params: [{ key: "gill", value: target.gillId }],
+      params: [
+        { key: "gill", value: target.gillId },
+        ...(target.floating === true
+          ? [{ key: "presentation", value: "floating" }]
+          : []),
+        ...(target.hidden === true
+          ? [{ key: "visibility", value: "hidden" }]
+          : []),
+      ],
     },
   };
 }

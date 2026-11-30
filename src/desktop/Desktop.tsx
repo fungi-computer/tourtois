@@ -33,7 +33,10 @@ import { ArrangeToolbar } from "./arrange-toolbar.js";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import { LauncherGill } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
-import type { SetupChatPlacement } from "../window-session.js";
+import type { AgentRecord } from "../agent-record.js";
+import type { ChatPlacement } from "../window-session.js";
+import { chatPresentation } from "./chat-presentation.js";
+import { FloatingChatHost } from "./floating-chat-host.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
 
@@ -47,6 +50,8 @@ export type DesktopProps = {
   methods: DesktopMethods;
   transport: DesktopGillTransport;
   paused: boolean;
+  /** Floating windows are open over the desktop, which may hide a tile. */
+  windowsOver?: boolean | undefined;
   loading: boolean;
   unavailable: boolean;
   onRetryApps: () => void;
@@ -62,17 +67,32 @@ export type DesktopProps = {
     | undefined;
   onOwner?: (owner: DesktopLayoutClient | null) => void;
   /**
-   * Where the chat stands when it is the whole desktop (what an unarranged
-   * desktop shows by default), null when the desktop is anything else.
-   * Reported once the desktop has loaded and the tile has settled, so a
-   * restored window can keep clear of it. This is a layout fact, not a sign
-   * that anyone's setup is unfinished.
+   * Where the chat lives when it is the whole desktop (what an unarranged
+   * desktop shows by default): floating above the windows, or pinned as a tile.
    */
-  onSetupChat?: ((chat: SetupChatPlacement | null) => void) | undefined;
+  chatPlacement?: ChatPlacement | undefined;
+  onChatPlacementChange?: ((placement: ChatPlacement) => void) | undefined;
+  /**
+   * The shell's layer above the windows, where the floating chat rides. Without
+   * one the chat stays a tile.
+   */
+  floatingRoot?: HTMLElement | null | undefined;
+  /** The top bar's end slot, where the floating chat's button sits. */
+  chatBar?: HTMLElement | null | undefined;
+  /** One Agent from the host's directory, for the floating chat's Sprite and name. */
+  readAgent?: ((agentId: string) => Promise<AgentRecord | null>) | undefined;
+  /** The surface that holds the inbox role; only its chat floats. */
+  inboxSurfaceId?: string | null | undefined;
+  /** Whether the floating chat's panel is open, kept with the member's windows. */
+  chatOpen?: boolean | undefined;
+  onChatOpenChange?: ((open: boolean) => void) | undefined;
+  /** Whether the floating chat is on the desktop, so the shell can draw its slot. */
+  onFloatingChat?: ((floating: boolean) => void) | undefined;
   /** Arrange mode is a Layout-menu command, so the Workbench owns it. */
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
 };
+const noop = () => undefined;
 const gap = 16;
 const rowHeight = 280;
 
@@ -215,6 +235,28 @@ function ArrangedDesktop({
         gill.surfaceId === visibleItems[0]?.surfaceId &&
         gill.gillId === visibleItems[0].gillId,
     );
+  // The chat floats above the windows unless pinned or arranging; on a phone it
+  // is always the bottom sheet. Until its placement is known it is drawn as neither.
+  const lone = loneSurface ? visibleItems[0] : undefined;
+  const presentation = chatPresentation({
+    item: lone,
+    editing,
+    phone: props.phone,
+    inboxSurfaceId: props.inboxSurfaceId,
+    placement: props.chatPlacement,
+    root: props.floatingRoot,
+  });
+  const floatingItem = presentation.floating ? lone : undefined;
+  const reportFloatingChat = props.onFloatingChat;
+  const hasFloatingChat = floatingItem !== undefined;
+  useEffect(() => {
+    reportFloatingChat?.(hasFloatingChat);
+    return () => {
+      reportFloatingChat?.(false);
+    };
+  }, [reportFloatingChat, hasFloatingChat]);
+  const stageItems =
+    floatingItem === undefined && !presentation.pending ? visibleItems : [];
   useEffect(() => {
     const node = stage.current;
     const scroller = node?.closest<HTMLElement>(".tourtois-desktop");
@@ -237,60 +279,8 @@ function ArrangedDesktop({
       observer.disconnect();
     };
   }, [loneSurface]);
-  const { onSetupChat } = props;
-  useEffect(() => {
-    const node = stage.current;
-    const scroller = node?.closest<HTMLElement>(".tourtois-desktop");
-    if (!loneSurface || !node || !scroller) {
-      onSetupChat?.(null);
-      return undefined;
-    }
-    // Where the chat stands in the desktop, so a restored window can take the
-    // free column beside it. The tile finds its place over the first frames, so
-    // a placement counts once two frames in a row agree.
-    let last: SetupChatPlacement | null = null;
-    let frame = 0;
-    // The search gives up after the restore's own 3 s wait is over.
-    const giveUpAt = performance.now() + 3_000;
-    const settle = () => {
-      const tile = scroller.querySelector<HTMLElement>("[data-desktop-gill]");
-      if (!tile) {
-        // The bento renders before it is measured: look again next frame.
-        if (performance.now() < giveUpAt) frame = requestAnimationFrame(settle);
-        return;
-      }
-      const area = scroller.getBoundingClientRect();
-      const box = tile.getBoundingClientRect();
-      const placement = {
-        left: Math.round(box.left - area.left),
-        right: Math.round(box.right - area.left),
-        width: Math.round(area.width),
-      };
-      if (
-        last?.left === placement.left &&
-        last.right === placement.right &&
-        last.width === placement.width
-      ) {
-        onSetupChat?.(placement);
-        return;
-      }
-      last = placement;
-      frame = requestAnimationFrame(settle);
-    };
-    frame = requestAnimationFrame(settle);
-    const observer = new ResizeObserver(() => {
-      last = null;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(settle);
-    });
-    observer.observe(scroller);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [loneSurface, onSetupChat]);
   const projected = desktopPlacements(snapshot.layout)
-    .filter((cell) => visibleItems.some((item) => item.id === cell.id))
+    .filter((cell) => stageItems.some((item) => item.id === cell.id))
     .map((cell) => {
       const item = snapshot.layout.items.find((item) => item.id === cell.id);
       const kind = catalog.find(
@@ -557,7 +547,7 @@ function ArrangedDesktop({
       {snapshot.notice ? (
         <Alert tone="info" description={snapshot.notice} />
       ) : null}
-      {visibleItems.length === 0 ? (
+      {visibleItems.length === 0 && floatingItem === undefined ? (
         <div className="tourtois-desktop-empty">
           <EmptyState
             variant="hint"
@@ -574,7 +564,7 @@ function ArrangedDesktop({
         data-preview={binding.preview}
         data-arranging={editing ? "" : undefined}
       >
-        {visibleItems.map((item) => {
+        {stageItems.map((item) => {
           const frame = binding.frames.get(item.id);
           const gill = catalog.find(
             (gill) =>
@@ -740,6 +730,8 @@ function ArrangedDesktop({
                     releaseId={app.releaseId}
                     mount={props.mountSurface}
                     editing={editing}
+                    paused={props.paused}
+                    windowsOver={props.windowsOver === true}
                   />
                 ) : null}
               </div>
@@ -748,6 +740,23 @@ function ArrangedDesktop({
           );
         })}
       </div>
+      {floatingItem === undefined ? null : (
+        <FloatingChatHost
+          item={floatingItem}
+          catalog={catalog}
+          apps={props.apps}
+          mount={props.mountSurface}
+          root={props.floatingRoot ?? null}
+          bar={props.chatBar ?? null}
+          open={props.chatOpen ?? true}
+          onOpenChange={props.onChatOpenChange ?? noop}
+          readAgent={props.readAgent}
+          phone={props.phone}
+          onPin={() => {
+            props.onChatPlacementChange?.("pinned");
+          }}
+        />
+      )}
     </>
   );
 }

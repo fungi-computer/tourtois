@@ -14,8 +14,16 @@ const frameSchema = z.object({
   height: z.number().positive(),
 });
 
+/** Where the desktop's chat lives: floating above windows (the default) or pinned as a tile. */
+const chatPlacementSchema = z.enum(["floating", "pinned"]);
+export type ChatPlacement = z.infer<typeof chatPlacementSchema>;
+
 export const windowSessionSchema = z.object({
   tiled: z.boolean(),
+  /** The member's choice for the desktop's chat; floating until they pin it. */
+  chat: chatPlacementSchema.default("floating"),
+  /** Whether the floating chat's panel was open; a new member starts open. */
+  chatOpen: z.boolean().default(true),
   /** The focused window's surface, raised last so it stays on top. */
   active: z.string().nullable(),
   /** Open windows in tiling order, minimized ones included. */
@@ -36,6 +44,8 @@ export type WindowPlacement = z.infer<typeof frameSchema>;
 /** What the shell reads from layout and windows to describe the session. */
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
+  chat: ChatPlacement;
+  chatOpen: boolean;
   activeWindowId: string | null;
   windows: readonly Readonly<{
     windowId: string;
@@ -55,93 +65,6 @@ export const cascade = (index: number): WindowPlacement => ({
   height: 480,
 });
 
-/** Where setup's chat stands in the desktop, in the desktop's own pixels. */
-export type SetupChatPlacement = Readonly<{
-  left: number;
-  right: number;
-  width: number;
-}>;
-
-/** Space kept between the chat, a window and the desktop's edge. */
-const besideGap = 16;
-/** The narrowest column a window can sensibly take beside the chat. */
-const besideMinimum = 360;
-
-/** Whether a stored session has anything on screen that a chat could be under. */
-function couldCoverChat(session: WindowSession): boolean {
-  return session.windows.some((window) => !window.minimized);
-}
-
-/**
- * Seat the windows that would cover the chat, the only chat this knows of being
- * the lone widget of an unarranged desktop: they float in the larger free
- * column beside it, sized to fit and never over it, or are minimised in the bar
- * when no column is 360px wide. A tiled session covers it by construction, so
- * it floats. Windows clear of the chat stay as stored. Returns null when
- * nothing covers the chat. The result is for display: the hook never writes it
- * back over the stored session.
- */
-export function sessionBesideSetupChat(
-  session: WindowSession,
-  chat: SetupChatPlacement,
-): WindowSession | null {
-  // The chat fills the desktop's height, so only horizontal overlap matters.
-  const covers = (window: WindowSession["windows"][number]) =>
-    !window.minimized &&
-    (session.tiled ||
-      (window.frame.x < chat.right &&
-        window.frame.x + window.frame.width > chat.left));
-  if (!session.windows.some(covers)) return null;
-  const leftColumn = chat.left - 2 * besideGap;
-  const rightColumn = chat.width - chat.right - 2 * besideGap;
-  const useRight = rightColumn > leftColumn;
-  const width = Math.max(leftColumn, rightColumn);
-  const x = useRight ? chat.right + besideGap : besideGap;
-  let seated = 0;
-  return {
-    ...session,
-    tiled: false,
-    windows: session.windows.map((window) => {
-      if (!covers(window)) return window;
-      const index = seated++;
-      return width >= besideMinimum
-        ? {
-            ...window,
-            frame: {
-              x: x + index * 12,
-              y: 24 + index * 12,
-              width: width - index * 12,
-              height: Math.min(window.frame.height, 560),
-            },
-          }
-        : { ...window, minimized: true };
-    }),
-  };
-}
-
-/** Whether two sessions arrange the windows alike, give or take rounding. */
-export function sameArrangement(a: WindowSession, b: WindowSession): boolean {
-  // Rounding only: a window the person moved differs by far more.
-  const near = (x: number, y: number) => Math.abs(x - y) <= 2;
-  return (
-    a.tiled === b.tiled &&
-    a.windows.length === b.windows.length &&
-    a.windows.every((window, index) => {
-      const other = b.windows[index];
-      if (other === undefined) return false;
-      return (
-        window.surfaceId === other.surfaceId &&
-        window.minimized === other.minimized &&
-        (window.minimized ||
-          (near(window.frame.x, other.frame.x) &&
-            near(window.frame.y, other.frame.y) &&
-            near(window.frame.width, other.frame.width) &&
-            near(window.frame.height, other.frame.height)))
-      );
-    })
-  );
-}
-
 /** Pure projection of the live desktop into the stored shape. */
 export function windowSessionFrom(
   snapshot: WindowSessionSnapshot,
@@ -156,6 +79,8 @@ export function windowSessionFrom(
   );
   return windowSessionSchema.parse({
     tiled: snapshot.tiled,
+    chat: snapshot.chat,
+    chatOpen: snapshot.chatOpen,
     active:
       active &&
       windows.some(
@@ -191,6 +116,8 @@ export function sessionWhileRestoring(
   }
   return windowSessionSchema.parse({
     tiled: current.tiled,
+    chat: current.chat,
+    chatOpen: current.chatOpen,
     active: current.active ?? stored.active,
     windows: merged.slice(0, 16),
   });
@@ -320,16 +247,10 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     }>;
     apps: readonly App[] | undefined;
     launchFor: (app: App) => AppLaunchDescriptor | null;
-    snapshot: Omit<WindowSessionSnapshot, "frames">;
+    snapshot: Omit<WindowSessionSnapshot, "frames" | "chat" | "chatOpen">;
     interacting: boolean;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
     phone: boolean;
-    /**
-     * Where the desktop's lone chat stands, null when the desktop is not just
-     * that chat; absent until the desktop has said. A restore with windows on
-     * screen waits briefly for it, so none comes back covering the chat.
-     */
-    setupChat?: SetupChatPlacement | null | undefined;
     onTiledChange: ((tiled: boolean) => void) | undefined;
     focusWindow: (windowId: string) => void;
     /** The workbench's latest focus request, mid-restore ones included. */
@@ -337,6 +258,9 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     /** Shown to the person as a toast; the session is never lost silently. */
     onError: (message: string) => void;
   }>;
+
+/** How long the chat waits for the stored session before it floats anyway. */
+const chatPlacementWaitMs = 3_000;
 
 /**
  * Restore the member's windows once the App directory is known, then keep
@@ -356,67 +280,56 @@ export function useWindowSession<App extends RestorableApp>(
   const pendingStored = useRef<WindowSession | null>(null);
   const started = useRef(false);
   const preferredTiled = useRef(true);
-  // The windows as seated beside setup's chat for display, with what is stored.
-  // While the arrangement is untouched the stored session is what gets saved.
-  const seated = useRef<{ stored: WindowSession; shown: WindowSession } | null>(
-    null,
-  );
+  // Where the desktop's chat lives and whether its panel is open. Unknown until
+  // the stored session is read, so the desktop draws neither the floating chat
+  // nor the tile first; a choice made before then is never overwritten by it.
+  const [chat, setChatState] = useState<ChatPlacement | undefined>(undefined);
+  const [chatOpen, setChatOpenState] = useState(true);
+  const chosen = useRef({ chat: false, chatOpen: false });
+  const setChat = useCallback((placement: ChatPlacement) => {
+    chosen.current.chat = true;
+    setChatState(placement);
+  }, []);
+  const setChatOpen = useCallback((open: boolean) => {
+    chosen.current.chatOpen = true;
+    setChatOpenState(open);
+  }, []);
   const ready = input.apps !== undefined;
+  // A load that never settles must not hide the chat, which onboarding relies
+  // on: after a bounded wait it floats, as for a member with no stored choice.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setChatState((placement) => placement ?? "floating");
+    }, chatPlacementWaitMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
     void (async () => {
       try {
         const stored = await store.load();
-        const chatKnown = () => latest.current.setupChat !== undefined;
         pendingStored.current = stored;
         setLoaded(true);
-        // Only a person with something on screen waits (briefly) to learn where
-        // setup's chat stands; an empty session, a phone and minimised windows
-        // restore at once.
-        if (
-          stored &&
-          couldCoverChat(stored) &&
-          !latest.current.phone &&
-          !chatKnown()
-        )
-          for (let waited = 0; waited < 3_000 && !chatKnown(); waited += 50)
-            await new Promise<void>((resolve) => setTimeout(resolve, 50));
         const current = latest.current;
-        const beside =
-          stored && current.setupChat && !current.phone
-            ? sessionBesideSetupChat(stored, current.setupChat)
-            : null;
-        const session = beside ?? stored;
-        if (!session || !current.apps) return;
-        preferredTiled.current = stored?.tiled ?? session.tiled;
-        current.onTiledChange?.(session.tiled);
+        if (!chosen.current.chat) setChatState(stored?.chat ?? "floating");
+        if (stored && !chosen.current.chatOpen)
+          setChatOpenState(stored.chatOpen);
+        if (!stored || !current.apps) return;
+        preferredTiled.current = stored.tiled;
+        current.onTiledChange?.(stored.tiled);
         const launches = restorableLaunches(
-          session,
+          stored,
           current.apps,
           current.launchFor,
         );
         for (const { launch, frame } of launches)
           seeds.current.set(launch.windowId, frame);
-        // What is compared with later is only what actually reopened: an App
-        // that is no longer available is not a change the person made.
-        if (stored && beside) {
-          const reopened = new Set(
-            launches.map(({ launch }) => launch.windowId),
-          );
-          seated.current = {
-            stored,
-            shown: {
-              ...beside,
-              windows: beside.windows.filter((window) =>
-                reopened.has(windowIdFor(window.surfaceId)),
-              ),
-            },
-          };
-        }
         const focused = await restoreWindows(
           launches,
-          session.active,
+          stored.active,
           current.manager,
           current.focusRequest,
         );
@@ -425,6 +338,7 @@ export function useWindowSession<App extends RestorableApp>(
         console.error("Open windows could not be restored", cause);
         latest.current.onError("Your open windows could not be restored.");
       } finally {
+        setChatState((placement) => placement ?? "floating");
         pendingStored.current = null;
         setLoaded(true);
         setRestored(true);
@@ -454,22 +368,14 @@ export function useWindowSession<App extends RestorableApp>(
   );
   const session = windowSessionFrom({
     ...snapshot,
+    chat: chat ?? "floating",
+    chatOpen,
     frames: new Map([...seeds.current, ...reported]),
     tiled: phone ? preferredTiled.current : snapshot.tiled,
   });
   // Until the stored windows are back, store them beside the open ones.
   const stored = restored ? null : pendingStored.current;
-  // Seating a window beside the chat is display only: until the person changes
-  // the arrangement, the session they stored is the one kept.
-  const untouched =
-    seated.current !== null && sameArrangement(session, seated.current.shown);
-  const toSave =
-    untouched && seated.current
-      ? seated.current.stored
-      : stored
-        ? sessionWhileRestoring(session, stored)
-        : session;
-  if (!untouched && restored) seated.current = null;
+  const toSave = stored ? sessionWhileRestoring(session, stored) : session;
   const body = JSON.stringify(toSave);
   const pending = useRef(toSave);
   pending.current = toSave;
@@ -489,6 +395,10 @@ export function useWindowSession<App extends RestorableApp>(
     };
   }, [body, interacting, loaded, store]);
   return {
+    chat,
+    setChat,
+    chatOpen,
+    setChatOpen,
     reportFrame,
     seedFrame: (windowId: string): WindowPlacement | undefined =>
       seeds.current.get(windowId),

@@ -1,3 +1,4 @@
+import { seededAvatar } from "@fungi.computer/sprite/avatar";
 import { AppError } from "@fungi.computer/agar";
 import {
   createDesktopMethodsFixture,
@@ -24,7 +25,10 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroveApp } from "../../grove/src/grove-app.js";
-import { createGroveFixture } from "../../grove/workbench/fixtures.js";
+import {
+  createGroveFixture,
+  starterAgentAvatar,
+} from "../../grove/workbench/fixtures.js";
 import "@fungi.computer/parakeet/styles.css";
 import { InkcapApp } from "../../inkcap/src/InkcapApp.js";
 import {
@@ -340,6 +344,7 @@ export function createDesktopFixture(
     | "surface"
     | "surface-error"
     | "chat-first"
+    | "chat-first-no-model"
     | "chat-empty"
     | "layers"
     | "hero" = "ready",
@@ -348,7 +353,10 @@ export function createDesktopFixture(
   const surfaced = scenario === "surface" || scenario === "surface-error";
   // A fresh dashboard opens on Grove's one chat widget; the empty variant is
   // the same Team after its owner removed it.
-  const chatFirst = scenario === "chat-first" || scenario === "chat-empty";
+  const chatFirst =
+    scenario === "chat-first" ||
+    scenario === "chat-first-no-model" ||
+    scenario === "chat-empty";
   const noSessions =
     scenario === "empty" ||
     scenario === "fresh" ||
@@ -478,7 +486,7 @@ export function createDesktopFixture(
         scenario === "missing-session",
         scenario === "computer-choice",
         scenario === "hero",
-        scenario === "fresh-no-model",
+        scenario === "fresh-no-model" || scenario === "chat-first-no-model",
         chatFirst,
       ),
     handlers: [
@@ -879,6 +887,18 @@ function createFixtureHost(
 ): TourtoisAppSurfaceHost {
   const commands = createAppSurfaceCommandHost();
   return {
+    // The workbench keeps no Agent browser; a selection is reported and dropped.
+    reportAgentSessionSelection: () => undefined,
+    // The Team's Agents as the host's directory records them: the starter
+    // Agent has a look of its own, so the floating chat's Sprite can be told
+    // from a seeded one.
+    readAgent: (agentId) =>
+      Promise.resolve({
+        agentId,
+        name: `${agentId.slice(0, 1).toUpperCase()}${agentId.slice(1)}`,
+        avatar:
+          agentId === "shiitake" ? starterAgentAvatar : seededAvatar(agentId),
+      }),
     mount: async (container, initialLaunch, signal, events) => {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       // `?hold=opening` keeps the App opening so the loading state can be reviewed.
@@ -960,7 +980,18 @@ function createFixtureHost(
       // Each App reports its readouts; the shell renders them in the window's
       // status bar, as it would for an isolated App.
       let statusAction: AppStatusActionHandler | undefined;
-      const status: Pick<AppRoot["ui"], "reportStatus" | "onStatusAction"> = {
+      const status: Pick<
+        AppRoot["ui"],
+        | "reportStatus"
+        | "onStatusAction"
+        | "reportAgentSessionSelection"
+        | "showToast"
+      > = {
+        // A toast an App raises reaches the shell's own notices, as in the real
+        // host, so a proof sees what a person would.
+        showToast: (toast) => Promise.resolve(events.onToast?.(toast)),
+        reportAgentSessionSelection: (selection) =>
+          Promise.resolve(events.onAgentSessionSelection(selection)),
         reportStatus: (items) => {
           events.onStatusItems?.(items);
           return Promise.resolve();
@@ -1105,6 +1136,7 @@ function createFixtureHost(
       return {
         setVisibility: (visibility) => {
           container.dataset.visibility = visibility;
+          grove?.setVisibility(visibility);
         },
         reconfigure: (nextLaunch) => {
           currentLaunch = nextLaunch;

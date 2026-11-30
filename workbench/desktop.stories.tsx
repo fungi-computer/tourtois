@@ -312,6 +312,14 @@ const chatFirst = createDesktopFixture("chat-first");
 export const FreshDashboard: Story = () => <Desktop fixture={chatFirst} />;
 FreshDashboard.msw = chatFirst.handlers;
 
+// The same first dashboard with no model connected: Grove opens no conversation,
+// leading to a model key, while the floating chat still shows the Agent.
+const chatFirstNoModel = createDesktopFixture("chat-first-no-model");
+export const FreshDashboardNoModel: Story = () => (
+  <Desktop fixture={chatFirstNoModel} />
+);
+FreshDashboardNoModel.msw = chatFirstNoModel.handlers;
+
 // The same Team after removing the chat widget: one quiet line, Add widget to return.
 const chatEmpty = createDesktopFixture("chat-empty");
 export const EmptyDashboard: Story = () => <Desktop fixture={chatEmpty} />;
