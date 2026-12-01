@@ -1322,6 +1322,8 @@
   position: absolute;
   inset-inline-end: var(--spacing-md);
   top: calc(var(--spacing-2xl) + var(--spacing-xs));
+  /* A lower top shortens the panel instead of pushing its composer off screen. */
+  bottom: var(--spacing-md);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1330,12 +1332,13 @@
 .tourtois-floating-chat > * {
   pointer-events: auto;
 }
-/* A window's chrome (title bar, minimize, zoom, close) spans the top of the
-   workspace. The floating panel drops below that band while a window is up, so
-   those controls stay clear of it; it still floats over the window's content. */
-.tourtois-workbench-layout[data-windows-open]
+/* The workbench measures the title bars of the windows under the panel's
+   column and sets this line (see use-chat-clearance.ts) only where one would
+   be covered; the panel then floats over that window's content, below its bar.
+   Otherwise the default top stands. */
+.tourtois-workbench-layout[style*="--tourtois-chat-clear"]
   .tourtois-floating-chat:not([data-sheet]) {
-  top: calc(var(--spacing-2xl) * 2 + var(--spacing-xs));
+  top: calc(var(--tourtois-chat-clear) + var(--spacing-xs));
 }
 .tourtois-floating-chat-actions {
   display: flex;
@@ -1347,6 +1350,7 @@
   flex-direction: column;
   width: min(380px, calc(100vw - 2 * var(--spacing-md)));
   height: min(70vh, 640px);
+  max-height: 100%;
   overflow: hidden;
   background: var(--color-base-100);
   border: var(--border) solid var(--color-base-300);

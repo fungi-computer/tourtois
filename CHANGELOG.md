@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.32.7
+
+### Patch Changes
+
+- Changes since 0.32.6:
+
+  - fix(tourtois): keep the chat clearance property private
+  - fix(tourtois): start the floating chat below the real title bars under it
+
 ## 0.32.6
 
 ### Patch Changes

@@ -1,3 +1,4 @@
+import { useChatClearance } from "./desktop/use-chat-clearance.js";
 import type { DesktopMethods } from "./desktop-api.js";
 import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
@@ -200,11 +201,6 @@ function inboxSurfaceOf(
     { roles: Record<string, { surfaceId: string | null }> } | undefined,
 ): string | null {
   return directory?.roles.inbox?.surfaceId ?? null;
-}
-
-/** The marker the floating chat reads: set while any window is not minimized. */
-function windowsOpen(windows: readonly { status: string }[]) {
-  return windows.some((item) => item.status !== "minimized") ? "" : undefined;
 }
 
 /** One Agent from the host's directory, where the host has one. */
@@ -854,16 +850,19 @@ export function AppWorkbench({
   });
   const covered = visibility === "covered";
   const desktopRef = useRef<HTMLDivElement>(null);
+  // The floating chat starts below the title bars of the windows under its
+  // column, so a window's close, minimize and zoom buttons are never under it.
+  const layoutRef = useRef<HTMLDivElement>(null);
+  useChatClearance(
+    layoutRef,
+    paneLayerRef,
+    appProjection.windows.map((item) => item.windowId).join("\n"),
+  );
   useLayoutEffect(() => {
     if (desktopRef.current) desktopRef.current.inert = covered;
   }, [covered]);
   return (
-    <div
-      className="tourtois-workbench-layout"
-      // The floating chat sits below the windows' own chrome while any window is
-      // up, so a window's close, minimize and zoom buttons are never under it.
-      data-windows-open={windowsOpen(appProjection.windows)}
-    >
+    <div className="tourtois-workbench-layout" ref={layoutRef}>
       <DesktopMenuBar
         onShowDesktop={phoneShowDesktop(
           phone,
