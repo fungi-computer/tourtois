@@ -1,3 +1,4 @@
+import { NetworkRequestError } from "@fungi.computer/agar/errors";
 import { seededAvatar } from "@fungi.computer/sprite/avatar";
 import { AppError } from "@fungi.computer/agar";
 import {
@@ -333,6 +334,7 @@ export function createDesktopFixture(
     | "empty"
     | "unavailable"
     | "slow"
+    | "desktop-unreadable"
     | "layer-notices"
     | "mount-error"
     | "missing-session"
@@ -351,6 +353,7 @@ export function createDesktopFixture(
 ) {
   // A fresh Team has its Apps but no conversations yet.
   const surfaced = scenario === "surface" || scenario === "surface-error";
+  const unreadable = scenario === "desktop-unreadable";
   // A fresh dashboard opens on Grove's one chat widget; the empty variant is
   // the same Team after its owner removed it.
   const chatFirst =
@@ -454,9 +457,15 @@ export function createDesktopFixture(
   );
   return {
     storage,
-    methods: createDesktopMethodsFixture(storage, () =>
-      desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
-    ),
+    methods: unreadable
+      ? {
+          // The host's connection drops as the desktop's layout is read; the
+          // methods bridge reports a request that never arrived as this error.
+          call: () => Promise.reject(new NetworkRequestError()),
+        }
+      : createDesktopMethodsFixture(storage, () =>
+          desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+        ),
     gills,
     activateNewVersion: () => {
       const app = apps.find((item) => item.appId === "inkcap");

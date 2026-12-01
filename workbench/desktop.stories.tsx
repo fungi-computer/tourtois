@@ -290,6 +290,10 @@ const slow = createDesktopFixture("slow");
 export const Loading: Story = () => <Desktop fixture={slow} />;
 Loading.msw = slow.handlers;
 
+const unreadable = createDesktopFixture("desktop-unreadable");
+export const DesktopUnreadable: Story = () => <Desktop fixture={unreadable} />;
+DesktopUnreadable.msw = unreadable.handlers;
+
 const broken = createDesktopFixture("mount-error");
 export const AppUnavailable: Story = () => <Desktop fixture={broken} />;
 AppUnavailable.msw = broken.handlers;

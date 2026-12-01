@@ -1,5 +1,15 @@
 # @fungi.computer/tourtois
 
+## 0.32.5
+
+### Patch Changes
+
+- Changes since 0.32.4:
+
+  - fix(tourtois): map a dropped request at the methods bridges and name the
+    save failure
+  - fix(tourtois): say why the desktop could not be loaded
+
 ## 0.32.4
 
 ### Patch Changes

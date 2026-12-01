@@ -1,4 +1,4 @@
-import { AppError } from "@fungi.computer/agar/errors";
+import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import {
@@ -13,6 +13,17 @@ import {
   type DesktopArrangeResult,
   type DesktopGill,
 } from "./desktop-layout.js";
+
+/** Decode one reply of the desktop's backend, naming which reply was malformed. */
+function decodeReply<A>(what: string, decode: () => A): A {
+  try {
+    return decode();
+  } catch (cause) {
+    throw new Error(`${what} came back in a shape this version cannot read`, {
+      cause,
+    });
+  }
+}
 
 export type DesktopLayoutClient = Readonly<{
   get: () => DesktopSnapshot & {
@@ -60,7 +71,10 @@ export async function createDesktopLayoutClient({
       refreshFailure:
         cause instanceof AppError
           ? cause
-          : new Error("Your desktop could not be refreshed.", { cause }),
+          : new Error(
+              failureMessage("Your desktop could not be refreshed", cause),
+              { cause },
+            ),
     };
     for (const notify of listeners) notify();
   };
@@ -93,10 +107,18 @@ export async function createDesktopLayoutClient({
         const [layout, widgets] = await Promise.all([
           methods
             .call("layout.get", "{}")
-            .then((value) => desktopSnapshotSchema.parse(value)),
+            .then((value) =>
+              decodeReply("The saved layout", () =>
+                desktopSnapshotSchema.parse(value),
+              ),
+            ),
           methods
             .call("widgets.available", "{}")
-            .then((value) => desktopWidgetsSchema.parse(value)),
+            .then((value) =>
+              decodeReply("The list of available widgets", () =>
+                desktopWidgetsSchema.parse(value),
+              ),
+            ),
         ]);
         if (isClosed() || isRetired()) return;
         snapshot = {

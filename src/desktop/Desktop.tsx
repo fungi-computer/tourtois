@@ -1,4 +1,5 @@
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { GillParamPicker } from "./gill-param-picker.js";
 import type { DesktopGill } from "../desktop-layout.js";
 import type { DesktopMethods, DesktopMutation } from "../desktop-api.js";
@@ -123,7 +124,8 @@ export function Desktop(props: DesktopProps) {
       })
       .catch((cause: unknown) => {
         console.error("Desktop arrangement read failed", cause);
-        if (!retired) setError("Your desktop could not be loaded.");
+        if (!retired)
+          setError(failureMessage("Your desktop could not be loaded", cause));
       });
     return () => {
       retired = true;
@@ -337,7 +339,9 @@ function ArrangedDesktop({
       return false;
     } catch (cause) {
       console.error("Desktop arrangement update failed", cause);
-      reportFailure("Your desktop change could not be confirmed.");
+      reportFailure(
+        failureMessage("Your desktop change could not be confirmed", cause),
+      );
       return false;
     } finally {
       setSaving(false);
