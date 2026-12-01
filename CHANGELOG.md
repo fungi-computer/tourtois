@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.33.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/shiitake@0.24.9
+  - @fungi.computer/parakeet@0.19.16
+
 ## 0.33.0
 
 ### Minor Changes
