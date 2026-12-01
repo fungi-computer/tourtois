@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.32.3
+
+### Patch Changes
+
+- Changes since 0.32.2:
+
+  - fix(tourtois): float the chat whatever else is on the desktop
+
 ## 0.32.2
 
 ### Patch Changes

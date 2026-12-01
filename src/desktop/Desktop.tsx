@@ -225,11 +225,11 @@ function ArrangedDesktop({
       return current.size === previous.size ? previous : current;
     });
   }, [snapshot.layout.items]);
-  // A lone surface widget, such as the first dashboard's chat, fills the
-  // height below the app bar. Presentation only: the stored size and cell stay
-  // the canonical four-column ones.
+  // A lone surface widget, such as a dashboard, fills the height below the app
+  // bar. Presentation only: the stored size and cell stay the canonical
+  // four-column ones.
   const [fill, setFill] = useState(0);
-  const loneSurface =
+  const fillsDesktop =
     visibleItems.length === 1 &&
     catalog.some(
       (gill) =>
@@ -237,18 +237,28 @@ function ArrangedDesktop({
         gill.surfaceId === visibleItems[0]?.surfaceId &&
         gill.gillId === visibleItems[0].gillId,
     );
-  // The chat floats above the windows unless pinned or arranging; on a phone it
-  // is always the bottom sheet. Until its placement is known it is drawn as neither.
-  const lone = loneSurface ? visibleItems[0] : undefined;
+  // The inbox App's chat floats above the windows whatever else is on the
+  // desktop, unless pinned or arranging; on a phone it is always the bottom
+  // sheet. Until its placement is known it is drawn as neither.
+  const chat = visibleItems.find(
+    (item) =>
+      item.surfaceId === props.inboxSurfaceId &&
+      catalog.some(
+        (gill) =>
+          gill.kind === "surface" &&
+          gill.surfaceId === item.surfaceId &&
+          gill.gillId === item.gillId,
+      ),
+  );
   const presentation = chatPresentation({
-    item: lone,
+    item: chat,
     editing,
     phone: props.phone,
     inboxSurfaceId: props.inboxSurfaceId,
     placement: props.chatPlacement,
     floats: props.floats,
   });
-  const floatingItem = presentation.floating ? lone : undefined;
+  const floatingItem = presentation.floating ? chat : undefined;
   const reportFloatingChat = props.onFloatingChat;
   const hasFloatingChat = floatingItem !== undefined;
   useEffect(() => {
@@ -257,12 +267,15 @@ function ArrangedDesktop({
       reportFloatingChat?.(false);
     };
   }, [reportFloatingChat, hasFloatingChat]);
+  // A floating chat, or one still waiting for its placement, is not a tile.
   const stageItems =
-    floatingItem === undefined && !presentation.pending ? visibleItems : [];
+    chat !== undefined && (presentation.floating || presentation.pending)
+      ? visibleItems.filter((item) => item !== chat)
+      : visibleItems;
   useEffect(() => {
     const node = stage.current;
     const scroller = node?.closest<HTMLElement>(".tourtois-desktop");
-    if (!loneSurface || !node || !scroller) {
+    if (!fillsDesktop || !node || !scroller) {
       setFill(0);
       return undefined;
     }
@@ -280,7 +293,7 @@ function ArrangedDesktop({
     return () => {
       observer.disconnect();
     };
-  }, [loneSurface]);
+  }, [fillsDesktop]);
   const projected = desktopPlacements(snapshot.layout)
     .filter((cell) => stageItems.some((item) => item.id === cell.id))
     .map((cell) => {
@@ -357,7 +370,7 @@ function ArrangedDesktop({
             // scroll once populated. Both fit their content when it is short.
             const height = isLauncher
               ? natural
-              : loneSurface
+              : fillsDesktop
                 ? Math.max(canonical, fill)
                 : Math.min(natural, canonical);
             return Math.max(0, height - (item.h - 1) * gap) / item.h;

@@ -11,7 +11,7 @@ const asPending: ChatPresentation = { floating: false, pending: true };
 const asFloating: ChatPresentation = { floating: true, pending: false };
 
 /**
- * How the desktop's lone chat is drawn: floating above the windows, as a tile,
+ * How the desktop's chat is drawn: floating above the windows, as a tile,
  * or not yet (`pending`) because the member's stored placement is not known. A
  * pending chat draws neither, so a pinned member's
  * reload never mounts a floating frame that the tile then replaces.
@@ -28,7 +28,7 @@ export function chatPresentation({
   placement,
   floats,
 }: {
-  /** The desktop's only widget, if it has just one. */
+  /** The desktop's chat widget, if it has one, whatever else is placed. */
   item: ChatItem | undefined;
   editing: boolean;
   phone: boolean;
