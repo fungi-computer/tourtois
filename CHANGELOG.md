@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.32.8
+
+### Patch Changes
+
+- Changes since 0.32.7:
+
+  - fix(tourtois): inline the span type of the clearance helper
+  - fix(tourtois): keep the floating chat usable beside a low title bar
+
 ## 0.32.7
 
 ### Patch Changes
