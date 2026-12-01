@@ -202,6 +202,11 @@ function inboxSurfaceOf(
   return directory?.roles.inbox?.surfaceId ?? null;
 }
 
+/** The marker the floating chat reads: set while any window is not minimized. */
+function windowsOpen(windows: readonly { status: string }[]) {
+  return windows.some((item) => item.status !== "minimized") ? "" : undefined;
+}
+
 /** One Agent from the host's directory, where the host has one. */
 function readAgentOf(
   host: { readAgent?: TourtoisAppSurfaceHost["readAgent"] } | null,
@@ -853,7 +858,12 @@ export function AppWorkbench({
     if (desktopRef.current) desktopRef.current.inert = covered;
   }, [covered]);
   return (
-    <div className="tourtois-workbench-layout">
+    <div
+      className="tourtois-workbench-layout"
+      // The floating chat sits below the windows' own chrome while any window is
+      // up, so a window's close, minimize and zoom buttons are never under it.
+      data-windows-open={windowsOpen(appProjection.windows)}
+    >
       <DesktopMenuBar
         onShowDesktop={phoneShowDesktop(
           phone,

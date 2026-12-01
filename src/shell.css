@@ -1330,6 +1330,13 @@
 .tourtois-floating-chat > * {
   pointer-events: auto;
 }
+/* A window's chrome (title bar, minimize, zoom, close) spans the top of the
+   workspace. The floating panel drops below that band while a window is up, so
+   those controls stay clear of it; it still floats over the window's content. */
+.tourtois-workbench-layout[data-windows-open]
+  .tourtois-floating-chat:not([data-sheet]) {
+  top: calc(var(--spacing-2xl) * 2 + var(--spacing-xs));
+}
 .tourtois-floating-chat-actions {
   display: flex;
   align-items: center;

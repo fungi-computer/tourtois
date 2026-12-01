@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.32.6
+
+### Patch Changes
+
+- Changes since 0.32.5:
+
+  - fix(tourtois): keep the floating chat off an open window controls
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.19.13
+
 ## 0.32.5
 
 ### Patch Changes
