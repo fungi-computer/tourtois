@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.33.0
+
+### Minor Changes
+
+- Changes since 0.32.10:
+
+  - feat(tourtois): make the setup chat an ordinary window
+
 ## 0.32.10
 
 ### Patch Changes

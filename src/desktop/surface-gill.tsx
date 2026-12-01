@@ -141,6 +141,8 @@ export function SurfaceGill({
     };
   }, [windowsOver, card]);
   const [failed, setFailed] = useState(false);
+  // Why the frame did not open, in the host's own words.
+  const [cause, setCause] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { itemId, surfaceId, gillId, floating } = target;
   // The release the live frame was mounted with. A newer one swaps in at once
@@ -175,6 +177,7 @@ export function SurfaceGill({
     const node = slot.current;
     if (!node) return;
     setFailed(false);
+    setCause(null);
     setTouched(false);
     const abort = new AbortController();
     let handle: SurfaceHandle | undefined;
@@ -236,6 +239,7 @@ export function SurfaceGill({
           if (abort.signal.aborted) return;
           console.error("Surface Gill could not be mounted", cause);
           latestEvents.current?.onHandle?.(null);
+          setCause(cause instanceof Error ? cause.message : null);
           setFailed(true);
         },
       );
@@ -264,7 +268,11 @@ export function SurfaceGill({
               tone="failed"
               headingLevel={3}
               title="This widget could not open"
-              description={`${appName} didn't start in its tile.`}
+              description={
+                cause === null || cause === ""
+                  ? `${appName} didn't start in its tile.`
+                  : `${appName} didn't start in its tile: ${cause}`
+              }
               actions={
                 <Button
                   size="sm"

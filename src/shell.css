@@ -1291,20 +1291,14 @@
   padding: 0 var(--spacing-lg) var(--spacing-lg);
 }
 
-/* The desktop chat floats above the windows. The Sprite lives in a round
-   button at the right end of the shell's 32px top bar, just left of the window
-   controls, so a collapsed chat covers nothing; the panel opens from the
-   top-right corner just below the bar. On a phone the open panel is a bottom
-   sheet and the button stays in the top bar. */
+/* The desktop chat is an ordinary window (see desktop/chat-pane.tsx). Its Sprite
+   lives in a round button at the right end of the shell's 32px top bar, in
+   every state: it brings a minimized chat back and minimizes an open one. On a
+   phone the open chat is a bottom sheet and the button stays in the top bar. */
 .tourtois-chat-slot {
   display: flex;
   align-items: center;
   margin-inline-start: auto;
-}
-/* The panel's slot is the bar's last child. It draws nothing itself (the panel
-   is positioned against the layout), and as `contents` it adds no flex gap. */
-.tourtois-chat-panel-slot {
-  display: contents;
 }
 .tourtois-chat-slot + .tourtois-focused-controls {
   margin-inline-start: var(--spacing-xs);
@@ -1314,71 +1308,6 @@
   height: 28px;
   min-height: 0;
   padding: 0;
-}
-.tourtois-floating-chat {
-  /* Drawn inside the top bar (for tab order) but positioned against the
-     workbench layout; Maosaico's rank box gives it the chrome layer's rank,
-     over the windows and under menus and dialogs. */
-  position: absolute;
-  inset-inline-end: var(--spacing-md);
-  top: calc(var(--spacing-2xl) + var(--spacing-xs));
-  /* A lower top shortens the panel instead of pushing its composer off screen. */
-  bottom: var(--spacing-md);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
-}
-.tourtois-floating-chat > * {
-  pointer-events: auto;
-}
-/* The workbench measures the title bars of the windows under the panel's
-   column and sets this line (see use-chat-clearance.ts) only where one would
-   be covered; the panel then floats over that window's content, below its bar.
-   Otherwise the default top stands. */
-.tourtois-workbench-layout[style*="--tourtois-chat-clear"]
-  .tourtois-floating-chat:not([data-sheet]) {
-  top: calc(var(--tourtois-chat-clear) + var(--spacing-xs));
-}
-.tourtois-floating-chat-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2xs);
-}
-.tourtois-floating-chat-panel {
-  display: flex;
-  flex-direction: column;
-  width: min(380px, calc(100vw - 2 * var(--spacing-md)));
-  height: min(70vh, 640px);
-  max-height: 100%;
-  overflow: hidden;
-  background: var(--color-base-100);
-  border: var(--border) solid var(--color-base-300);
-  border-radius: var(--radius-box);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
-}
-.tourtois-floating-chat-panel[hidden] {
-  display: none;
-}
-.tourtois-floating-chat-header {
-  display: flex;
-  flex: 0 0 var(--spacing-2xl);
-  height: var(--spacing-2xl);
-  align-items: center;
-  justify-content: space-between;
-  padding-inline: var(--spacing-sm);
-  font-size: var(--text-sm);
-  border-bottom: var(--border) solid var(--color-base-300);
-}
-.tourtois-floating-chat-body {
-  flex: 1;
-  min-height: 0;
-}
-.tourtois-floating-chat-body .tourtois-surface-card {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
 }
 .tourtois-floating-chat-button {
   position: relative;
@@ -1401,24 +1330,40 @@
   box-sizing: content-box;
   border-radius: 50%;
 }
-/* Phone: the open chat is a bottom sheet across the screen; its toggle stays
-   in the top bar. */
-.tourtois-floating-chat[data-sheet] {
-  inset-inline: 0;
-  top: auto;
-  bottom: 0;
-  align-items: stretch;
+.tourtois-chat-pane .tourtois-pane-body {
+  /* The loading stand-in and the failure card lay over the frame's area. */
+  position: relative;
 }
-.tourtois-floating-chat[data-sheet] .tourtois-floating-chat-panel {
+.tourtois-chat-pane .tourtois-surface-card {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* The body from first paint until the chat frame reports: the same centred
+   "Getting ready…" Grove draws once it has loaded, over the same area, so the
+   greeting replaces it with no jump. A frame that failed to open shows its own
+   failure instead. */
+.tourtois-chat-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-base-100);
+  font-size: var(--text-sm);
+  color: color-mix(in oklab, currentcolor 60%, transparent);
+}
+.tourtois-chat-pane-body:has(.tourtois-surface-failure) .tourtois-chat-loading {
+  display: none;
+}
+/* Phone: the open chat is a bottom sheet across the screen, not a window. */
+.tourtois-chat-pane[data-sheet] {
+  inset: auto 0 0 0;
   width: 100%;
   height: 70dvh;
   border-inline: 0;
   border-bottom: 0;
   border-radius: var(--radius-box) var(--radius-box) 0 0;
-}
-/* A touch bar is 48px tall, so the panel sits below that. */
-@media (pointer: coarse) {
-  .tourtois-floating-chat:not([data-sheet]) {
-    top: calc(var(--spacing-3xl) + var(--spacing-xs));
-  }
 }

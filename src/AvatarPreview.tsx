@@ -12,15 +12,19 @@ export const AvatarSpriteServiceContext = createContext<
   SpriteService | undefined
 >(undefined);
 
-/** Member and picker previews use Parakeet's shared avatar mapper and service. */
+/**
+ * Member and picker previews use Parakeet's shared avatar mapper and service.
+ * With no avatar it is Shiitake the mascot, the live stand-in while an Agent's
+ * own look is still being read.
+ */
 export function AvatarPreview({
   avatar,
   activity = "idle",
-  expression = avatar.expression,
+  expression = avatar?.expression ?? "normal",
   className,
   style,
 }: {
-  avatar: Avatar;
+  avatar?: Avatar | null;
   activity?: string;
   expression?: string;
   className?: string;
@@ -34,7 +38,7 @@ export function AvatarPreview({
       aria-hidden="true"
     >
       <ShiitakeAvatar
-        avatar={avatar}
+        avatar={avatar ?? null}
         className="h-full w-full"
         {...(service ? { service } : {})}
         state={{ activity, expression }}

@@ -35,9 +35,9 @@ import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import { LauncherGill } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
 import type { AgentRecord } from "../agent-record.js";
-import type { ChatPlacement } from "../window-session.js";
+import type { ChatWindow } from "../window-session.js";
 import { chatPresentation } from "./chat-presentation.js";
-import { FloatingChatHost } from "./floating-chat-host.js";
+import { ChatPane } from "./chat-pane.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
 
@@ -67,30 +67,21 @@ export type DesktopProps = {
     | ((surfaceId: string) => readonly { computerId: string; name: string }[])
     | undefined;
   onOwner?: (owner: DesktopLayoutClient | null) => void;
-  /**
-   * Where the chat lives when it is the whole desktop (what an unarranged
-   * desktop shows by default): floating above the windows, or pinned as a tile.
-   */
-  chatPlacement?: ChatPlacement | undefined;
-  onChatPlacementChange?: ((placement: ChatPlacement) => void) | undefined;
-  /** This host floats the chat above the windows. Without it the chat stays a tile. */
+  /** This host draws the chat as a window. Without it the chat stays a tile. */
   floats?: boolean | undefined;
-  /** The top bar's end slot, where the floating chat's button sits. */
+  /** The member's chat window, or undefined until their stored session is read. */
+  chatWindow?: ChatWindow | undefined;
+  onChatChange?: ((change: Partial<ChatWindow>) => void) | undefined;
+  /** The top bar's end slot, where the chat's Sprite button sits. */
   chatBar?: HTMLElement | null | undefined;
-  /**
-   * Where the open chat panel is drawn: the end of the top bar, after its
-   * right-hand controls, so Tab reaches the panel after them and before the windows.
-   */
-  chatPanel?: HTMLElement | null | undefined;
-  /** One Agent from the host's directory, for the floating chat's Sprite and name. */
+  /** The windows layer, where the chat window is drawn like any other window. */
+  paneLayer?: HTMLElement | null | undefined;
+  /** One Agent from the host's directory, for the chat's Sprite and name. */
   readAgent?: ((agentId: string) => Promise<AgentRecord | null>) | undefined;
-  /** The surface that holds the inbox role; only its chat floats. */
+  /** The surface that holds the inbox role; only its chat is a window. */
   inboxSurfaceId?: string | null | undefined;
-  /** Whether the floating chat's panel is open, kept with the member's windows. */
-  chatOpen?: boolean | undefined;
-  onChatOpenChange?: ((open: boolean) => void) | undefined;
-  /** Whether the floating chat is on the desktop, so the shell can draw its slot. */
-  onFloatingChat?: ((floating: boolean) => void) | undefined;
+  /** Whether the chat window is on the desktop, so the shell can draw its slot. */
+  onChatWindow?: ((present: boolean) => void) | undefined;
   /** Arrange mode is a Layout-menu command, so the Workbench owns it. */
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
@@ -239,9 +230,9 @@ function ArrangedDesktop({
         gill.surfaceId === visibleItems[0]?.surfaceId &&
         gill.gillId === visibleItems[0].gillId,
     );
-  // The inbox App's chat floats above the windows whatever else is on the
-  // desktop, unless pinned or arranging; on a phone it is always the bottom
-  // sheet. Until its placement is known it is drawn as neither.
+  // The inbox App's chat is a window whatever else is on the desktop, unless
+  // the desktop is being arranged, when it is a tile. Until the member's stored
+  // chat window is known it is drawn as neither.
   const chat = visibleItems.find(
     (item) =>
       item.surfaceId === props.inboxSurfaceId &&
@@ -255,23 +246,22 @@ function ArrangedDesktop({
   const presentation = chatPresentation({
     item: chat,
     editing,
-    phone: props.phone,
     inboxSurfaceId: props.inboxSurfaceId,
-    placement: props.chatPlacement,
+    known: props.chatWindow !== undefined,
     floats: props.floats,
   });
-  const floatingItem = presentation.floating ? chat : undefined;
-  const reportFloatingChat = props.onFloatingChat;
-  const hasFloatingChat = floatingItem !== undefined;
+  const windowItem = presentation.window ? chat : undefined;
+  const reportChatWindow = props.onChatWindow;
+  const hasChatWindow = windowItem !== undefined;
   useEffect(() => {
-    reportFloatingChat?.(hasFloatingChat);
+    reportChatWindow?.(hasChatWindow);
     return () => {
-      reportFloatingChat?.(false);
+      reportChatWindow?.(false);
     };
-  }, [reportFloatingChat, hasFloatingChat]);
-  // A floating chat, or one still waiting for its placement, is not a tile.
+  }, [reportChatWindow, hasChatWindow]);
+  // A chat window, or one still waiting for its stored state, is not a tile.
   const stageItems =
-    chat !== undefined && (presentation.floating || presentation.pending)
+    chat !== undefined && (presentation.window || presentation.pending)
       ? visibleItems.filter((item) => item !== chat)
       : visibleItems;
   useEffect(() => {
@@ -566,7 +556,7 @@ function ArrangedDesktop({
       {snapshot.notice ? (
         <Alert tone="info" description={snapshot.notice} />
       ) : null}
-      {visibleItems.length === 0 && floatingItem === undefined ? (
+      {visibleItems.length === 0 && windowItem === undefined ? (
         <div className="tourtois-desktop-empty">
           <EmptyState
             variant="hint"
@@ -759,21 +749,18 @@ function ArrangedDesktop({
           );
         })}
       </div>
-      {floatingItem === undefined ? null : (
-        <FloatingChatHost
-          item={floatingItem}
+      {windowItem === undefined || props.chatWindow === undefined ? null : (
+        <ChatPane
+          item={windowItem}
           catalog={catalog}
           apps={props.apps}
           mount={props.mountSurface}
           bar={props.chatBar ?? null}
-          panel={props.chatPanel ?? null}
-          open={props.chatOpen ?? true}
-          onOpenChange={props.onChatOpenChange ?? noop}
-          readAgent={props.readAgent}
+          layer={props.paneLayer ?? null}
           phone={props.phone}
-          onPin={() => {
-            props.onChatPlacementChange?.("pinned");
-          }}
+          chat={props.chatWindow}
+          onChange={props.onChatChange ?? noop}
+          readAgent={props.readAgent}
         />
       )}
     </>

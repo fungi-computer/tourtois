@@ -1,40 +1,39 @@
-import type { ChatPlacement } from "../window-session.js";
-
 export type ChatItem = Readonly<{ surfaceId: string; gillId: string }>;
 
 export type ChatPresentation = Readonly<{
-  floating: boolean;
+  /** The chat is an ordinary window (floating or tiled), drawn by `ChatPane`. */
+  window: boolean;
+  /** The member's stored chat window is not known yet: draw neither. */
   pending: boolean;
 }>;
-const asTile: ChatPresentation = { floating: false, pending: false };
-const asPending: ChatPresentation = { floating: false, pending: true };
-const asFloating: ChatPresentation = { floating: true, pending: false };
+const asTile: ChatPresentation = { window: false, pending: false };
+const asPending: ChatPresentation = { window: false, pending: true };
+const asWindow: ChatPresentation = { window: true, pending: false };
 
 /**
- * How the desktop's chat is drawn: floating above the windows, as a tile,
- * or not yet (`pending`) because the member's stored placement is not known. A
- * pending chat draws neither, so a pinned member's
- * reload never mounts a floating frame that the tile then replaces.
+ * How the desktop's chat is drawn: as a window, as a tile while the desktop
+ * is being arranged (or on a host that floats nothing), or not yet (`pending`)
+ * because the member's stored chat window is not known. A pending chat draws
+ * neither, so a reload never mounts a frame that is then replaced.
  *
- * Only Grove's chat floats: the item must be the chat Gill of the surface that
- * holds the inbox role, as the first dashboard's chat is. Another App's widget
- * named `chat` stays a tile and gets no shell-drawn chrome.
+ * Only Grove's chat is a window: the item must be the chat Gill of the surface
+ * that holds the inbox role, as the first dashboard's chat is. Another App's
+ * widget named `chat` stays a tile and gets no shell-drawn chrome.
  */
 export function chatPresentation({
   item,
   editing,
-  phone,
   inboxSurfaceId,
-  placement,
+  known,
   floats,
 }: {
   /** The desktop's chat widget, if it has one, whatever else is placed. */
   item: ChatItem | undefined;
   editing: boolean;
-  phone: boolean;
   inboxSurfaceId: string | null | undefined;
-  placement: ChatPlacement | undefined;
-  /** This host floats the chat; absent or false, it stays a tile. */
+  /** The member's stored chat window has been read. */
+  known: boolean;
+  /** This host draws the chat as a window; absent or false, it stays a tile. */
   floats: boolean | undefined;
 }): ChatPresentation {
   const candidate =
@@ -46,6 +45,5 @@ export function chatPresentation({
     inboxSurfaceId !== null &&
     item.surfaceId === inboxSurfaceId;
   if (!candidate) return asTile;
-  if (placement === undefined) return asPending;
-  return phone || placement === "floating" ? asFloating : asTile;
+  return known ? asWindow : asPending;
 }

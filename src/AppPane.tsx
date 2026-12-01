@@ -41,6 +41,7 @@ import {
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { AppIcon } from "./app-icon.js";
 import { useWindowMotion } from "./use-window-motion.js";
+import { FloatToggle } from "./desktop/float-toggle.js";
 import { backHint, forwardHint } from "./shell-commands.js";
 import {
   createAppWindowManager,
@@ -330,6 +331,13 @@ export function historyProps(
   };
 }
 
+/** A window floats in a floating desktop, and by choice over a tiled one. */
+const isFloating = (mode: "floating" | "tiled", floats: boolean) =>
+  mode === "floating" || floats;
+/** Tiled windows keep a slim header; floating ones the regular one. */
+const windowDensity = (floating: boolean) =>
+  floating ? ("regular" as const) : ("compact" as const);
+
 export function AppPane({
   projection,
   nextLaunch,
@@ -339,6 +347,8 @@ export function AppPane({
   index,
   seedFrame,
   onFrame,
+  floats,
+  onFloats,
   focusWindow,
   afterHide,
   onBack,
@@ -356,6 +366,9 @@ export function AppPane({
   seedFrame?: WindowPlacement | undefined;
   /** Reports where the window floats, so the session can restore it. */
   onFrame?: ((windowId: string, frame: WindowPlacement) => void) | undefined;
+  /** This window floats over the tiles while the desktop is tiled. */
+  floats: boolean;
+  onFloats: (windowId: string, floats: boolean) => void;
   focusWindow: (id: string) => void;
   afterHide: (id: string) => void;
   onBack: (id: string) => void;
@@ -391,11 +404,12 @@ export function AppPane({
       frame: seedFrame ?? cascade(index),
       minima: { width: 320, height: 360 },
     },
-    { participating: projection.status !== "minimized" },
+    { participating: projection.status !== "minimized", floats },
   );
   const layout = useMaosaicoLayout();
-  // The session keeps where each window floats; a tiled arrangement is not it.
-  const floating = layout.mode === "floating";
+  // The session keeps where each window floats, in a floating desktop or over
+  // a tiled one; a tiled arrangement is not it.
+  const floating = isFloating(layout.mode, floats);
   const { x, y, width, height } = binding.frame;
   useEffect(() => {
     if (floating) onFrame?.(projection.windowId, { x, y, width, height });
@@ -440,8 +454,9 @@ export function AppPane({
       className="tourtois-pane tourtois-app-pane"
       aria-label={projection.launch.title}
       active={binding.active}
-      floating={layout.mode === "floating" && !zoomed}
+      floating={floating && !zoomed}
       data-window-id={projection.windowId}
+      data-floats={String(floats)}
       data-app-id={projection.launch.appId}
       data-installation-id={projection.launch.installationId ?? undefined}
       data-surface-id={projection.launch.surfaceId}
@@ -490,7 +505,7 @@ export function AppPane({
           },
           phone,
         )}
-        density={layout.mode === "tiled" ? "compact" : "regular"}
+        density={windowDensity(floating)}
         icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
         {...historyProps(
           projection.navigation,
@@ -508,45 +523,55 @@ export function AppPane({
           onDoubleClick: zoom,
         }}
         actions={
-          <AppWindowControls
-            phone={phone}
-            navigation={projection.navigation}
-            popover={popover}
-            onAction={(activation) => {
-              void manager
-                .activateNavigation(projection.windowId, activation)
-                .catch((cause: unknown) => {
-                  console.error("App workbench operation failed", cause);
-                  onError("App could not handle that action.");
-                });
-            }}
-            title={projection.launch.title}
-            maximized={zoomed}
-            {...(layout.mode === "tiled" &&
-            layout.order[0] !== projection.windowId
-              ? {
-                  onPromote: () => {
-                    const main = layout.order[0];
-                    if (main) layout.swap(projection.windowId, main);
-                    focusWindow(projection.windowId);
-                  },
-                }
-              : {})}
-            onToggleMaximize={zoom}
-            onMinimize={() => {
-              void manager
-                .minimize(projection.windowId)
-                .then(() => {
-                  afterHide(projection.windowId);
-                })
-                .catch((cause: unknown) => {
-                  console.error("App workbench operation failed", cause);
+          <>
+            <FloatToggle
+              floats={floats}
+              hidden={phone || layout.mode === "floating"}
+              onChange={(next) => {
+                onFloats(projection.windowId, next);
+              }}
+            />
+            <AppWindowControls
+              phone={phone}
+              navigation={projection.navigation}
+              popover={popover}
+              onAction={(activation) => {
+                void manager
+                  .activateNavigation(projection.windowId, activation)
+                  .catch((cause: unknown) => {
+                    console.error("App workbench operation failed", cause);
+                    onError("App could not handle that action.");
+                  });
+              }}
+              title={projection.launch.title}
+              maximized={zoomed}
+              {...(layout.mode === "tiled" &&
+              !floats &&
+              layout.order[0] !== projection.windowId
+                ? {
+                    onPromote: () => {
+                      const main = layout.order[0];
+                      if (main) layout.swap(projection.windowId, main);
+                      focusWindow(projection.windowId);
+                    },
+                  }
+                : {})}
+              onToggleMaximize={zoom}
+              onMinimize={() => {
+                void manager
+                  .minimize(projection.windowId)
+                  .then(() => {
+                    afterHide(projection.windowId);
+                  })
+                  .catch((cause: unknown) => {
+                    console.error("App workbench operation failed", cause);
 
-                  onError("App could not be minimized.");
-                });
-            }}
-            onClose={close}
-          />
+                    onError("App could not be minimized.");
+                  });
+              }}
+              onClose={close}
+            />
+          </>
         }
       />
       {projection.status === "loading" ||

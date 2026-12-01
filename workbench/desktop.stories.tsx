@@ -244,6 +244,8 @@ export const UnattachedInkcap: Story = () => {
                   icon={fixture.icon}
                   manager={manager}
                   index={index}
+                  floats={false}
+                  onFloats={() => undefined}
                   onError={setError}
                   focusWindow={() => undefined}
                   afterHide={() => undefined}

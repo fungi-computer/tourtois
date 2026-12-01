@@ -13,7 +13,6 @@ import {
 } from "@fungi.computer/caps/components/dropdown-menu";
 import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
-import type { ChatPlacement } from "./window-session.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
 export function DesktopMenuBar({
@@ -25,10 +24,7 @@ export function DesktopMenuBar({
   onLayoutChange,
   onRestoreLayout,
   onArrangeDesktop,
-  chatPlacement,
-  onChatPlacementChange,
   onChatSlot,
-  onChatPanelSlot,
   focusedControls,
   onOpenSettings,
   onEditAvatar,
@@ -44,13 +40,8 @@ export function DesktopMenuBar({
   onRestoreLayout?: (() => void) | undefined;
   /** Opens the desktop's own arrange mode, a Layout-menu command. */
   onArrangeDesktop?: (() => void) | undefined;
-  /** Where the desktop chat lives; absent where it is always the bottom sheet. */
-  chatPlacement?: ChatPlacement | undefined;
-  onChatPlacementChange?: ((placement: ChatPlacement) => void) | undefined;
-  /** Receives the top bar's end slot, where the floating chat's button sits. */
+  /** Receives the top bar's end slot, where the chat's Sprite button sits. */
   onChatSlot?: ((slot: HTMLElement | null) => void) | undefined;
-  /** Receives the bar's last slot, where the open chat panel is drawn. */
-  onChatPanelSlot?: ((slot: HTMLElement | null) => void) | undefined;
   focusedControls?: ReactNode;
   onOpenSettings: () => void;
   /** Absent when the host offers no avatar Settings. */
@@ -109,10 +100,7 @@ export function DesktopMenuBar({
       ) : null}
       <strong className="tourtois-focused-app">{title}</strong>
       <FocusedAppMenus key={`menus:${focusedId ?? "shell"}`} />
-      {onLayoutChange ||
-      onRestoreLayout ||
-      onArrangeDesktop ||
-      onChatPlacementChange ? (
+      {onLayoutChange || onRestoreLayout || onArrangeDesktop ? (
         <DropdownMenu
           key={`window:${focusedId ?? "shell"}`}
           modal={false}
@@ -164,17 +152,6 @@ export function DesktopMenuBar({
                 Arrange desktop
               </DropdownMenuItem>
             ) : null}
-            {onChatPlacementChange ? (
-              <DropdownMenuCheckboxItem
-                checked={chatPlacement !== "pinned"}
-                onCheckedChange={(floating) => {
-                  onChatPlacementChange(floating ? "floating" : "pinned");
-                  setLayoutOpen(false);
-                }}
-              >
-                Chat floats above windows
-              </DropdownMenuCheckboxItem>
-            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -182,13 +159,6 @@ export function DesktopMenuBar({
         <div ref={onChatSlot} className="tourtois-chat-slot" data-chat-slot />
       ) : null}
       {focusedControls}
-      {onChatPanelSlot ? (
-        <div
-          ref={onChatPanelSlot}
-          className="tourtois-chat-panel-slot"
-          data-chat-panel-slot
-        />
-      ) : null}
     </ShellMenuBar>
   );
 }

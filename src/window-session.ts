@@ -14,38 +14,89 @@ const frameSchema = z.object({
   height: z.number().positive(),
 });
 
-/** Where the desktop's chat lives: floating above windows (the default) or pinned as a tile. */
-const chatPlacementSchema = z.enum(["floating", "pinned"]);
-export type ChatPlacement = z.infer<typeof chatPlacementSchema>;
+/**
+ * The desktop chat, an ordinary window: whether it floats over the tiles (the
+ * default) or tiles with the rest, the frame it was left at while it floats,
+ * and whether it is minimized to its Sprite in the top bar.
+ */
+const chatWindowSchema = z.object({
+  floats: z.boolean().default(true),
+  /** Where it floats; null until the person moves it, then the default place. */
+  frame: frameSchema.nullable().default(null),
+  minimized: z.boolean().default(false),
+  /**
+   * The Agent the chat last belonged to in this Team, so a return visit draws
+   * its name and Sprite before the chat frame has loaded. A hint only: the
+   * frame's own answer replaces it, and a record the directory no longer has
+   * is ignored.
+   */
+  agentId: z.string().min(1).nullable().default(null),
+});
+export type ChatWindow = z.infer<typeof chatWindowSchema>;
 
-export const windowSessionSchema = z.object({
+/** A new member's chat: floating, at its default place, open. */
+export const defaultChatWindow: ChatWindow = {
+  floats: true,
+  frame: null,
+  minimized: false,
+  agentId: null,
+};
+
+const savedWindowSchema = z.object({
+  surfaceId: z.string().min(1),
+  frame: frameSchema,
+  /** Floats over the tiles while the desktop is tiled. */
+  floats: z.boolean().default(false),
+  minimized: z.boolean().default(false),
+});
+const sessionBase = {
   tiled: z.boolean(),
-  /** The member's choice for the desktop's chat; floating until they pin it. */
-  chat: chatPlacementSchema.default("floating"),
-  /** Whether the floating chat's panel was open; a new member starts open. */
-  chatOpen: z.boolean().default(true),
   /** The focused window's surface, raised last so it stays on top. */
   active: z.string().nullable(),
   /** Open windows in tiling order, minimized ones included. */
-  windows: z
-    .array(
-      z.object({
-        surfaceId: z.string().min(1),
-        frame: frameSchema,
-        minimized: z.boolean().default(false),
-      }),
-    )
-    .max(16),
-});
+  windows: z.array(savedWindowSchema).max(16),
+};
 
-export type WindowSession = z.infer<typeof windowSessionSchema>;
+/**
+ * Sessions saved before the chat was a window kept `chat` ("floating" or
+ * "pinned") and `chatOpen`, and no `chatWindow`. The one read-side mapping:
+ * floating is `floats`, pinned is tiled, and an open panel is a chat that is
+ * not minimized. A session with neither leaves the choice to the default.
+ */
+const olderSessionSchema = z
+  .object({
+    ...sessionBase,
+    chat: z.enum(["floating", "pinned"]).optional(),
+    chatOpen: z.boolean().optional(),
+  })
+  .transform(({ chat, chatOpen, ...rest }) => ({
+    ...rest,
+    chatWindow:
+      chat === undefined && chatOpen === undefined
+        ? null
+        : chatWindowSchema.parse({
+            floats: chat !== "pinned",
+            minimized: chatOpen === false,
+          }),
+  }));
+
+/** What is stored and written: always the chat window's own shape. */
+export const windowSessionSchema = z.union([
+  z.object({
+    ...sessionBase,
+    /** The chat window; null until the member or the setup lane chooses. */
+    chatWindow: chatWindowSchema.nullable(),
+  }),
+  olderSessionSchema,
+]);
+
+export type WindowSession = z.output<typeof windowSessionSchema>;
 export type WindowPlacement = z.infer<typeof frameSchema>;
 
 /** What the shell reads from layout and windows to describe the session. */
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
-  chat: ChatPlacement;
-  chatOpen: boolean;
+  chatWindow: ChatWindow | null;
   activeWindowId: string | null;
   windows: readonly Readonly<{
     windowId: string;
@@ -53,6 +104,7 @@ export type WindowSessionSnapshot = Readonly<{
     status: string;
   }>[];
   frames: ReadonlyMap<string, WindowPlacement>;
+  floats: ReadonlyMap<string, boolean>;
 }>;
 
 const windowIdFor = (surfaceId: string) => "app:" + surfaceId;
@@ -72,6 +124,7 @@ export function windowSessionFrom(
   const windows = snapshot.windows.map((item, index) => ({
     surfaceId: item.surfaceId,
     frame: { ...(snapshot.frames.get(item.windowId) ?? cascade(index)) },
+    floats: snapshot.floats.get(item.windowId) ?? false,
     minimized: item.status === "minimized",
   }));
   const active = snapshot.windows.find(
@@ -79,8 +132,7 @@ export function windowSessionFrom(
   );
   return windowSessionSchema.parse({
     tiled: snapshot.tiled,
-    chat: snapshot.chat,
-    chatOpen: snapshot.chatOpen,
+    chatWindow: snapshot.chatWindow,
     active:
       active &&
       windows.some(
@@ -116,8 +168,7 @@ export function sessionWhileRestoring(
   }
   return windowSessionSchema.parse({
     tiled: current.tiled,
-    chat: current.chat,
-    chatOpen: current.chatOpen,
+    chatWindow: current.chatWindow,
     active: current.active ?? stored.active,
     windows: merged.slice(0, 16),
   });
@@ -134,6 +185,7 @@ export function restorableLaunches<
 ): readonly Readonly<{
   launch: Launch;
   frame: WindowPlacement;
+  floats: boolean;
   minimized: boolean;
 }>[] {
   return session.windows.flatMap((saved) => {
@@ -143,7 +195,14 @@ export function restorableLaunches<
     );
     const launch = app ? launchFor(app) : null;
     return launch
-      ? [{ launch, frame: saved.frame, minimized: saved.minimized }]
+      ? [
+          {
+            launch,
+            frame: saved.frame,
+            floats: saved.floats,
+            minimized: saved.minimized,
+          },
+        ]
       : [];
   });
 }
@@ -247,7 +306,7 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     }>;
     apps: readonly App[] | undefined;
     launchFor: (app: App) => AppLaunchDescriptor | null;
-    snapshot: Omit<WindowSessionSnapshot, "frames" | "chat" | "chatOpen">;
+    snapshot: Omit<WindowSessionSnapshot, "frames" | "floats" | "chatWindow">;
     interacting: boolean;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
     phone: boolean;
@@ -280,26 +339,35 @@ export function useWindowSession<App extends RestorableApp>(
   const pendingStored = useRef<WindowSession | null>(null);
   const started = useRef(false);
   const preferredTiled = useRef(true);
-  // Where the desktop's chat lives and whether its panel is open. Unknown until
-  // the stored session is read, so the desktop draws neither the floating chat
-  // nor the tile first; a choice made before then is never overwritten by it.
-  const [chat, setChatState] = useState<ChatPlacement | undefined>(undefined);
-  const [chatOpen, setChatOpenState] = useState(true);
-  const chosen = useRef({ chat: false, chatOpen: false });
-  const setChat = useCallback((placement: ChatPlacement) => {
-    chosen.current.chat = true;
-    setChatState(placement);
+  // The desktop's chat window: unknown until the stored session is read, so the
+  // desktop draws no chat first and swaps it; a choice made before then is
+  // never overwritten by what was stored.
+  const [chatWindow, setChatWindow] = useState<ChatWindow | undefined>(
+    undefined,
+  );
+  const chosen = useRef({ chatWindow: false });
+  const changeChat = useCallback((change: Partial<ChatWindow>) => {
+    chosen.current.chatWindow = true;
+    setChatWindow((current) => ({
+      ...(current ?? defaultChatWindow),
+      ...change,
+    }));
   }, []);
-  const setChatOpen = useCallback((open: boolean) => {
-    chosen.current.chatOpen = true;
-    setChatOpenState(open);
+  // Which windows float over the tiles: seeded from the stored session, then
+  // whatever the person chooses.
+  const floatSeeds = useRef(new Map<string, boolean>());
+  const [chosenFloats, setChosenFloats] = useState<
+    ReadonlyMap<string, boolean>
+  >(new Map());
+  const setWindowFloats = useCallback((windowId: string, floats: boolean) => {
+    setChosenFloats((current) => new Map(current).set(windowId, floats));
   }, []);
   const ready = input.apps !== undefined;
   // A load that never settles must not hide the chat, which onboarding relies
   // on: after a bounded wait it floats, as for a member with no stored choice.
   useEffect(() => {
     const timer = setTimeout(() => {
-      setChatState((placement) => placement ?? "floating");
+      setChatWindow((current) => current ?? defaultChatWindow);
     }, chatPlacementWaitMs);
     return () => {
       clearTimeout(timer);
@@ -314,9 +382,8 @@ export function useWindowSession<App extends RestorableApp>(
         pendingStored.current = stored;
         setLoaded(true);
         const current = latest.current;
-        if (!chosen.current.chat) setChatState(stored?.chat ?? "floating");
-        if (stored && !chosen.current.chatOpen)
-          setChatOpenState(stored.chatOpen);
+        if (!chosen.current.chatWindow)
+          setChatWindow(stored?.chatWindow ?? defaultChatWindow);
         if (!stored || !current.apps) return;
         preferredTiled.current = stored.tiled;
         current.onTiledChange?.(stored.tiled);
@@ -325,8 +392,10 @@ export function useWindowSession<App extends RestorableApp>(
           current.apps,
           current.launchFor,
         );
-        for (const { launch, frame } of launches)
+        for (const { launch, frame, floats } of launches) {
           seeds.current.set(launch.windowId, frame);
+          floatSeeds.current.set(launch.windowId, floats);
+        }
         const focused = await restoreWindows(
           launches,
           stored.active,
@@ -338,7 +407,7 @@ export function useWindowSession<App extends RestorableApp>(
         console.error("Open windows could not be restored", cause);
         latest.current.onError("Your open windows could not be restored.");
       } finally {
-        setChatState((placement) => placement ?? "floating");
+        setChatWindow((current) => current ?? defaultChatWindow);
         pendingStored.current = null;
         setLoaded(true);
         setRestored(true);
@@ -368,9 +437,9 @@ export function useWindowSession<App extends RestorableApp>(
   );
   const session = windowSessionFrom({
     ...snapshot,
-    chat: chat ?? "floating",
-    chatOpen,
+    chatWindow: chatWindow ?? null,
     frames: new Map([...seeds.current, ...reported]),
+    floats: new Map([...floatSeeds.current, ...chosenFloats]),
     tiled: phone ? preferredTiled.current : snapshot.tiled,
   });
   // Until the stored windows are back, store them beside the open ones.
@@ -395,10 +464,11 @@ export function useWindowSession<App extends RestorableApp>(
     };
   }, [body, interacting, loaded, store]);
   return {
-    chat,
-    setChat,
-    chatOpen,
-    setChatOpen,
+    chatWindow,
+    changeChat,
+    floatsOf: (windowId: string): boolean =>
+      chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
+    setWindowFloats,
     reportFrame,
     seedFrame: (windowId: string): WindowPlacement | undefined =>
       seeds.current.get(windowId),

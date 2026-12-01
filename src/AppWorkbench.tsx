@@ -1,4 +1,3 @@
-import { useChatClearance } from "./desktop/use-chat-clearance.js";
 import type { DesktopMethods } from "./desktop-api.js";
 import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
@@ -256,11 +255,15 @@ export function AppWorkbench({
   // controls share one state: this is their common ancestor.
   const [desktopEditing, setDesktopEditing] = useState(false);
   const appDialContainer = useLayer("popover");
-  // The desktop chat floats above the windows; its button lives at the right
-  // end of the top bar, drawn only while the desktop has that chat.
-  const [floatingChat, setFloatingChat] = useState(false);
+  // The desktop chat is a window; its Sprite button lives at the right end of
+  // the top bar, drawn only while the desktop has that chat.
+  const [chatWindowOn, setChatWindowOn] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
-  const [chatPanelSlot, setChatPanelSlot] = useState<HTMLElement | null>(null);
+  // The windows layer, where the chat window is drawn like any other window.
+  const [paneLayer, setPaneLayer] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setPaneLayer(paneLayerRef.current);
+  }, [paneLayerRef]);
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
   const { activeId, focus, mode, order } = layout;
@@ -850,19 +853,11 @@ export function AppWorkbench({
   });
   const covered = visibility === "covered";
   const desktopRef = useRef<HTMLDivElement>(null);
-  // The floating chat starts below the title bars of the windows under its
-  // column, so a window's close, minimize and zoom buttons are never under it.
-  const layoutRef = useRef<HTMLDivElement>(null);
-  useChatClearance(
-    layoutRef,
-    paneLayerRef,
-    appProjection.windows.map((item) => item.windowId).join("\n"),
-  );
   useLayoutEffect(() => {
     if (desktopRef.current) desktopRef.current.inert = covered;
   }, [covered]);
   return (
-    <div className="tourtois-workbench-layout" ref={layoutRef}>
+    <div className="tourtois-workbench-layout">
       <DesktopMenuBar
         onShowDesktop={phoneShowDesktop(
           phone,
@@ -959,10 +954,7 @@ export function AppWorkbench({
               }
             : undefined
         }
-        onChatSlot={unlessHeld(!floatingChat, setChatSlot)}
-        onChatPanelSlot={unlessHeld(!floatingChat, setChatPanelSlot)}
-        chatPlacement={windowSession.chat}
-        onChatPlacementChange={unlessHeld(phone, windowSession.setChat)}
+        onChatSlot={unlessHeld(!chatWindowOn, setChatSlot)}
         onRestoreLayout={
           layout.zoomedId
             ? () => {
@@ -1029,16 +1021,14 @@ export function AppWorkbench({
             editing={desktopEditing}
             onEditingChange={setDesktopEditing}
             onOwner={receiveDesktopOwner}
-            chatPlacement={windowSession.chat}
-            onChatPlacementChange={windowSession.setChat}
             floats
+            chatWindow={windowSession.chatWindow}
+            onChatChange={windowSession.changeChat}
             chatBar={chatSlot}
-            chatPanel={chatPanelSlot}
+            paneLayer={paneLayer}
             inboxSurfaceId={inboxSurfaceOf(appsQuery.data)}
             readAgent={readAgentOf(appSurfaceHost)}
-            chatOpen={windowSession.chatOpen}
-            onChatOpenChange={windowSession.setChatOpen}
-            onFloatingChat={setFloatingChat}
+            onChatWindow={setChatWindowOn}
             launcherItems={launchableItems}
             onAllApps={() => {
               setAppDialOpen(true);
@@ -1125,6 +1115,8 @@ export function AppWorkbench({
                 index={index}
                 seedFrame={windowSession.seedFrame(projection.windowId)}
                 onFrame={windowSession.reportFrame}
+                floats={windowSession.floatsOf(projection.windowId)}
+                onFloats={windowSession.setWindowFloats}
                 focusWindow={focusWindow}
                 afterHide={afterHide}
                 onBack={goBack}
