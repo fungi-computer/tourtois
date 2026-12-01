@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.32.4
+
+### Patch Changes
+
+- Changes since 0.32.3:
+
+  - fix(tourtois): choose the notice placement in one place
+  - fix(tourtois): keep toasts off a phone's chat sheet
+
 ## 0.32.3
 
 ### Patch Changes

@@ -209,6 +209,17 @@ function readAgentOf(
   return host?.readAgent;
 }
 
+/**
+ * Where the shell's notices sit. On a phone the Toaster's own placement stands:
+ * the top edge, clear of the chat sheet's composer at the bottom. Elsewhere they
+ * keep the bottom-right corner.
+ */
+function noticePlacement(phone: boolean) {
+  return phone
+    ? {}
+    : { position: "bottom-right" as const, offset: 24, mobileOffset: 24 };
+}
+
 /** A control withheld while `held`, such as the Layout item the phone does not offer. */
 function unlessHeld<Value>(held: boolean, value: Value): Value | undefined {
   return held ? undefined : value;
@@ -989,9 +1000,7 @@ export function AppWorkbench({
         ? createPortal(
             <Toaster
               id={WORKBENCH_NOTICES}
-              position="bottom-right"
-              offset={24}
-              mobileOffset={24}
+              {...noticePlacement(phone)}
               style={{ fontFamily: "var(--font-sans)" }}
               closeButton
             />,
