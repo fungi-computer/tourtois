@@ -197,6 +197,11 @@ function navigationGroups(
           location: { category: "selling", appId: null },
         },
         {
+          value: "sites",
+          label: "Sites",
+          location: { category: "sites" },
+        },
+        {
           value: "channels",
           label: "Channels",
           location: { category: "channels" },
@@ -255,6 +260,8 @@ function navigationValue(
       return "keys";
     case "vault":
       return "vault";
+    case "sites":
+      return "sites";
     case "channels":
       return "channels";
     case "apps":

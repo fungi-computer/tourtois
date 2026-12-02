@@ -42,6 +42,7 @@ export const settingsLocationSchema = z.discriminatedUnion("category", [
   }),
   z.strictObject({ category: z.literal("defaults") }),
   z.strictObject({ category: z.literal("channels") }),
+  z.strictObject({ category: z.literal("sites") }),
   z.strictObject({ category: z.literal("selling"), appId: appKey.nullable() }),
 ]);
 export type SettingsLocation = z.output<typeof settingsLocationSchema>;
@@ -168,6 +169,11 @@ export function createSettingsRouter() {
     loader: () =>
       ({ category: "vault", target: "model" }) satisfies SettingsLocation,
   });
+  const sites = createRoute({
+    getParentRoute: () => root,
+    path: "/sites",
+    loader: () => ({ category: "sites" }) satisfies SettingsLocation,
+  });
   const channels = createRoute({
     getParentRoute: () => root,
     path: "/channels",
@@ -206,6 +212,7 @@ export function createSettingsRouter() {
     vault,
     modelSetup,
     channels,
+    sites,
   ]);
   const router: RouterCore<typeof routeTree, "never", false> = createRouter({
     routeTree,
@@ -235,6 +242,8 @@ export function navigateSettings(
       return router.navigate({ to: "/avatar" });
     case "defaults":
       return router.navigate({ to: "/defaults" });
+    case "sites":
+      return router.navigate({ to: "/sites" });
     case "channels":
       return router.navigate({ to: "/channels" });
     case "connectors": {

@@ -1,3 +1,4 @@
+export type { SitesPort } from "./Sites.js";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { AppError } from "@fungi.computer/agar";

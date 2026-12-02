@@ -1,3 +1,4 @@
+import type { SitesPort } from "./Sites.js";
 import type { ComponentType } from "react";
 import type { ConnectionsPort } from "./Connections.js";
 import type { KeysPort } from "./Keys.js";
@@ -45,6 +46,7 @@ export type SettingsSectionPorts = Readonly<{
   defaults?: ComponentType<{ onAccepted: Accepted }>;
   /** Channels and website assistants. */
   channels?: ComponentType;
+  sites?: SitesPort;
   /** Selling Apps; a host offers it only to members who may sell. */
   selling?: ComponentType<{ appId: string | null; onNavigate: Navigate }>;
   /** An App's Permissions tab. Without it, Apps show their Desktop tab. */
@@ -85,6 +87,7 @@ export function offeredSettings(
     vault: ports.vault !== undefined,
     defaults: ports.defaults !== undefined,
     channels: ports.channels !== undefined,
+    sites: ports.sites !== undefined,
     selling: ports.selling !== undefined,
   } satisfies Readonly<Record<SettingsCategory, boolean>>;
   return categories.filter(

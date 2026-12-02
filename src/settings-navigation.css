@@ -178,3 +178,30 @@
 .tourtois-github-settings > * {
   flex-shrink: 0;
 }
+
+/* Site actions stay on one compact line; names give way before controls. */
+.tourtois-site-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  height: 32px;
+  padding-block: 0;
+}
+.tourtois-site-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-site-visibility {
+  font-size: var(--text-xs);
+}
+@media (max-width: 640px) {
+  .tourtois-site-visibility {
+    display: none;
+  }
+  .tourtois-site-row {
+    gap: 0;
+  }
+}

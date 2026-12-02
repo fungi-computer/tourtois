@@ -191,7 +191,7 @@ export function restorableLaunches<
   return session.windows.flatMap((saved) => {
     const app = apps.find(
       (item) =>
-        item.surfaceId === saved.surfaceId && !item.roles.includes("dashboard"),
+        item.surfaceId === saved.surfaceId && !item.roles.includes("shell"),
     );
     const launch = app ? launchFor(app) : null;
     return launch

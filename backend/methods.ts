@@ -30,7 +30,7 @@ const mutation = {
   basedOn: desktopArrangeSchema.shape.basedOn,
 };
 const ops = desktopArrangeSchema.shape.ops.element.options;
-const requires = ["app.storage", "team.workbenchHost"] as const;
+const requires = ["app.storage", "team.shell"] as const;
 export const appBackend = defineAppBackend<LayoutContext>({
   methods: {
     "layout.get": defineAppMethod({
@@ -45,7 +45,7 @@ export const appBackend = defineAppBackend<LayoutContext>({
       description:
         "List available declared desktop widgets and the Tourtois launcher.",
       effect: "read",
-      requires: ["team.workbenchHost"],
+      requires: ["team.shell"],
       input: empty,
       output: desktopWidgetsSchema,
       handler: (_input, context) => widgetsAvailable(context),

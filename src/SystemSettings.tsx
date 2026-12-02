@@ -1,3 +1,4 @@
+import { Sites } from "./Sites.js";
 import { AppCallPermissions } from "./AppCallPermissions.js";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import {
@@ -303,6 +304,9 @@ export function SystemSettings({
               <div className="tourtois-settings-content">
                 <Vault port={ports.vault} focus={location.target === "model"} />
               </div>
+            ) : null}
+            {location?.category === "sites" && ports.sites !== undefined ? (
+              <Sites key={ports.sites.scope} port={ports.sites} />
             ) : null}
             {location?.category === "channels" &&
             ports.channels !== undefined ? (

@@ -807,9 +807,7 @@ export function AppWorkbench({
   // A dashboard App opens as the Team's workspace, never as a window in it.
   const windowApps = useMemo(
     () =>
-      directory.filter(
-        (installation) => !installation.roles.includes("dashboard"),
-      ),
+      directory.filter((installation) => !installation.roles.includes("shell")),
     [directory],
   );
   const launchableItems: AppBarItem[] = windowApps

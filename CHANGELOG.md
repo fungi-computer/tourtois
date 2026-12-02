@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.34.0
+
+### Minor Changes
+
+- Changes since 0.33.4:
+
+  - fix(tourtois): position Site confirmations with the standard dialog
+  - fix(tourtois): keep Sites discovery in compact settings navigation
+  - feat(tourtois): manage published sites in settings
+  - feat(apps): require an approved shell role for full access
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.32.0
+  - @fungi.computer/parakeet@0.20.0
+  - @fungi.computer/puffball@0.20.0
+  - @fungi.computer/whistle@0.4.0
+  - @fungi.computer/nacre@0.10.4
+  - @fungi.computer/shiitake@0.24.13
+
 ## 0.33.4
 
 ### Patch Changes
