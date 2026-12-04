@@ -1,3 +1,5 @@
+import { Toaster } from "@fungi.computer/caps/components/toaster";
+import { WORKBENCH_NOTICES } from "../src/app-toast.js";
 import type { Story, StoryDefault } from "@ladle/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -36,7 +38,7 @@ const computers = [
 const first = computers[0];
 
 function computerStory(
-  host: "standalone" | "hub" | "team-off" | "queued",
+  host: "standalone" | "hub" | "team-off" | "queued" | "pool-full",
 ): Story {
   const Story: Story = () => {
     const [client] = useState(
@@ -95,21 +97,36 @@ function computerStory(
             }),
       };
       // A full host: Studio's start waits behind two others.
-      return host === "queued"
+      return host === "pool-full"
         ? {
             ...shared,
             state: (id: string) =>
               Promise.resolve(
                 id === first.computerId
-                  ? { state: "queued" as const, position: 3 }
+                  ? {
+                      state: "sleeping" as const,
+                      reason:
+                        "Scratch pool full: stopped VM vm-prod-1, the biggest writer with 15032385536 bytes (14.00 GiB) allocated; pool has 12 GiB free, below its 20 GiB safety floor. Saved Workspace files are retained; scratch data and running processes were lost.",
+                    }
                   : { state: "sleeping" as const },
               ),
           }
-        : shared;
+        : host === "queued"
+          ? {
+              ...shared,
+              state: (id: string) =>
+                Promise.resolve(
+                  id === first.computerId
+                    ? { state: "queued" as const, position: 3 }
+                    : { state: "sleeping" as const },
+                ),
+            }
+          : shared;
     });
     return (
       <QueryClientProvider client={client}>
         <div className="tourtois-study" data-computer-host={host}>
+          <Toaster id={WORKBENCH_NOTICES} closeButton />
           <SystemSettings
             location={location}
             sections={["computers"]}
@@ -138,7 +155,7 @@ function computerStory(
                     }}
                   />
                   {/* Proof scaffolding for the Internet access readback; the queued story shows only the real settings. */}
-                  {host === "queued" ? null : (
+                  {host === "queued" || host === "pool-full" ? null : (
                     <>
                       <button
                         type="button"
@@ -174,3 +191,5 @@ export const Standalone = computerStory("standalone");
 export const Hub = computerStory("hub");
 export const HubTeamOff = computerStory("team-off");
 export const HubQueued = computerStory("queued");
+
+export const HubPoolFull = computerStory("pool-full");

@@ -1,5 +1,41 @@
 # @fungi.computer/tourtois
 
+## 0.35.0
+
+### Minor Changes
+
+- Changes since 0.34.1:
+
+  - fix(hub): name mutation origin and host refusals
+  - fix(hub): keep fork retries safe and settings controls clear
+  - perf(agar): separate inbox transport from generic queries
+  - feat(session-wire): extract the neutral session transport
+  - fix(tourtois): retain setup refresh errors for diagnosis
+  - fix(tourtois): skip unavailable repository targets
+  - fix(composer): correct scoped lint and git journal fixture
+  - fix(tourtois): distinguish repository targets by installation
+  - feat(oyster): restrict keys to their repositories and changes
+  - feat(tourtois): read team setup without overwriting chat choices
+  - fix(setup): retain the command lease and complete host contracts
+  - fix(computer): preserve json stop causes through queued starts
+  - feat(computer): stop the largest scratch writer under pool pressure
+  - feat(setup): record team hand-off without ending credit
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.33.0
+  - @fungi.computer/caps@0.15.1
+  - @fungi.computer/nacre@0.11.0
+  - @fungi.computer/parakeet@0.21.0
+  - @fungi.computer/puffball@0.21.0
+  - @fungi.computer/session-wire@0.0.1
+
 ## 0.34.1
 
 ### Patch Changes

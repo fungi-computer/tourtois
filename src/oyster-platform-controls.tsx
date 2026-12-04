@@ -89,15 +89,22 @@ async function ownerRequest(path: string, init: RequestInit, refused: string) {
   });
   if (response.ok) return response;
   const refusal = S.decodeUnknownOption(
-    S.fromJsonString(S.Struct({ error: S.String })),
+    S.fromJsonString(
+      S.Struct({ error: S.String, message: S.optionalKey(S.String) }),
+    ),
   )(await response.text());
-  throw new AppError(refusal._tag === "Some" ? refusal.value.error : refused, {
-    code:
-      response.status === 401 || response.status === 403
-        ? "CAPABILITY_DENIED"
-        : "HOST_FAILURE",
-    retryable: response.status >= 500,
-  });
+  throw new AppError(
+    refusal._tag === "Some"
+      ? (refusal.value.message ?? refusal.value.error)
+      : refused,
+    {
+      code:
+        response.status === 401 || response.status === 403
+          ? "CAPABILITY_DENIED"
+          : "HOST_FAILURE",
+      retryable: response.status >= 500,
+    },
+  );
 }
 
 /** Owner-direct connections; the host never returns a token. */
@@ -463,6 +470,40 @@ async function oysterComputerTargets(): Promise<readonly KeyTargetOption[]> {
   return targets;
 }
 
+/** Canonical repositories from each installed Bonsai; the owner makes these reads. */
+async function oysterRepositoryTargets(): Promise<readonly KeyTargetOption[]> {
+  const installed = (await directory()).apps.filter(
+    (app) =>
+      app.appId === "app_bonsai" &&
+      app.installationId !== null &&
+      app.availability === "available",
+  );
+  const result: KeyTargetOption[] = [];
+  const repositories = z.object({
+    repos: z.array(z.object({ name: z.string().min(1) })),
+  });
+  for (const app of installed) {
+    const installationId = app.installationId;
+    if (installationId === null) continue;
+    const response = await ownerRequest(
+      `/apps/${encodeURIComponent(installationId)}/methods/repos.list`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      },
+      "Bonsai repositories could not be loaded",
+    );
+    const listed = repositories.parse(await response.json());
+    for (const repo of listed.repos)
+      result.push({
+        id: `${installationId}/${repo.name}`,
+        name: `${installationId} / ${repo.name}`,
+      });
+  }
+  return result;
+}
+
 /** Owner-direct Keys custody; a plaintext secret comes back only once, on issue. */
 function createOysterKeysPort(
   oysterKeysWire: Pick<KeyWire<string>, "issue" | "revoke" | "summary">,
@@ -498,6 +539,13 @@ function createOysterKeysPort(
           icon: "allApps",
           hint: "Act through Apps",
           targets,
+        },
+        {
+          capability: "repos.use",
+          label: "Limit repositories",
+          icon: "read",
+          hint: "Requires Bonsai App access; only its own forks and changes.",
+          targets: await oysterRepositoryTargets(),
         },
         {
           capability: "computer.use",

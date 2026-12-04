@@ -1,14 +1,14 @@
 import type {
-  ShiitakeAgent,
+  SessionAgent,
   SessionSummary,
-} from "@fungi.computer/shiitake/client";
+} from "@fungi.computer/session-wire";
 
 /**
  * Retained inbox startup: latest update wins; merely opening never touches
  * recency. An unreadable Session carries no recency and is never selected.
  */
 export async function latestSession(
-  client: Pick<ShiitakeAgent, "listSessions">,
+  client: Pick<SessionAgent, "listSessions">,
 ): Promise<string | null> {
   let latest: (SessionSummary & { sessionId: string }) | undefined;
   let after: string | undefined;

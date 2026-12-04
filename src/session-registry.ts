@@ -1,10 +1,10 @@
-import type { ShiitakeAgent } from "@fungi.computer/shiitake/client";
+import type { SessionAgent } from "@fungi.computer/session-wire";
 import { latestSession } from "./session-selection.js";
 import { requestIds } from "./team-directory.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SessionClient<TSession> = Pick<
-  ShiitakeAgent,
+  SessionAgent,
   "listSessions" | "createSession"
 > &
   Readonly<{
