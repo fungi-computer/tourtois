@@ -61,6 +61,7 @@ export function SystemSettings({
   desktopSettings,
   desktopConsentReadyAt,
   onClosed,
+  onHeaderBottomChange,
   restoreFocus,
   ports,
 }: {
@@ -80,6 +81,8 @@ export function SystemSettings({
   desktopSettings: WorkbenchDesktopSettings;
   desktopConsentReadyAt: number;
   onClosed: () => void;
+  /** Keep hosted notices below this floating window's actual header. */
+  onHeaderBottomChange?: ((bottom: number | null) => void) | undefined;
   restoreFocus: boolean;
   /** The sections this host implements. */
   ports: SettingsSectionPorts;
@@ -92,6 +95,32 @@ export function SystemSettings({
     requestedLocation !== null && sections.includes(requestedLocation.category)
       ? requestedLocation
       : null;
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
+  const open = location !== null;
+  useEffect(() => {
+    if (!dialog || !open || !onHeaderBottomChange) return;
+    const header = dialog.querySelector(".caps-window-header");
+    if (!header) return;
+    const measure = () => {
+      onHeaderBottomChange(Math.ceil(header.getBoundingClientRect().bottom));
+    };
+    const observer = observerHost.ResizeObserver
+      ? new observerHost.ResizeObserver(measure)
+      : undefined;
+    observer?.observe(dialog);
+    observer?.observe(header);
+    window.addEventListener("resize", measure);
+    dialog.addEventListener("transitionend", measure);
+    dialog.addEventListener("animationend", measure);
+    measure();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      dialog.removeEventListener("transitionend", measure);
+      dialog.removeEventListener("animationend", measure);
+      onHeaderBottomChange(null);
+    };
+  }, [dialog, open, onHeaderBottomChange]);
   const {
     connections,
     keys,
@@ -216,6 +245,7 @@ export function SystemSettings({
       }}
     >
       <DialogContent
+        ref={setDialog}
         finalFocus={restoreFocus}
         initialFocus={
           keysTarget === "media"
@@ -501,3 +531,6 @@ export function SystemSettings({
     </Dialog>
   );
 }
+
+const observerHost: Partial<Pick<typeof globalThis, "ResizeObserver">> =
+  globalThis;

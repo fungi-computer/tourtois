@@ -524,6 +524,14 @@ function ComputerRunStatus({
 }) {
   const run = useComputerRunState(teamId, computer, port).data;
   const failure = run?.state === "start_failed" ? (run.reason ?? "") : null;
+  const stopped = run?.state === "sleeping" ? run.reason : undefined;
+  useEffect(() => {
+    if (stopped === undefined) return;
+    toast.error(`${computer.name} stopped: ${stopped}`, {
+      toasterId: WORKBENCH_NOTICES,
+      id: `computer-stopped:${computer.computerId}:${stopped}`,
+    });
+  }, [stopped, computer.name, computer.computerId]);
   useEffect(() => {
     if (failure === null) return;
     // One toast per failure: its id holds while the state is re-read.

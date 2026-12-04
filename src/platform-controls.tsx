@@ -1,7 +1,8 @@
+import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 export type { SitesPort } from "./Sites.js";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
-import { AppError } from "@fungi.computer/agar";
+import { AppError } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
 import {
@@ -92,6 +93,8 @@ export {
  * Team's Apps changed.
  */
 export type PlatformControls = Readonly<{
+  /** Team setup facts; pending defaults chat to floating and open. Finished preserves member choice. */
+  setup?: WorkbenchSetupPort | undefined;
   openSettings: (location: SettingsLocation) => void;
   /** Ask a trial Oyster to retry one starter App that failed to install. */
   retryInstall?: ((installationId: string) => Promise<void>) | undefined;
@@ -455,6 +458,9 @@ export function PlatformControlsView({
     queryFn: () => data.directory(),
     enabled: location !== null,
   });
+  const [settingsHeaderBottom, setSettingsHeaderBottom] = useState<
+    number | null
+  >(null);
   const [consent, setConsent] = useState<AppAccessRequest | null>(null);
   useEffect(() => {
     const dialog: AppAccessDialog = {
@@ -492,7 +498,22 @@ export function PlatformControlsView({
   const settings = (
     <>
       <RouterProvider router={controls.router} />
-      {notices ? <Toaster id={WORKBENCH_NOTICES} closeButton /> : null}
+      {notices ? (
+        settingsHeaderBottom !== null && location !== null ? (
+          <Toaster
+            id={WORKBENCH_NOTICES}
+            closeButton
+            offset={{ top: settingsHeaderBottom + 8, left: 16, right: 16 }}
+            mobileOffset={{
+              top: settingsHeaderBottom + 8,
+              left: 16,
+              right: 16,
+            }}
+          />
+        ) : (
+          <Toaster id={WORKBENCH_NOTICES} closeButton />
+        )
+      ) : null}
       <AppAccessConsent request={consent} />
       <DeferredSystemSettings
         location={location}
@@ -511,6 +532,7 @@ export function PlatformControlsView({
         desktopSettings={controls.desktopSettings}
         desktopConsentReadyAt={controls.desktopConsentReadyAt()}
         onClosed={controls.settingsClosed}
+        onHeaderBottomChange={notices ? setSettingsHeaderBottom : undefined}
         restoreFocus={restoreFocus}
         ports={data}
       />

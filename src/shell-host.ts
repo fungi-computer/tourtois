@@ -405,6 +405,7 @@ export function createTourtoisShell(
   const changeListeners = new Set<() => void>();
   let watching: Promise<void> | undefined;
   const platform: PlatformControls = {
+    setup: workbench.setup,
     retryInstall: workbench.retryInstall?.bind(workbench),
     registerDesktopSettings: (handler) =>
       workbench.registerDesktopSettings(handler),

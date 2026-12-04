@@ -1,3 +1,5 @@
+import type { AppSetup } from "@fungi.computer/agar";
+import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { Story, StoryDefault } from "@ladle/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -33,6 +35,7 @@ export default { title: "Desktop" } satisfies StoryDefault;
 
 function Desktop({
   fixture,
+  setup,
   demo = false,
   noticeProof = false,
   versionProof = false,
@@ -40,6 +43,7 @@ function Desktop({
   teamName = "Local workbench",
 }: {
   fixture: ReturnType<typeof createDesktopFixture>;
+  setup?: WorkbenchSetupPort;
   demo?: boolean;
   noticeProof?: boolean;
   versionProof?: boolean;
@@ -61,6 +65,7 @@ function Desktop({
   // The workbench stands in for Hub: it renders the platform controls on its
   // own (mocked) origin beside the desktop, as Hub does for the dashboard.
   const [controls] = useState(createPlatformControls);
+  const platform = useMemo(() => ({ ...controls, setup }), [controls, setup]);
   return (
     <div className="tourtois-study" data-clean={clean ? "" : undefined}>
       {clean ? (
@@ -78,7 +83,7 @@ function Desktop({
           <TeamTourtois
             teamId="workbench"
             teamName={teamName}
-            platform={controls}
+            platform={platform}
             directoryReader={workbenchDirectory}
             computersReader={workbenchComputers}
             desktopStorage={fixture.storage}
@@ -317,6 +322,42 @@ FirstRunNoModel.msw = freshNoModel.handlers;
 const chatFirst = createDesktopFixture("chat-first");
 export const FreshDashboard: Story = () => <Desktop fixture={chatFirst} />;
 FreshDashboard.msw = chatFirst.handlers;
+
+const setupTeam = createDesktopFixture("chat-first");
+/** The host's completion subscription, with the real chat and member storage. */
+export const SetupCompletion: Story = () => {
+  const [setup] = useState<WorkbenchSetupPort>(() => {
+    const listeners = new Set<() => void>();
+    const finished = () => {
+      sessionStorage.setItem("tourtois-fixture:setup-finished", "1");
+      for (const listener of listeners) listener();
+    };
+    return {
+      read: (): Promise<AppSetup> =>
+        Promise.resolve({
+          models: "ready",
+          media: "unknown",
+          git: "unknown",
+          terminal: "unknown",
+          completion:
+            sessionStorage.getItem("tourtois-fixture:setup-finished") === "1"
+              ? "finished"
+              : "pending",
+        }),
+      subscribe: (listener) => {
+        listeners.add(listener);
+        window.addEventListener("workbench-setup-finished", finished);
+        return () => {
+          listeners.delete(listener);
+          window.removeEventListener("workbench-setup-finished", finished);
+        };
+      },
+      open: () => Promise.resolve("unavailable"),
+    };
+  });
+  return <Desktop fixture={setupTeam} setup={setup} />;
+};
+SetupCompletion.msw = setupTeam.handlers;
 
 // The same first dashboard with no model connected: Grove opens no conversation,
 // leading to a model key, while the floating chat still shows the Agent.

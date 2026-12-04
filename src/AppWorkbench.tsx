@@ -721,6 +721,7 @@ export function AppWorkbench({
 
   const directory = useMemo(() => listedApps ?? [], [listedApps]);
   const windowSession = useWindowSession({
+    setup: platform.setup,
     storage: desktopStorage,
     manager: appWindows,
     apps: listedApps,

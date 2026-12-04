@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import type { AppSetup } from "@fungi.computer/agar";
+import { failureMessage } from "@fungi.computer/agar/errors";
+import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import { AppStorageError, type AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
 import type { AppLaunchDescriptor } from "./app-windows.js";
@@ -20,10 +23,11 @@ const frameSchema = z.object({
  * and whether it is minimized to its Sprite in the top bar.
  */
 const chatWindowSchema = z.object({
-  floats: z.boolean().default(true),
+  /** Absent until the member chooses; host defaults are never preferences. */
+  floats: z.boolean().optional(),
   /** Where it floats; null until the person moves it, then the default place. */
   frame: frameSchema.nullable().default(null),
-  minimized: z.boolean().default(false),
+  minimized: z.boolean().optional(),
   /**
    * The Agent the chat last belonged to in this Team, so a return visit draws
    * its name and Sprite before the chat frame has loaded. A hint only: the
@@ -32,7 +36,10 @@ const chatWindowSchema = z.object({
    */
   agentId: z.string().min(1).nullable().default(null),
 });
-export type ChatWindow = z.infer<typeof chatWindowSchema>;
+export type ChatWindow = z.infer<typeof chatWindowSchema> & {
+  floats: boolean;
+  minimized: boolean;
+};
 
 /** A new member's chat: floating, at its default place, open. */
 export const defaultChatWindow: ChatWindow = {
@@ -84,7 +91,7 @@ const olderSessionSchema = z
 export const windowSessionSchema = z.union([
   z.object({
     ...sessionBase,
-    /** The chat window; null until the member or the setup lane chooses. */
+    /** The chat record; defaults stay absent even when its Agent/frame is saved. */
     chatWindow: chatWindowSchema.nullable(),
   }),
   olderSessionSchema,
@@ -96,7 +103,7 @@ export type WindowPlacement = z.infer<typeof frameSchema>;
 /** What the shell reads from layout and windows to describe the session. */
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
-  chatWindow: ChatWindow | null;
+  chatWindow: WindowSession["chatWindow"];
   activeWindowId: string | null;
   windows: readonly Readonly<{
     windowId: string;
@@ -260,7 +267,7 @@ export function createWindowSessionStore(storage: AppStorage) {
           key: windowSessionKey,
           scope: "member",
           basedOn: revision,
-          value: session,
+          value: z.json().parse(session),
         });
         revision = result.revision;
       };
@@ -296,6 +303,8 @@ export type RestorableApp = Readonly<{
 export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
   Readonly<{
     storage: AppStorage;
+    /** Host-owned Team completion, separate from the member’s window preferences. */
+    setup?: WorkbenchSetupPort | undefined;
     /** What the restore needs of the window manager. */
     manager: Readonly<{
       read: () => Readonly<{
@@ -342,17 +351,47 @@ export function useWindowSession<App extends RestorableApp>(
   // The desktop's chat window: unknown until the stored session is read, so the
   // desktop draws no chat first and swaps it; a choice made before then is
   // never overwritten by what was stored.
-  const [chatWindow, setChatWindow] = useState<ChatWindow | undefined>(
-    undefined,
-  );
-  const chosen = useRef({ chatWindow: false });
+  const [chatWindow, setChatWindow] = useState<
+    WindowSession["chatWindow"] | undefined
+  >(undefined);
+  const changedChat = useRef<Partial<ChatWindow>>({});
   const changeChat = useCallback((change: Partial<ChatWindow>) => {
-    chosen.current.chatWindow = true;
+    changedChat.current = { ...changedChat.current, ...change };
     setChatWindow((current) => ({
-      ...(current ?? defaultChatWindow),
+      frame: null,
+      agentId: null,
+      ...current,
       ...change,
     }));
   }, []);
+  const [completion, setCompletion] = useState<AppSetup["completion"]>();
+  const setup = input.setup;
+  useEffect(() => {
+    if (setup === undefined) return;
+    let current = true;
+    let reportedFailure = false;
+    const refresh = async () => {
+      try {
+        const facts = await setup.read();
+        if (current) setCompletion(facts.completion);
+      } catch (cause) {
+        if (!current || reportedFailure) return;
+        reportedFailure = true;
+        console.error("Setup status could not be refreshed", cause);
+        latest.current.onError(
+          failureMessage("Setup status could not be refreshed", cause),
+        );
+      }
+    };
+    const stop = setup.subscribe(() => {
+      void refresh();
+    });
+    void refresh();
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [setup]);
   // Which windows float over the tiles: seeded from the stored session, then
   // whatever the person chooses.
   const floatSeeds = useRef(new Map<string, boolean>());
@@ -367,7 +406,7 @@ export function useWindowSession<App extends RestorableApp>(
   // on: after a bounded wait it floats, as for a member with no stored choice.
   useEffect(() => {
     const timer = setTimeout(() => {
-      setChatWindow((current) => current ?? defaultChatWindow);
+      setChatWindow((current) => current ?? null);
     }, chatPlacementWaitMs);
     return () => {
       clearTimeout(timer);
@@ -382,8 +421,16 @@ export function useWindowSession<App extends RestorableApp>(
         pendingStored.current = stored;
         setLoaded(true);
         const current = latest.current;
-        if (!chosen.current.chatWindow)
-          setChatWindow(stored?.chatWindow ?? defaultChatWindow);
+        setChatWindow(
+          Object.keys(changedChat.current).length === 0
+            ? (stored?.chatWindow ?? null)
+            : {
+                frame: null,
+                agentId: null,
+                ...stored?.chatWindow,
+                ...changedChat.current,
+              },
+        );
         if (!stored || !current.apps) return;
         preferredTiled.current = stored.tiled;
         current.onTiledChange?.(stored.tiled);
@@ -405,9 +452,11 @@ export function useWindowSession<App extends RestorableApp>(
         if (focused) latest.current.focusWindow(focused);
       } catch (cause) {
         console.error("Open windows could not be restored", cause);
-        latest.current.onError("Your open windows could not be restored.");
+        latest.current.onError(
+          failureMessage("Your open windows could not be restored", cause),
+        );
       } finally {
-        setChatWindow((current) => current ?? defaultChatWindow);
+        setChatWindow((current) => current ?? null);
         pendingStored.current = null;
         setLoaded(true);
         setRestored(true);
@@ -456,15 +505,31 @@ export function useWindowSession<App extends RestorableApp>(
       void store.save(pending.current).catch((cause: unknown) => {
         saved.current = null;
         console.error("Open windows were not saved", cause);
-        latest.current.onError("Your open windows could not be saved.");
+        latest.current.onError(
+          failureMessage("Your open windows could not be saved", cause),
+        );
       });
     }, 400);
     return () => {
       clearTimeout(timer);
     };
   }, [body, interacting, loaded, store]);
+  // Setup supplies defaults, never persisted choices. Its float/open defaults
+  // currently match the ordinary chat defaults; completion alone changes no UI.
+  const defaults =
+    completion === "pending"
+      ? { ...defaultChatWindow, floats: true, minimized: false }
+      : defaultChatWindow;
   return {
-    chatWindow,
+    chatWindow:
+      chatWindow === undefined
+        ? undefined
+        : {
+            ...defaults,
+            ...chatWindow,
+            floats: chatWindow?.floats ?? defaults.floats,
+            minimized: chatWindow?.minimized ?? defaults.minimized,
+          },
     changeChat,
     floatsOf: (windowId: string): boolean =>
       chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
