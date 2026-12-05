@@ -1,5 +1,11 @@
 # @fungi.computer/tourtois
 
+## 0.37.2
+
+### Patch Changes
+
+- @fungi.computer/parakeet@0.21.4
+
 ## 0.37.1
 
 ### Patch Changes
