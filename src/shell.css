@@ -569,6 +569,55 @@
   height: 2rem;
 }
 
+.tourtois-settings-app-button {
+  padding-inline: var(--spacing-sm);
+}
+
+.tourtois-settings-app-icon :is(svg, .caps-monogram) {
+  width: 1rem;
+  height: 1rem;
+}
+
+.tourtois-skipped-app {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  grid-template-rows: 1rem 1rem;
+  row-gap: 0;
+  column-gap: var(--spacing-sm);
+  padding: 0 var(--spacing-sm);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.tourtois-skipped-app > .tourtois-skipped-app-marker {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+}
+
+.tourtois-skipped-app-marker::before {
+  content: "";
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: var(--stipe-fg-muted);
+}
+
+.tourtois-skipped-app > .tourtois-skipped-app-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.tourtois-skipped-app > .tourtois-skipped-app-cause {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--stipe-fg-muted);
+}
+
 .tourtois-app-permission-entry {
   display: flex;
   flex-direction: column;

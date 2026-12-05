@@ -22,8 +22,11 @@ import {
   offeredSettings,
   type SettingsSectionPorts,
 } from "./settings-sections.js";
-import { ActionRow } from "@fungi.computer/caps/components/action-row";
-import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
+import {
+  DataList,
+  DataRow,
+  DataListHeading,
+} from "@fungi.computer/caps/components/data-list";
 import {
   SettingsLeaveContext,
   type SettingsLeaveGuard,
@@ -48,7 +51,17 @@ import {
   DialogDescription,
 } from "@fungi.computer/caps/components/dialog";
 
+import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import type { SettingsLocation } from "./settings-routes.js";
+
+type RejectedApp = NonNullable<WorkbenchDirectory["needsUpdate"]>[number];
+
+const releaseFailureNotices = {
+  invalid_release: "Release cannot be read; reinstall with oyster install.",
+  artifact_missing: "Release files are missing; reinstall with oyster install.",
+  digest_mismatch: "Release files are damaged; reinstall with oyster install.",
+  asset_missing: "App files are missing; reinstall with oyster install.",
+} satisfies Record<NonNullable<RejectedApp["cause"]>, string>;
 
 /** One system-settings surface. The menu only requests opening it. */
 export function SystemSettings({
@@ -56,6 +69,7 @@ export function SystemSettings({
   sections: ceiling,
   onNavigate,
   apps,
+  needsUpdate = [],
   appCount,
   onAccepted,
   desktopSettings,
@@ -75,6 +89,8 @@ export function SystemSettings({
       "address" | "installationId" | "appId" | "displayName" | "icon" | "calls"
     > &
     Readonly<{ roles: readonly string[] }>)[];
+  /** Rejected identities have no permissions editor or launch authority. */
+  needsUpdate?: WorkbenchDirectory["needsUpdate"];
   /** The directory's App count once read; null is not zero. */
   appCount: number | null;
   onAccepted: () => Promise<void>;
@@ -357,10 +373,14 @@ export function SystemSettings({
                 </SectionHeading>
                 <DataList density="compact" aria-label="Apps to review">
                   {apps.map((app) => (
-                    <DataRow key={addressKey(app.address)} className="p-0">
-                      <ActionRow
-                        label={app.displayName ?? app.appId}
-                        icon={<AppIcon roles={app.roles} icon={app.icon} />}
+                    <DataRow
+                      key={addressKey(app.address)}
+                      className="h-8 min-h-0 p-0"
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="tourtois-settings-app-button h-full min-h-0 w-full justify-start gap-2"
                         onClick={() => {
                           onNavigate({
                             category: "apps",
@@ -368,10 +388,62 @@ export function SystemSettings({
                             section: desktopOnly ? "desktop" : "permissions",
                           });
                         }}
-                      />
+                      >
+                        <span
+                          className="tourtois-settings-app-icon size-4 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <AppIcon roles={app.roles} icon={app.icon} />
+                        </span>
+                        <span className="truncate">
+                          {app.displayName ?? app.appId}
+                        </span>
+                      </Button>
                     </DataRow>
                   ))}
                 </DataList>
+                {needsUpdate.length > 0 ? (
+                  <>
+                    <DataListHeading level={3}>Needs update</DataListHeading>
+                    <DataList
+                      density="compact"
+                      aria-label="Apps needing update"
+                    >
+                      {needsUpdate.map((app) => (
+                        <DataRow
+                          key={
+                            app.installationId ?? app.appId ?? app.displayName
+                          }
+                          data-skipped-app={app.installationId ?? app.appId}
+                          className="tourtois-skipped-app h-8 min-h-0"
+                        >
+                          <span
+                            className="tourtois-skipped-app-marker"
+                            aria-hidden="true"
+                          />
+                          <span
+                            className="tourtois-skipped-app-name truncate"
+                            title={app.displayName}
+                          >
+                            {app.displayName}
+                          </span>
+                          <span
+                            className="tourtois-skipped-app-cause truncate"
+                            title={
+                              app.cause === undefined
+                                ? undefined
+                                : `${releaseFailureNotices[app.cause]} Use oyster install <release-directory> --installation-id ${app.installationId ?? "<existing-id>"} with a current release.`
+                            }
+                          >
+                            {app.cause === undefined
+                              ? "The App record needs updating"
+                              : releaseFailureNotices[app.cause]}
+                          </span>
+                        </DataRow>
+                      ))}
+                    </DataList>
+                  </>
+                ) : null}
                 {appCount === 0 ? (
                   <p>
                     {desktopOnly

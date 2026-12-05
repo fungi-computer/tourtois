@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.36.0
+
+### Minor Changes
+
+- Changes since 0.35.0:
+
+  - fix(oyster): report typed app update causes
+  - fix(tourtois): ship compact app row styles
+  - feat(oyster): show skipped apps in owner settings
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/nacre@0.12.0
+
 ## 0.35.0
 
 ### Minor Changes

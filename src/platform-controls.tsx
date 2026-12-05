@@ -524,7 +524,13 @@ export function PlatformControlsView({
           if (next === null) controls.changed();
         }}
         apps={directory.data?.apps ?? []}
-        appCount={directory.data?.apps.length ?? null}
+        needsUpdate={directory.data?.needsUpdate}
+        appCount={
+          directory.data === undefined
+            ? null
+            : directory.data.apps.length +
+              (directory.data.needsUpdate?.length ?? 0)
+        }
         onAccepted={async () => {
           await directory.refetch({ throwOnError: true });
           controls.changed();
