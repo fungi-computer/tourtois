@@ -617,6 +617,10 @@
   line-height: 1rem;
 }
 
+.tourtois-app-reinstall-help {
+  padding-inline: calc(1rem + 2 * var(--spacing-sm)) var(--spacing-sm);
+}
+
 .tourtois-app-reinstall-hint {
   padding: 0 var(--spacing-sm) 0 calc(1rem + 2 * var(--spacing-sm));
   align-items: center;
@@ -624,6 +628,7 @@
 
 .tourtois-app-reinstall {
   display: grid;
+  min-height: 2rem;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--spacing-sm);
   padding: 0 var(--spacing-sm) 0 calc(1rem + 2 * var(--spacing-sm));
@@ -636,11 +641,13 @@
   grid-column: 1;
   grid-row: 1;
   min-width: 0;
-  max-height: 2rem;
-  overflow: auto;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   white-space: pre-wrap;
   font-family: var(--font-mono, monospace);
+}
+
+.tourtois-app-reinstall-word {
+  white-space: nowrap;
 }
 
 .tourtois-app-reinstall > button {

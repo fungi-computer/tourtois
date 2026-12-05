@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.37.1
+
+### Patch Changes
+
+- Changes since 0.37.0:
+
+  - fix(tourtois): keep app update commands readable on phones
+
 ## 0.37.0
 
 ### Minor Changes

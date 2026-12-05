@@ -13,7 +13,14 @@ import {
   type AppDirectoryEntry,
 } from "@fungi.computer/nacre/app-directory";
 import type { WorkbenchDesktopSettings } from "@fungi.computer/nacre/workbench";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Connections } from "./Connections.js";
 import { Keys, type KeyAppOption } from "./Keys.js";
 import { Vault } from "./Vault.js";
@@ -130,13 +137,18 @@ function AppUpdateNotice({ app }: { app: RejectedApp }) {
       {app.reinstallCommand === undefined ? null : (
         <DataRow
           data-app-reinstall={app.installationId ?? app.appId}
-          className="tourtois-app-reinstall h-8 min-h-0"
+          className="tourtois-app-reinstall"
         >
           <code
             tabIndex={0}
             aria-label={`Reinstall command for ${app.displayName}`}
           >
-            {app.reinstallCommand}
+            {app.reinstallCommand.split(" ").map((word, index) => (
+              <Fragment key={index}>
+                {index === 0 ? null : " "}
+                <span className="tourtois-app-reinstall-word">{word}</span>
+              </Fragment>
+            ))}
           </code>
           <Button
             variant="ghost"
