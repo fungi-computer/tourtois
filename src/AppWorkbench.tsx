@@ -28,6 +28,7 @@ import {
 import { createPortal } from "react-dom";
 import { addressKey } from "@fungi.computer/nacre/app-directory";
 import {
+  type AppWindowReconciliationAction,
   reconcileAppDirectory,
   reconcileAppWindowFromDirectory,
 } from "./app-directory-reconciliation.js";
@@ -80,8 +81,14 @@ import { useWindowSession, type FocusRequest } from "./window-session.js";
 
 import { useDirectoryCommands } from "./useDirectoryCommands.js";
 
+const appDirectoryFailureTitles = {
+  close: "App could not be closed",
+  replace: "App could not be replaced",
+  reconfigure: "App permissions could not be updated",
+};
+
 type AppDirectoryReconciliationFailure = {
-  action: "close" | "replace" | null;
+  action: AppWindowReconciliationAction | null;
   cause?: unknown;
 };
 
@@ -553,12 +560,10 @@ export function AppWorkbench({
       setAppStatus(
         "The App selection changed. This window stayed open; close it after saving or discarding work, then reopen the App.",
       );
-    else if (!replaced)
+    else if (!replaced && failure.action !== null)
       setAppStatus(
         failureMessage(
-          failure.action === "close"
-            ? "App could not be closed"
-            : "App could not be replaced",
+          appDirectoryFailureTitles[failure.action],
           failure.cause,
         ),
       );
@@ -707,14 +712,7 @@ export function AppWorkbench({
       listedApps,
       launchFor,
       (action, cause) => {
-        setAppStatus(
-          failureMessage(
-            action === "close"
-              ? "App could not be closed"
-              : "App could not be replaced",
-            cause,
-          ),
-        );
+        setAppStatus(failureMessage(appDirectoryFailureTitles[action], cause));
       },
     );
   }, [appWindows, listedApps, initialComputerId, computers]);

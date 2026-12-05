@@ -5,6 +5,8 @@ export type AppWindowReconciliationTrigger =
   | Readonly<{ kind: "background-directory-update" }>
   | Readonly<{ kind: "selection-changed" }>;
 
+export type AppWindowReconciliationAction = "close" | "replace" | "reconfigure";
+
 /** Replace open windows when the owner-issued App directory changes authority. */
 export async function reconcileAppDirectory<A extends { surfaceId: string }>(
   appWindows: AppWindowManager,
@@ -13,7 +15,7 @@ export async function reconcileAppDirectory<A extends { surfaceId: string }>(
     app: A,
     currentLaunch?: AppLaunchDescriptor,
   ) => AppLaunchDescriptor | null,
-  onFailure: (action: "close" | "replace", cause: unknown) => void,
+  onFailure: (action: AppWindowReconciliationAction, cause: unknown) => void,
 ): Promise<void> {
   await Promise.all(
     appWindows.read().windows.map(async (open) => {
@@ -41,7 +43,7 @@ export async function reconcileAppWindowFromDirectory<
     currentLaunch?: AppLaunchDescriptor,
   ) => AppLaunchDescriptor | null,
   trigger: AppWindowReconciliationTrigger,
-  onFailure: (action: "close" | "replace", cause: unknown) => void,
+  onFailure: (action: AppWindowReconciliationAction, cause: unknown) => void,
 ): Promise<boolean> {
   const current = appWindows
     .read()
@@ -77,6 +79,26 @@ export async function reconcileAppWindowFromDirectory<
         .catch((cause: unknown) => {
           console.error("App Computer offer refresh failed", cause);
         });
+    return false;
+  }
+
+  // A permission change must re-admit the current selection and replace its
+  // handles, while preserving the document waiting for the permission result.
+  // Promotions and explicit stale-selection recovery retain their own paths.
+  if (
+    trigger.kind === "background-directory-update" &&
+    next?.appId === current.launch.appId &&
+    next.surfaceId === current.launch.surfaceId &&
+    next.releaseId === current.launch.releaseId &&
+    stableLaunchHref(next.href, false, true) ===
+      stableLaunchHref(current.launch.href, false, true)
+  ) {
+    try {
+      await appWindows.reconfigure(current.windowId, next);
+    } catch (cause) {
+      console.error("App authority reconfiguration failed", cause);
+      onFailure("reconfigure", cause);
+    }
     return false;
   }
 
