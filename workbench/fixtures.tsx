@@ -1045,8 +1045,7 @@ function createFixtureHost(
         return inkcap;
       };
       let inkcap = createInkcap(initialLaunch);
-      const shed =
-        initialLaunch.appId === "shed" ? createShedFixture({ status }) : null;
+      const shed = initialLaunch.appId === "shed" ? createShedFixture() : null;
       const workflows =
         initialLaunch.appId === "trellis"
           ? memoryDraftStore(emptyDraft(), {})

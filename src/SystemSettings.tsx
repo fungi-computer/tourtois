@@ -1,3 +1,6 @@
+import { toast } from "@fungi.computer/caps/components/toaster";
+import { failureMessage } from "@fungi.computer/agar/errors";
+import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { Sites } from "./Sites.js";
 import { AppCallPermissions } from "./AppCallPermissions.js";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
@@ -14,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Connections } from "./Connections.js";
 import { Keys, type KeyAppOption } from "./Keys.js";
 import { Vault } from "./Vault.js";
-import { AppIcon } from "./app-icon.js";
+import { AppIcon, DeclaredAppIcon } from "./app-icon.js";
 import { AvatarSettings } from "./member-avatar.js";
 import { SettingsNavigation } from "./SettingsNavigation.js";
 import { SettingsHome } from "./SettingsHome.js";
@@ -57,11 +60,98 @@ import type { SettingsLocation } from "./settings-routes.js";
 type RejectedApp = NonNullable<WorkbenchDirectory["needsUpdate"]>[number];
 
 const releaseFailureNotices = {
-  invalid_release: "Release cannot be read; reinstall with oyster install.",
-  artifact_missing: "Release files are missing; reinstall with oyster install.",
-  digest_mismatch: "Release files are damaged; reinstall with oyster install.",
-  asset_missing: "App files are missing; reinstall with oyster install.",
+  invalid_release: "This version can't be opened by your Oyster.",
+  artifact_missing: "Some files for this version are missing.",
+  digest_mismatch: "This version's saved files are damaged.",
+  asset_missing: "Some of this App's files are missing.",
 } satisfies Record<NonNullable<RejectedApp["cause"]>, string>;
+
+function AppUpdateNotice({ app }: { app: RejectedApp }) {
+  const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = globalThis.setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+    return () => {
+      globalThis.clearTimeout(timeout);
+    };
+  }, [copied]);
+  const copy = async () => {
+    if (app.reinstallCommand === undefined) return;
+    setCopied(false);
+    setCopying(true);
+    try {
+      await navigator.clipboard.writeText(app.reinstallCommand);
+      setCopied(true);
+    } catch (cause) {
+      console.error("App reinstall command copy failed", cause);
+      toast.error(
+        failureMessage(
+          "The browser could not copy the reinstall command",
+          cause,
+        ),
+        { toasterId: WORKBENCH_NOTICES },
+      );
+    } finally {
+      setCopying(false);
+    }
+  };
+  return (
+    <>
+      <DataRow
+        data-skipped-app={app.installationId ?? app.appId}
+        className="tourtois-skipped-app h-8 min-h-0"
+      >
+        <span
+          className="tourtois-skipped-app-marker tourtois-settings-app-icon"
+          aria-hidden="true"
+        >
+          <DeclaredAppIcon icon={app.icon} />
+        </span>
+        <span
+          className="tourtois-skipped-app-name truncate"
+          title={app.displayName}
+        >
+          {app.displayName}
+        </span>
+        <span className="tourtois-skipped-app-cause truncate">
+          {app.cause === undefined
+            ? "The App record needs updating"
+            : releaseFailureNotices[app.cause]}
+        </span>
+      </DataRow>
+      {app.reinstallHint === undefined ? null : (
+        <DataRow className="tourtois-app-reinstall-hint h-8 min-h-0">
+          <span>{app.reinstallHint}</span>
+        </DataRow>
+      )}
+      {app.reinstallCommand === undefined ? null : (
+        <DataRow
+          data-app-reinstall={app.installationId ?? app.appId}
+          className="tourtois-app-reinstall h-8 min-h-0"
+        >
+          <code
+            tabIndex={0}
+            aria-label={`Reinstall command for ${app.displayName}`}
+          >
+            {app.reinstallCommand}
+          </code>
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={copying}
+            aria-label={`Copy reinstall command for ${app.displayName}`}
+            onClick={() => void copy()}
+          >
+            {copied ? "Copied" : "Copy"}
+          </Button>
+        </DataRow>
+      )}
+    </>
+  );
+}
 
 /** One system-settings surface. The menu only requests opening it. */
 export function SystemSettings({
@@ -405,41 +495,26 @@ export function SystemSettings({
                 {needsUpdate.length > 0 ? (
                   <>
                     <DataListHeading level={3}>Needs update</DataListHeading>
+                    {needsUpdate.some(
+                      (app) => app.reinstallCommand !== undefined,
+                    ) ? (
+                      <p className="tourtois-app-reinstall-help">
+                        In your terminal, set OYSTER_URL to this Oyster's
+                        address and OYSTER_OWNER_KEY to your owner sign-in key
+                        (saved in .oyster-owner for a try project).
+                      </p>
+                    ) : null}
                     <DataList
                       density="compact"
                       aria-label="Apps needing update"
                     >
                       {needsUpdate.map((app) => (
-                        <DataRow
+                        <AppUpdateNotice
                           key={
                             app.installationId ?? app.appId ?? app.displayName
                           }
-                          data-skipped-app={app.installationId ?? app.appId}
-                          className="tourtois-skipped-app h-8 min-h-0"
-                        >
-                          <span
-                            className="tourtois-skipped-app-marker"
-                            aria-hidden="true"
-                          />
-                          <span
-                            className="tourtois-skipped-app-name truncate"
-                            title={app.displayName}
-                          >
-                            {app.displayName}
-                          </span>
-                          <span
-                            className="tourtois-skipped-app-cause truncate"
-                            title={
-                              app.cause === undefined
-                                ? undefined
-                                : `${releaseFailureNotices[app.cause]} Use oyster install <release-directory> --installation-id ${app.installationId ?? "<existing-id>"} with a current release.`
-                            }
-                          >
-                            {app.cause === undefined
-                              ? "The App record needs updating"
-                              : releaseFailureNotices[app.cause]}
-                          </span>
-                        </DataRow>
+                          app={app}
+                        />
                       ))}
                     </DataList>
                   </>

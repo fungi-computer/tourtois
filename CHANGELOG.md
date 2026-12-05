@@ -1,5 +1,24 @@
 # @fungi.computer/tourtois
 
+## 0.37.0
+
+### Minor Changes
+
+- Changes since 0.36.2:
+
+  - fix(oyster): make copied app update commands usable
+  - fix(shed): move the shell fixture to the page contract
+  - feat(oyster): show copyable app reinstall commands
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.34.0
+  - @fungi.computer/nacre@0.13.0
+  - @fungi.computer/parakeet@0.21.3
+  - @fungi.computer/session-wire@0.0.3
+
 ## 0.36.2
 
 ### Patch Changes
