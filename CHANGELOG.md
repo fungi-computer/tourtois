@@ -1,5 +1,17 @@
 # @fungi.computer/tourtois
 
+## 0.36.2
+
+### Patch Changes
+
+- Changes since 0.36.1:
+
+  - fix(tourtois): retain App documents during permission refresh
+
+- Updated dependencies
+  - @fungi.computer/caps@0.15.2
+  - @fungi.computer/parakeet@0.21.2
+
 ## 0.36.1
 
 ### Patch Changes
