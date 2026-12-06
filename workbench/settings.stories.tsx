@@ -29,6 +29,11 @@ import type { ConnectionsPort, ConnectionsView } from "../src/Connections.js";
 import type { KeySummary } from "@fungi.computer/ear-tag/keys";
 import { createDesktopFixture } from "./fixtures.js";
 import { settingsApps, settingsIconApps } from "./settings-fixtures.js";
+import {
+  inkcapKey,
+  workbenchAppAdvanced,
+  workbenchAppPermissions,
+} from "./settings-permissions.fixture.js";
 import "./workbench.css";
 
 export default { title: "Desktop / System Settings" } satisfies StoryDefault;
@@ -142,6 +147,31 @@ function settings(
 export const AppIcons = settings(
   { category: "apps", appKey: null, section: "desktop" },
   "icons",
+);
+const appTabPorts: SettingsSectionPorts = {
+  ...workbenchPorts,
+  appPermissions: workbenchAppPermissions,
+  appAdvanced: workbenchAppAdvanced,
+};
+export const AppsList = settings(
+  { category: "apps", appKey: null, section: "permissions" },
+  "full",
+  appTabPorts,
+);
+export const AppPermissions = settings(
+  { category: "apps", appKey: inkcapKey, section: "permissions" },
+  "full",
+  appTabPorts,
+);
+export const AppDesktop = settings(
+  { category: "apps", appKey: inkcapKey, section: "desktop" },
+  "full",
+  appTabPorts,
+);
+export const AppAdvanced = settings(
+  { category: "apps", appKey: inkcapKey, section: "advanced" },
+  "full",
+  appTabPorts,
 );
 export const Avatar = settings({ category: "avatar" });
 export const DesktopGills = settings({

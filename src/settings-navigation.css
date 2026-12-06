@@ -205,3 +205,94 @@
     gap: 0;
   }
 }
+
+/* Settings is a dense place. Caps controls keep their material and shape, one
+   size down, and every screen shares one heading, one hint and one row rhythm.
+   These rules are scoped to the dialog so they outrank shell.css defaults. */
+.tourtois-system-settings .caps-section-heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+.tourtois-system-settings .tourtois-settings-content {
+  gap: var(--spacing-sm);
+}
+.tourtois-system-settings .tourtois-settings-lede {
+  margin: 0;
+}
+
+/* Section labels and rows start on the page's own left edge: no indent. */
+.tourtois-system-settings .caps-data-list-heading {
+  padding-inline: 0;
+}
+.tourtois-system-settings .list > .list-row {
+  padding-inline: 0;
+}
+
+/* An App's header is one row: its icon and name, the sections at the end. */
+.tourtois-system-settings .tourtois-settings-app-header {
+  min-height: 2rem;
+  margin-bottom: var(--spacing-xs);
+  flex-wrap: nowrap;
+  gap: var(--spacing-sm);
+}
+.tourtois-system-settings .tourtois-settings-app-header .caps-tabs-segmented {
+  flex: none;
+}
+.tourtois-system-settings .tourtois-settings-app-heading {
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+.tourtois-system-settings .tourtois-settings-app-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-system-settings
+  .tourtois-settings-app-heading
+  :is(svg, .caps-monogram) {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* A fact and its one-line hint sit together, on the page's left edge. */
+.tourtois-settings-fact {
+  display: grid;
+  gap: var(--spacing-2xs);
+  min-width: 0;
+}
+.tourtois-settings-fact .list-row.caps-fact {
+  --list-grid-cols: max-content minmax(0, 1fr);
+}
+.tourtois-settings-hint {
+  margin: 0;
+  color: var(--stipe-fg-muted);
+  font-size: var(--text-xs);
+}
+
+/* On a phone the App picker above already names the App; the header is
+   just its sections, sharing the row. */
+@media (max-width: 480px) {
+  .tourtois-system-settings .tourtois-settings-app-heading {
+    display: none;
+  }
+  .tourtois-system-settings .tourtois-settings-app-header .caps-tabs-segmented {
+    flex: 1;
+  }
+}
+
+@media (pointer: fine) {
+  .tourtois-system-settings {
+    --caps-keycap-height: 2rem;
+  }
+  .tourtois-system-settings .caps-button:not(.btn-xs, .btn-sm, .btn-lg) {
+    --size: 2rem;
+  }
+  .tourtois-system-settings :is(.input, .select, .caps-input, .caps-select) {
+    --size: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+  }
+}

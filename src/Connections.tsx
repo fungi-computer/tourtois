@@ -179,11 +179,19 @@ export function Connections({
         again.
       </p>
       {view.data?.callbackUrl ? (
-        <DataList density="compact" aria-label="Redirect URL">
-          <FactRow icon={<Sigil name="internet" />} label="Redirect URL">
-            <code>{view.data.callbackUrl}</code>
-          </FactRow>
-        </DataList>
+        <div className="tourtois-settings-fact">
+          <DataList density="compact" aria-label="Sign-in redirect URL">
+            <FactRow
+              icon={<Sigil name="internet" />}
+              label="Sign-in redirect URL"
+            >
+              <code>{view.data.callbackUrl}</code>
+            </FactRow>
+          </DataList>
+          <p className="tourtois-settings-hint">
+            Paste this into the service's OAuth app settings.
+          </p>
+        </div>
       ) : null}
       {view.isPending ? <p>Loading connections…</p> : null}
       {view.isError ? (
