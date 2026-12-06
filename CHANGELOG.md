@@ -1,5 +1,23 @@
 # @fungi.computer/tourtois
 
+## 0.38.0
+
+### Minor Changes
+
+- Changes since 0.37.7:
+
+  - feat(caps): add a visible resize grip to the App window footer
+  - fix(tourtois): keep resize zones off the window's own controls
+  - feat(tourtois): resize floating windows from any edge or corner
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.17.0
+  - @fungi.computer/maosaico@0.3.0
+  - @fungi.computer/parakeet@0.21.9
+
 ## 0.37.7
 
 ### Patch Changes

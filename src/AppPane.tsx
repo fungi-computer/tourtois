@@ -41,6 +41,14 @@ import {
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { AppIcon } from "./app-icon.js";
 import { useWindowMotion } from "./use-window-motion.js";
+import {
+  WindowResizeHandles,
+  canResizeByHand,
+  resizeGrip,
+  isWindowHidden,
+  titleTip,
+  keyboardResize,
+} from "./window-resize-handles.js";
 import { FloatToggle } from "./desktop/float-toggle.js";
 import { backHint, forwardHint } from "./shell-commands.js";
 import {
@@ -448,206 +456,225 @@ export function AppPane({
     };
   }, [manager, projection.container, projection.windowId]);
 
+  const hidden = isWindowHidden(projection.status, binding.visible);
+  const resizable = canResizeByHand({ floating, zoomed, phone, hidden });
   return (
-    <WindowFrame
-      ref={element}
-      className="tourtois-pane tourtois-app-pane"
-      aria-label={projection.launch.title}
-      active={binding.active}
-      floating={floating && !zoomed}
-      data-window-id={projection.windowId}
-      data-floats={String(floats)}
-      data-app-id={projection.launch.appId}
-      data-installation-id={projection.launch.installationId ?? undefined}
-      data-surface-id={projection.launch.surfaceId}
-      data-release-id={projection.launch.releaseId}
-      hidden={projection.status === "minimized" || !binding.visible}
-      onFocusCapture={() => {
-        binding.focus();
-      }}
-      onPointerDownCapture={() => {
-        binding.focus();
-      }}
-      // The mouse back and forward buttons over this window's chrome are its
-      // App's Back and Forward; inside the App, Agar maps them the same way.
-      onMouseUp={(event) => {
-        if (event.button === 3 && projection.navigation?.canGoBack === true) {
-          event.preventDefault();
-          onBack(projection.windowId);
-        } else if (
-          event.button === 4 &&
-          projection.navigation?.canGoForward === true
-        ) {
-          event.preventDefault();
-          onForward(projection.windowId);
-        }
-      }}
-      style={binding.stackingStyle}
-    >
-      {/* Tiled windows keep a slim bar so Back and the window controls
+    <>
+      <WindowFrame
+        ref={element}
+        className="tourtois-pane tourtois-app-pane"
+        aria-label={projection.launch.title}
+        active={binding.active}
+        floating={floating && !zoomed}
+        data-window-id={projection.windowId}
+        data-floats={String(floats)}
+        data-app-id={projection.launch.appId}
+        data-installation-id={projection.launch.installationId ?? undefined}
+        data-surface-id={projection.launch.surfaceId}
+        data-release-id={projection.launch.releaseId}
+        hidden={hidden}
+        onFocusCapture={() => {
+          binding.focus();
+        }}
+        onKeyDown={(event) => {
+          keyboardResize(event, binding.resizeBy);
+        }}
+        onPointerDownCapture={() => {
+          binding.focus();
+        }}
+        // The mouse back and forward buttons over this window's chrome are its
+        // App's Back and Forward; inside the App, Agar maps them the same way.
+        onMouseUp={(event) => {
+          if (event.button === 3 && projection.navigation?.canGoBack === true) {
+            event.preventDefault();
+            onBack(projection.windowId);
+          } else if (
+            event.button === 4 &&
+            projection.navigation?.canGoForward === true
+          ) {
+            event.preventDefault();
+            onForward(projection.windowId);
+          }
+        }}
+        style={binding.stackingStyle}
+      >
+        {/* Tiled windows keep a slim bar so Back and the window controls
           always have a home; floating windows keep the regular bar. */}
-      <WindowHeader
-        title={projection.launch.title}
-        data-phone-compact={phone || undefined}
-        {...(projection.navigation?.title === undefined
-          ? {}
-          : { subtitle: projection.navigation.title })}
-        {...headerContent(
-          projection.navigation,
-          popover,
-          (activation) => {
+        <WindowHeader
+          title={projection.launch.title}
+          data-phone-compact={phone || undefined}
+          {...(projection.navigation?.title === undefined
+            ? {}
+            : { subtitle: projection.navigation.title })}
+          {...headerContent(
+            projection.navigation,
+            popover,
+            (activation) => {
+              void manager
+                .activateNavigation(projection.windowId, activation)
+                .catch((cause: unknown) => {
+                  console.error("App workbench operation failed", cause);
+                  onError("App could not handle that action.");
+                });
+            },
+            phone,
+          )}
+          density={windowDensity(floating)}
+          icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
+          {...historyProps(
+            projection.navigation,
+            projection.launch.title,
+            () => {
+              onBack(projection.windowId);
+            },
+            () => {
+              onForward(projection.windowId);
+            },
+          )}
+          handleProps={{
+            ...binding.props,
+            ...titleTip(
+              projection.launch.title,
+              projection.navigation?.title,
+              resizable,
+            ),
+            onClick: binding.focus,
+            onDoubleClick: zoom,
+          }}
+          actions={
+            <>
+              <FloatToggle
+                floats={floats}
+                hidden={phone || layout.mode === "floating"}
+                onChange={(next) => {
+                  onFloats(projection.windowId, next);
+                }}
+              />
+              <AppWindowControls
+                phone={phone}
+                navigation={projection.navigation}
+                popover={popover}
+                onAction={(activation) => {
+                  void manager
+                    .activateNavigation(projection.windowId, activation)
+                    .catch((cause: unknown) => {
+                      console.error("App workbench operation failed", cause);
+                      onError("App could not handle that action.");
+                    });
+                }}
+                title={projection.launch.title}
+                maximized={zoomed}
+                {...(layout.mode === "tiled" &&
+                !floats &&
+                layout.order[0] !== projection.windowId
+                  ? {
+                      onPromote: () => {
+                        const main = layout.order[0];
+                        if (main) layout.swap(projection.windowId, main);
+                        focusWindow(projection.windowId);
+                      },
+                    }
+                  : {})}
+                onToggleMaximize={zoom}
+                onMinimize={() => {
+                  void manager
+                    .minimize(projection.windowId)
+                    .then(() => {
+                      afterHide(projection.windowId);
+                    })
+                    .catch((cause: unknown) => {
+                      console.error("App workbench operation failed", cause);
+
+                      onError("App could not be minimized.");
+                    });
+                }}
+                onClose={close}
+              />
+            </>
+          }
+        />
+        {projection.status === "loading" ||
+        projection.status === "getting-ready" ? (
+          <LoadingState
+            className="tourtois-app-loading"
+            framed={false}
+            icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
+            variant={projection.status === "getting-ready" ? "square" : "line"}
+            message={
+              projection.status === "getting-ready"
+                ? `Getting ${projection.launch.title} ready…`
+                : `Opening ${projection.launch.title}…`
+            }
+            detail="Preparing this App for your workspace."
+          />
+        ) : null}
+        {projection.status === "error" ? (
+          <div className="tourtois-window-status">
+            <WindowFailure
+              projection={projection}
+              onReopen={() => {
+                void manager
+                  .replace(projection.windowId, projection.launch)
+                  .catch((cause: unknown) => {
+                    console.error("App reopen failed", cause);
+                    onError("App could not be reopened.");
+                  });
+              }}
+            />
+          </div>
+        ) : null}
+        {/* The App's sandboxed frame lives in this body for the window's whole
+          life: it moves, clips and stacks with the window. A click into it
+          raises the window through the App's own focus report. */}
+        <WindowBody
+          ref={containerRef}
+          className="tourtois-pane-body"
+          hidden={projection.status === "error"}
+        />
+        <WindowStatusBar
+          projection={projection}
+          grip={resizeGrip(resizable, binding.resizeProps)}
+          onReload={
+            nextLaunch && nextLaunch.releaseId !== projection.launch.releaseId
+              ? () => {
+                  void manager
+                    .replace(projection.windowId, nextLaunch)
+                    .catch((cause: unknown) => {
+                      console.error("App reload failed", cause);
+                      onError("App could not be reloaded.");
+                    });
+                }
+              : undefined
+          }
+          onChooseComputer={() => {
+            onChooseComputer(projection.launch.surfaceId);
+          }}
+          computerPickerOpen={computerPickerOpen}
+          onComputerPickerOpenChange={(open) => {
+            if (open) dismissOthers();
+            setComputerPickerOpen(open);
+          }}
+          onSelectComputer={(computerId) => {
+            onSelectComputer(projection.windowId, computerId);
+          }}
+          surface={() => containerRef.current}
+          onAction={(action) => {
             void manager
-              .activateNavigation(projection.windowId, activation)
+              .activateStatus(projection.windowId, action)
               .catch((cause: unknown) => {
                 console.error("App workbench operation failed", cause);
                 onError("App could not handle that action.");
               });
-          },
-          phone,
-        )}
-        density={windowDensity(floating)}
-        icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
-        {...historyProps(
-          projection.navigation,
-          projection.launch.title,
-          () => {
-            onBack(projection.windowId);
-          },
-          () => {
-            onForward(projection.windowId);
-          },
-        )}
-        handleProps={{
-          ...binding.props,
-          onClick: binding.focus,
-          onDoubleClick: zoom,
-        }}
-        actions={
-          <>
-            <FloatToggle
-              floats={floats}
-              hidden={phone || layout.mode === "floating"}
-              onChange={(next) => {
-                onFloats(projection.windowId, next);
-              }}
-            />
-            <AppWindowControls
-              phone={phone}
-              navigation={projection.navigation}
-              popover={popover}
-              onAction={(activation) => {
-                void manager
-                  .activateNavigation(projection.windowId, activation)
-                  .catch((cause: unknown) => {
-                    console.error("App workbench operation failed", cause);
-                    onError("App could not handle that action.");
-                  });
-              }}
-              title={projection.launch.title}
-              maximized={zoomed}
-              {...(layout.mode === "tiled" &&
-              !floats &&
-              layout.order[0] !== projection.windowId
-                ? {
-                    onPromote: () => {
-                      const main = layout.order[0];
-                      if (main) layout.swap(projection.windowId, main);
-                      focusWindow(projection.windowId);
-                    },
-                  }
-                : {})}
-              onToggleMaximize={zoom}
-              onMinimize={() => {
-                void manager
-                  .minimize(projection.windowId)
-                  .then(() => {
-                    afterHide(projection.windowId);
-                  })
-                  .catch((cause: unknown) => {
-                    console.error("App workbench operation failed", cause);
-
-                    onError("App could not be minimized.");
-                  });
-              }}
-              onClose={close}
-            />
-          </>
-        }
-      />
-      {projection.status === "loading" ||
-      projection.status === "getting-ready" ? (
-        <LoadingState
-          className="tourtois-app-loading"
-          framed={false}
-          icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
-          variant={projection.status === "getting-ready" ? "square" : "line"}
-          message={
-            projection.status === "getting-ready"
-              ? `Getting ${projection.launch.title} ready…`
-              : `Opening ${projection.launch.title}…`
-          }
-          detail="Preparing this App for your workspace."
+          }}
         />
-      ) : null}
-      {projection.status === "error" ? (
-        <div className="tourtois-window-status">
-          <WindowFailure
-            projection={projection}
-            onReopen={() => {
-              void manager
-                .replace(projection.windowId, projection.launch)
-                .catch((cause: unknown) => {
-                  console.error("App reopen failed", cause);
-                  onError("App could not be reopened.");
-                });
-            }}
-          />
-        </div>
-      ) : null}
-      {/* The App's sandboxed frame lives in this body for the window's whole
-          life: it moves, clips and stacks with the window. A click into it
-          raises the window through the App's own focus report. */}
-      <WindowBody
-        ref={containerRef}
-        className="tourtois-pane-body"
-        hidden={projection.status === "error"}
+      </WindowFrame>
+      <WindowResizeHandles
+        enabled={resizable}
+        frame={binding.frame}
+        stacking={binding.stackingStyle}
+        resizeProps={binding.resizeProps}
       />
-      <WindowStatusBar
-        projection={projection}
-        onReload={
-          nextLaunch && nextLaunch.releaseId !== projection.launch.releaseId
-            ? () => {
-                void manager
-                  .replace(projection.windowId, nextLaunch)
-                  .catch((cause: unknown) => {
-                    console.error("App reload failed", cause);
-                    onError("App could not be reloaded.");
-                  });
-              }
-            : undefined
-        }
-        onChooseComputer={() => {
-          onChooseComputer(projection.launch.surfaceId);
-        }}
-        computerPickerOpen={computerPickerOpen}
-        onComputerPickerOpenChange={(open) => {
-          if (open) dismissOthers();
-          setComputerPickerOpen(open);
-        }}
-        onSelectComputer={(computerId) => {
-          onSelectComputer(projection.windowId, computerId);
-        }}
-        surface={() => containerRef.current}
-        onAction={(action) => {
-          void manager
-            .activateStatus(projection.windowId, action)
-            .catch((cause: unknown) => {
-              console.error("App workbench operation failed", cause);
-              onError("App could not handle that action.");
-            });
-        }}
-      />
-    </WindowFrame>
+    </>
   );
 }
 
@@ -670,6 +697,7 @@ export function WindowStatusBar({
   onComputerPickerOpenChange,
   onReload,
   onChooseComputer,
+  grip,
 }: {
   projection: AppWindowProjection;
   onSelectComputer: (computerId: string) => void;
@@ -682,18 +710,28 @@ export function WindowStatusBar({
   onReload?: (() => void) | undefined;
   /** With no Computer granted, the chip that opens the App's permissions. */
   onChooseComputer?: (() => void) | undefined;
+  /** The resize grip, offered while the window can be resized by hand. */
+  grip?: ReactNode;
 }) {
   const popover = useLayer("popover");
   const phone = usePhone();
   const { computers, title } = projection.launch;
   const items = projection.statusItems;
-  if (computers === undefined && items.length === 0 && !onReload)
+  if (computers === undefined && items.length === 0 && !onReload) {
     // While the App opens, an empty bar holds the footer's height so the
-    // window does not jump when the readouts arrive.
-    return projection.status === "loading" ||
-      projection.status === "getting-ready" ? (
-      <AppStatusBar aria-hidden="true" className="tourtois-window-status-bar" />
-    ) : null;
+    // window does not jump when the readouts arrive. A window that can be
+    // resized keeps an empty bar too, so its grip is always there.
+    const opening =
+      projection.status === "loading" || projection.status === "getting-ready";
+    if (!opening && grip === undefined) return null;
+    return (
+      <AppStatusBar
+        className="tourtois-window-status-bar"
+        grip={grip}
+        {...(grip === undefined ? { "aria-hidden": true } : {})}
+      />
+    );
+  }
   const anchorFor = (key: HTMLElement): AppStatusAction["anchor"] => {
     const origin = surface?.()?.getBoundingClientRect();
     if (!origin) return undefined;
@@ -757,6 +795,7 @@ export function WindowStatusBar({
     <AppStatusBar
       className="tourtois-window-status-bar"
       aria-label={`${title} status`}
+      grip={grip}
       attachment={attachment}
       end={
         onReload ? (

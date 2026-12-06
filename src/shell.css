@@ -865,6 +865,81 @@
   left: 0;
 }
 
+/* Invisible resize zones. They lie over the window's frame in the window
+   layer, in a 4px ring outside it that reaches at most 2px in, so they never
+   cover the App, its scrollbar or the title bar's buttons. Only the cursor
+   shows them. The container ignores the pointer (inline, in the component);
+   only the zones take it. */
+.tourtois-resize-zones {
+  --resize-out: 4px;
+  --resize-in: 2px;
+  --resize-corner: 12px;
+  position: absolute;
+}
+.tourtois-resize-handle {
+  pointer-events: auto;
+  position: absolute;
+  touch-action: none;
+}
+.tourtois-resize-handle[data-resize-edge="top"],
+.tourtois-resize-handle[data-resize-edge="bottom"] {
+  cursor: ns-resize;
+  height: calc(var(--resize-out) + var(--resize-in));
+  inset-inline: calc(var(--resize-corner) - var(--resize-out));
+}
+.tourtois-resize-handle[data-resize-edge="left"],
+.tourtois-resize-handle[data-resize-edge="right"] {
+  cursor: ew-resize;
+  inset-block: calc(var(--resize-corner) - var(--resize-out));
+  width: calc(var(--resize-out) + var(--resize-in));
+}
+.tourtois-resize-handle[data-resize-edge="top"] {
+  top: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge="bottom"] {
+  bottom: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge="left"] {
+  left: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge="right"] {
+  right: calc(var(--resize-out) * -1);
+}
+/* Corners are L-shapes: the square's outer band only, never the window. */
+.tourtois-resize-handle[data-resize-edge$="-left"],
+.tourtois-resize-handle[data-resize-edge$="-right"] {
+  height: var(--resize-corner);
+  width: var(--resize-corner);
+}
+.tourtois-resize-handle[data-resize-edge^="top-"] {
+  top: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge^="bottom-"] {
+  bottom: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge$="-left"] {
+  left: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge$="-right"] {
+  right: calc(var(--resize-out) * -1);
+}
+.tourtois-resize-handle[data-resize-edge="top-left"] {
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 50%, 50% 100%, 0 100%);
+  cursor: nwse-resize;
+}
+.tourtois-resize-handle[data-resize-edge="bottom-right"] {
+  clip-path: polygon(100% 100%, 0 100%, 0 50%, 50% 50%, 50% 0, 100% 0);
+  cursor: nwse-resize;
+}
+.tourtois-resize-handle[data-resize-edge="top-right"] {
+  clip-path: polygon(100% 0, 0 0, 0 50%, 50% 50%, 50% 100%, 100% 100%);
+  cursor: nesw-resize;
+}
+.tourtois-resize-handle[data-resize-edge="bottom-left"] {
+  clip-path: polygon(0 100%, 100% 100%, 100% 50%, 50% 50%, 50% 0, 0 0);
+  cursor: nesw-resize;
+}
+
 .tourtois-pane-body {
   display: flex;
   flex: 1 1 auto;
