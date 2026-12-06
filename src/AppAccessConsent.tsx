@@ -33,6 +33,7 @@ const computerOperations: readonly ComputerAccessOperation[] = [
   "computer.readFile",
   "computer.writeFile",
   "computer.execute",
+  "computer.create",
 ];
 
 /** Sentence variants following "<App> can" in the consent description. */
@@ -45,6 +46,7 @@ const rightNames = {
   "computer.readFile": "read their files",
   "computer.writeFile": "change their files",
   "computer.execute": "run commands on them",
+  "computer.create": "create Computers for this Team, billed while awake",
 } as const satisfies Record<
   AgentAccessOperation | ComputerAccessOperation,
   string

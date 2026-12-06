@@ -10,7 +10,7 @@ import {
 export default { title: "Desktop / App Consent" } satisfies StoryDefault;
 
 function consent(
-  resource: "agents" | "computers" | "both",
+  resource: "agents" | "computers" | "both" | "create",
   outcome: "ready" | "saving" | "failed" = "ready",
 ): Story {
   const Story: Story = () => {
@@ -46,15 +46,24 @@ function consent(
           ? "Grove"
           : resource === "computers"
             ? "Inkcap"
-            : "Prints",
+            : resource === "create"
+              ? "Shed"
+              : "Prints",
       agents:
-        resource === "computers"
+        resource === "computers" || resource === "create"
           ? []
           : ["agent.list", "agent.manage", "agent.read", "agent.send"],
       computers:
         resource === "agents"
           ? []
-          : ["computer.list", "computer.readFile", "computer.writeFile"],
+          : resource === "create"
+            ? [
+                "computer.list",
+                "computer.readFile",
+                "computer.execute",
+                "computer.create",
+              ]
+            : ["computer.list", "computer.readFile", "computer.writeFile"],
       // A refused save resolves false and declines; only a rejected save keeps
       // the dialog open and toasts why it could not be saved.
       allow: () =>
@@ -79,6 +88,8 @@ function consent(
 
 export const AgentAccess = consent("agents");
 export const ComputerAccess = consent("computers");
+/** Shed asks to read, run commands, and create billed Computers. */
+export const CreateComputersAccess = consent("create");
 export const CombinedAccess = consent("both");
 export const SavingAccess = consent("both", "saving");
 export const FailedAccess = consent("both", "failed");

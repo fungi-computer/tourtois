@@ -1,5 +1,26 @@
 # @fungi.computer/tourtois
 
+## 0.39.0
+
+### Minor Changes
+
+- Changes since 0.38.3:
+
+  - fix(shed): gate New Computer as its own App permission
+  - feat(shed): compact Computer page and add New Computer
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.36.0
+  - @fungi.computer/nacre@0.14.0
+  - @fungi.computer/parakeet@0.21.13
+  - @fungi.computer/puffball@0.22.0
+  - @fungi.computer/session-wire@0.0.7
+
 ## 0.38.3
 
 ### Patch Changes

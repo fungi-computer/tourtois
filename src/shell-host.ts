@@ -259,6 +259,7 @@ export function createTourtoisShell(
       onAgentSessionSelection,
       onDeliveryPending,
       onComputerChoice,
+      onComputerCreated,
       onNavigation,
       onAppOpen,
       onAppRole,
@@ -279,6 +280,7 @@ export function createTourtoisShell(
     const events: TeamWorkbenchChildEvents = {
       ...(onDeliveryPending && { onDeliveryPending }),
       ...(onComputerChoice && { onComputerChoice }),
+      ...(onComputerCreated && { onComputerCreated }),
       onAgentSessionSelection: (selection) =>
         onAgentSessionSelection(selection),
       ...(onNavigation && { onNavigation }),

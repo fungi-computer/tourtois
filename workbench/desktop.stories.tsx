@@ -204,6 +204,7 @@ export const UnattachedInkcap: Story = () => {
     onNavigation: () =>
       Promise.reject(new Error("No navigation in this proof")),
     onAppOpen: () => Promise.reject(new Error("No App opening in this proof")),
+    onComputerCreated: () => Promise.resolve(),
     onAppRole: () => Promise.resolve(null),
     onSelectionChanged: () => Promise.resolve(false),
     // This proof has one window, which is always the raised one.

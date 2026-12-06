@@ -25,6 +25,8 @@ import type { AppSurfaceCommandHost } from "@fungi.computer/nacre/command-host";
 export type TourtoisAppMountEvents = Pick<WindowEvents, "onDeliveryPending"> &
   Readonly<{
     onComputerChoice?: () => Promise<void>;
+    /** A Computer this window just created; the shell selects it. */
+    onComputerCreated?: (computerId: string) => Promise<void>;
     onAgentSessionSelection: (
       selection: AgentSessionSelection | null,
     ) => Promise<void>;

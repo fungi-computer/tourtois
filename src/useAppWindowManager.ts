@@ -14,6 +14,11 @@ export type WindowEvents = Required<
   Pick<TourtoisAppMountEvents, "onNavigation" | "onAppOpen" | "onAppRole">
 > & {
   onSelectionChanged: (launch: AppLaunchDescriptor) => Promise<boolean>;
+  /** An App window created a Computer: offer it to the window and open it there. */
+  onComputerCreated: (
+    launch: AppLaunchDescriptor,
+    computerId: string,
+  ) => Promise<void>;
   /** The App's own document took focus; raise its window. */
   onAppFocus: (launch: AppLaunchDescriptor) => void;
 };
@@ -58,6 +63,8 @@ function mountWithShellEvents(
     onAppOpen: (input) => latest.current.onAppOpen(input),
     onAppRole: (role) => latest.current.onAppRole(role),
     onSelectionChanged: () => latest.current.onSelectionChanged(launch),
+    onComputerCreated: (computerId) =>
+      latest.current.onComputerCreated(launch, computerId),
     onFocus: () => {
       if (onFocus) onFocus();
       else latest.current.onAppFocus(launch);
@@ -95,6 +102,7 @@ export function useAppTileMount(
     ...events,
     onAppFocus: () => undefined,
     onSelectionChanged: () => Promise.resolve(false),
+    onComputerCreated: () => Promise.resolve(),
   };
   return useCallback(
     async (

@@ -1,6 +1,12 @@
 import { AppError } from "@fungi.computer/agar";
 import { computerIdleSleepAfterText } from "@fungi.computer/agar/computer-contracts";
-import { computerQueueNotice } from "@fungi.computer/agar/computer-contracts";
+import {
+  computerCreateInputSchema,
+  computerQueueNotice,
+  computerSizeCatalog,
+  computerSizeOrder,
+  computerSizeResourcesText,
+} from "@fungi.computer/agar/computer-contracts";
 import { optimisticMutation } from "@fungi.computer/agar/query";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -49,22 +55,12 @@ import { tourtoisQueryKeys } from "./queries.js";
 
 /** A Computer's size: its vCPUs and memory, chosen once at creation. */
 export type ComputerSize = TeamComputer["size"];
-const computerSizes = {
-  small: { label: "Small", resources: "2 vCPU, 4 GiB" },
-  default: { label: "Default", resources: "4 vCPU, 8 GiB" },
-  large: { label: "Large", resources: "8 vCPU, 16 GiB" },
-} as const satisfies Record<
-  ComputerSize,
-  Readonly<{ label: string; resources: string }>
->;
-const computerSizeOrder = ["small", "default", "large"] as const;
-
 /** What a size gives, with its price when the host bills for it. */
 const sizeDetail = (
   size: ComputerSize,
   prices: OysterComputersPort["sizePrices"],
 ) =>
-  [computerSizes[size].resources, prices?.[size]]
+  [computerSizeResourcesText(size), prices?.[size]]
     .filter((part) => part !== undefined)
     .join(", ");
 
@@ -449,21 +445,21 @@ export const keepAwakeHelp = (idleMetered: boolean) =>
       : "Stays on when idle."
   } Off, it sleeps after ${computerIdleSleepAfterText()} idle.`;
 
+/**
+ * The shared create input (`computerCreateInputSchema`: name and size), with
+ * this form's labels. Shed's New Computer form reads the same schema.
+ */
 const createComputerSchema = (prices: OysterComputersPort["sizePrices"]) =>
   z.object({
-    name: z
-      .string()
-      .trim()
-      .max(256, "Use at most 256 characters.")
-      .meta(
-        field({
-          label: "Name",
-          icon: <Sigil name="computer" />,
-          placeholder: "Leave blank for a generated name",
-          maxLength: 256,
-        }),
-      ),
-    size: z.enum(computerSizeOrder).meta(
+    name: computerCreateInputSchema.shape.name.meta(
+      field({
+        label: "Name",
+        icon: <Sigil name="computer" />,
+        placeholder: "Leave blank for a generated name",
+        maxLength: 256,
+      }),
+    ),
+    size: computerCreateInputSchema.shape.size.meta(
       field({
         label: "Size",
         kind: "select",
@@ -471,7 +467,7 @@ const createComputerSchema = (prices: OysterComputersPort["sizePrices"]) =>
         options: Object.fromEntries(
           computerSizeOrder.map((size) => [
             size,
-            `${computerSizes[size].label}: ${sizeDetail(size, prices)}`,
+            `${computerSizeCatalog[size].label}: ${sizeDetail(size, prices)}`,
           ]),
         ),
         help: "Fixed when the Computer is created.",
@@ -791,7 +787,8 @@ export function OysterComputers({
       name,
       size,
     }): Promise<SubmitResult<{ name: string; size: ComputerSize }>> => {
-      const requestedName = name === "" ? undefined : name;
+      const requestedName =
+        name === undefined || name === "" ? undefined : name;
       // A retried create keeps its request identity until the host confirms it.
       if (
         intent.current === null ||
@@ -883,7 +880,7 @@ export function OysterComputers({
                   />
                 </>
               }
-              detail={`${computerSizes[computer.size].label}: ${sizeDetail(computer.size, port.sizePrices)}`}
+              detail={`${computerSizeCatalog[computer.size].label}: ${sizeDetail(computer.size, port.sizePrices)}`}
               actions={
                 <>
                   <ComputerLifecycleKeys

@@ -1,10 +1,13 @@
 import type { DesktopMethods } from "./desktop-api.js";
+import { waitForOffer } from "./wait-for-offer.js";
 import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
 import { type AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { useQueryClient } from "@tanstack/react-query";
+import { tourtoisQueryKeys } from "./queries.js";
 import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
@@ -290,11 +293,14 @@ export function AppWorkbench({
       );
     },
     onSelectionChanged: (launch) => refreshAppDirectory(launch),
+    onComputerCreated: (launch, computerId) =>
+      openCreatedComputer(launch.windowId, computerId),
     // Raise only: the App already holds keyboard focus inside its frame.
     onAppFocus: (launch) => {
       focus(launch.windowId);
     },
   };
+  const queryClient = useQueryClient();
   const appWindows = useAppWindowManager(appSurfaceHost, teamId, shellEvents);
   const mountAppTile = useAppTileMount(appSurfaceHost, teamId, shellEvents);
   const appProjection = useSyncExternalStore(
@@ -650,6 +656,25 @@ export function AppWorkbench({
       appKey: app ? addressKey(app.address) : null,
       section: "permissions",
     });
+  };
+  /**
+   * An App window created a Computer. Re-read the Team's Computers and App
+   * directory so the window's offer includes it, then open it there. A Computer
+   * the App is not granted stays unselected and says so.
+   */
+  const openCreatedComputer = async (
+    windowId: string,
+    computerId: string,
+  ): Promise<void> => {
+    await queryClient.invalidateQueries({
+      queryKey: tourtoisQueryKeys.workbenchComputers(teamId),
+    });
+    await appsQuery.refetch();
+    // The window's offer follows the directory it was refreshed from: wait for
+    // the window projection to list the Computer. An App that is not granted it
+    // never gets the offer, so one bounded wait ends in the existing refusal.
+    await waitForOffer(appWindows, windowId, computerId);
+    await selectWindowComputer(windowId, computerId);
   };
   /** The person chose another Computer in one window's status bar. */
   const selectWindowComputer = async (
