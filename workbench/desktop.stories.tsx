@@ -340,6 +340,46 @@ export const FirstLaunch: Story = () => (
 );
 FirstLaunch.msw = firstLaunch.handlers;
 
+// A hosted (Hub) Team's first launch: every setup fact is unknown and completion
+// is `unknown` until the Team's starter Agent is made, moments after the page
+// loads, then `pending`. The default desktop (Launcher and Inbox) is already
+// there, and no window session was stored.
+const hostedSetup: WorkbenchSetupPort = (() => {
+  let completion: AppSetup["completion"] = "unknown";
+  const listeners = new Set<() => void>();
+  let started = false;
+  return {
+    read: (): Promise<AppSetup> => {
+      if (!started) {
+        started = true;
+        setTimeout(() => {
+          completion = "pending";
+          for (const listener of listeners) listener();
+        }, 1_500);
+      }
+      return Promise.resolve({
+        models: "unknown",
+        media: "unknown",
+        git: "unknown",
+        terminal: "unknown",
+        completion,
+      });
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    open: () => Promise.resolve("unavailable"),
+  };
+})();
+const hostedFirstLaunch = createDesktopFixture("first-launch");
+export const HostedFirstLaunch: Story = () => (
+  <Desktop fixture={hostedFirstLaunch} setup={hostedSetup} />
+);
+HostedFirstLaunch.msw = hostedFirstLaunch.handlers;
+
 // The same first launch with no model connected: Grove opens no conversation,
 // leading to a model key.
 const firstLaunchNoModel = createDesktopFixture("first-launch-no-model");

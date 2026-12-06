@@ -1,5 +1,15 @@
 # @fungi.computer/tourtois
 
+## 0.40.1
+
+### Patch Changes
+
+- Changes since 0.40.0:
+
+  - fix(tourtois): wait for the shell, not a swallowed lookup, in the hosted
+    proof
+  - fix(tourtois): open Grove on a hosted first launch once setup begins
+
 ## 0.40.0
 
 ### Minor Changes

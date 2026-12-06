@@ -305,15 +305,21 @@ export function withGroveWindow(
 const setupWaitMs = 3_000;
 
 /**
- * Whether the Team's setup is still to do. A status that cannot be read (it
- * fails, or does not answer in time) is reported with its cause and counts as
- * pending, so a first launch is never left without Grove.
+ * Where the Team's setup stands, for a first launch:
+ * - `pending`: setup is waiting for its first prompt (a status that cannot be
+ *   read, or does not answer in time, is reported with its cause and counts as
+ *   pending, so a first launch is never left without Grove);
+ * - `finished`: nothing to open;
+ * - `unknown`: the host does not know yet. A hosted Team's setup begins when its
+ *   starter Agent is created, moments after the Team page first loads, so the
+ *   first reads say unknown and the next one says pending;
+ * - `none`: the host has no setup status.
  */
-async function setupPending(
+async function setupStatus(
   setup: WorkbenchSetupPort | undefined,
   onError: (message: string) => void,
-): Promise<boolean> {
-  if (setup === undefined) return false;
+): Promise<"pending" | "finished" | "unknown" | "none"> {
+  if (setup === undefined) return "none";
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const facts = await Promise.race([
@@ -328,11 +334,13 @@ async function setupPending(
         }, setupWaitMs);
       }),
     ]);
-    return facts.completion === "pending";
+    return facts.completion === "pending" || facts.completion === "finished"
+      ? facts.completion
+      : "unknown";
   } catch (cause) {
     console.error("Setup status could not be read", cause);
     onError(failureMessage("Setup status could not be read", cause));
-    return true;
+    return "pending";
   } finally {
     clearTimeout(timer);
   }
@@ -443,6 +451,8 @@ export function useWindowSession<App extends RestorableApp>(
   const started = useRef(false);
   // A first launch whose Grove is not installed yet.
   const [awaitingGrove, setAwaitingGrove] = useState(false);
+  // A first launch on a host that does not know yet whether setup begins.
+  const [awaitingSetup, setAwaitingSetup] = useState(false);
   const groveRequested = useRef(false);
   const preferredTiled = useRef(true);
   // Which windows float over the tiles: seeded from the stored session, then
@@ -461,11 +471,15 @@ export function useWindowSession<App extends RestorableApp>(
     void (async () => {
       try {
         const read = await store.load();
-        const firstLaunch =
-          read === null &&
-          (await setupPending(latest.current.setup, (message) => {
-            latest.current.onError(message);
-          }));
+        const status =
+          read === null
+            ? await setupStatus(latest.current.setup, (message) => {
+                latest.current.onError(message);
+              })
+            : "none";
+        const firstLaunch = status === "pending";
+        // Not spent: the first launch waits for the host's setup to begin.
+        if (status === "unknown") setAwaitingSetup(true);
         const current = latest.current;
         // Grove installs in the background on a new trial: a first launch
         // that finds no Grove yet opens it once it is there.
@@ -516,6 +530,40 @@ export function useWindowSession<App extends RestorableApp>(
   }, [ready, store]);
   const { snapshot, interacting, phone } = input;
   const { inboxSurfaceId, apps, launchFor, manager, bounds } = input;
+  // The host's setup begins after the page loads (a hosted Team's starter is
+  // made a moment later): hear it, then open Grove as for any pending setup.
+  const setupPort = input.setup;
+  useEffect(() => {
+    if (!awaitingSetup || !restored || setupPort === undefined) return;
+    let current = true;
+    let reported = false;
+    const check = () =>
+      setupPort.read().then(
+        (facts) => {
+          if (!current) return;
+          if (facts.completion === "pending") {
+            setAwaitingSetup(false);
+            setAwaitingGrove(true);
+          } else if (facts.completion === "finished") setAwaitingSetup(false);
+        },
+        (cause: unknown) => {
+          if (!current || reported) return;
+          reported = true;
+          console.error("Setup status could not be refreshed", cause);
+          latest.current.onError(
+            failureMessage("Setup status could not be refreshed", cause),
+          );
+        },
+      );
+    const stop = setupPort.subscribe(() => {
+      void check();
+    });
+    void check();
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [awaitingSetup, restored, setupPort]);
   useEffect(() => {
     if (!awaitingGrove || !restored || inboxSurfaceId === null) return;
     const grove = apps?.find((app) => app.surfaceId === inboxSurfaceId);
@@ -580,11 +628,13 @@ export function useWindowSession<App extends RestorableApp>(
   const hasWindows = toSave.windows.length > 0;
   useEffect(() => {
     if (awaitingGrove && hasWindows) setAwaitingGrove(false);
-  }, [awaitingGrove, hasWindows]);
+    // The person opened something meanwhile: setup no longer waits on them.
+    if (awaitingSetup && hasWindows) setAwaitingSetup(false);
+  }, [awaitingGrove, awaitingSetup, hasWindows]);
   useEffect(() => {
     // A first launch still waiting for Grove has nothing to save yet, and
     // must not spend the member's first launch on an empty session.
-    if (awaitingGrove && !hasWindows) return;
+    if ((awaitingGrove || awaitingSetup) && !hasWindows) return;
     if (!loaded || interacting || saved.current === body) return;
     const timer = setTimeout(() => {
       saved.current = body;
@@ -599,7 +649,15 @@ export function useWindowSession<App extends RestorableApp>(
     return () => {
       clearTimeout(timer);
     };
-  }, [body, interacting, loaded, store, awaitingGrove, hasWindows]);
+  }, [
+    body,
+    interacting,
+    loaded,
+    store,
+    awaitingGrove,
+    awaitingSetup,
+    hasWindows,
+  ]);
   /** Where the next open of this window floats: the frame and floating are seeded. */
   const placeFloating = useCallback(
     (windowId: string, frame: WindowPlacement) => {
