@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.38.2
+
+### Patch Changes
+
+- Changes since 0.38.1:
+
+  - fix(hub): keep one boot curtain and avatar from sign-in to desktop
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.11
+
 ## 0.38.1
 
 ### Patch Changes

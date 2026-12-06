@@ -1,5 +1,8 @@
 import { tourtoisQueryKeys } from "./queries.js";
-import { BootCurtain } from "@fungi.computer/parakeet/agent-head";
+import {
+  BootCurtainHost,
+  BootCurtainMessage,
+} from "@fungi.computer/parakeet/agent-head";
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createQueryClient } from "@fungi.computer/agar/query";
@@ -36,8 +39,26 @@ const settingsLaunchers = tourtoisLaunchers.map((launcher) => ({
   icon: <Sigil name={launcher.icon} />,
 }));
 
-/** Read the host's Team and offered destinations before mounting the desktop. */
+/**
+ * The desktop under one curtain host. Inside the Hub the Hub's host already
+ * draws the curtain and this one stands by; where Tourtois is the top-level
+ * page, this host is the one that draws it.
+ */
 function MountedTourtois({
+  shell,
+}: {
+  shell: ShellMountInput;
+}): React.JSX.Element {
+  return (
+    <>
+      <BootCurtainHost />
+      <ConnectedTourtois shell={shell} />
+    </>
+  );
+}
+
+/** Read the host's Team and offered destinations before mounting the desktop. */
+function ConnectedTourtois({
   shell,
 }: {
   shell: ShellMountInput;
@@ -82,7 +103,7 @@ function MountedTourtois({
         data-connecting
         data-tourtois-shell
       >
-        <BootCurtain message="Opening your desktop" />
+        <BootCurtainMessage message="Opening your desktop" />
       </main>
     );
   return (
