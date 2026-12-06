@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.40.2
+
+### Patch Changes
+
+- Changes since 0.40.1:
+
+  - fix(grove): open Quick chat on the latest conversation, ready to type
+
 ## 0.40.1
 
 ### Patch Changes
