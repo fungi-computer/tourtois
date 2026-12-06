@@ -17,7 +17,6 @@ import type {
 import type { AppOpenInput, AppRoleChoice } from "@fungi.computer/agar/apps";
 import type { AppDeclaredCommand } from "@fungi.computer/puffball/app";
 import type { AppWindowMount } from "./app-windows.js";
-import type { AgentRecord } from "./agent-record.js";
 import type { WindowEvents } from "@fungi.computer/nacre/window-manager";
 import type { AppSurfaceCommandHost } from "@fungi.computer/nacre/command-host";
 
@@ -89,8 +88,6 @@ export type TourtoisAppSurfaceHost = Readonly<{
     command: WhistleCommandKey,
     input: WhistleExecutionInput,
   ) => Promise<WhistleExecutionOutcome>;
-  /** One of the Team's Agents as the host records it, or `null` when it has none. */
-  readAgent?: (agentId: string) => Promise<AgentRecord | null>;
   /** Bind one mounted App's explicit Agent Session selection to the shell. */
   reportAgentSessionSelection?: (
     teamId: string,

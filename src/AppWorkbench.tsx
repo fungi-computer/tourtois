@@ -64,6 +64,7 @@ import {
 } from "./app-windows.js";
 import { desktopVisibility } from "./desktop-visibility.js";
 import { AppPane, FocusedWindowControls } from "./AppPane.js";
+import { LayoutGrid } from "lucide-react";
 import { WorkbenchAppBar } from "./WorkbenchAppBar.js";
 import { DesktopMenuBar } from "./DesktopMenuBar.js";
 import type { PlatformControls } from "./platform-controls.js";
@@ -71,7 +72,6 @@ import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
 import type { SettingsLocation } from "./settings-routes.js";
 import { ShellCommandDialogs, useShellCommands } from "./shell-commands.js";
-import { OwnSprite } from "./member-avatar.js";
 import { Desktop } from "./desktop/Desktop.js";
 import type { DesktopLayoutClient } from "./desktop-client.js";
 import { useAppOpenUrlHandoff } from "./useAppOpenUrlHandoff.js";
@@ -80,7 +80,11 @@ import {
   useAppWindowManager,
   type WindowEvents,
 } from "./useAppWindowManager.js";
-import { useWindowSession, type FocusRequest } from "./window-session.js";
+import {
+  centeredFrame,
+  useWindowSession,
+  type FocusRequest,
+} from "./window-session.js";
 
 import { useDirectoryCommands } from "./useDirectoryCommands.js";
 
@@ -204,7 +208,7 @@ function phoneShowDesktop(
   };
 }
 
-/** The surface that holds the inbox role, whose chat is the one that floats. */
+/** The surface that holds the inbox role: Grove, where setup and quick chat open. */
 function inboxSurfaceOf(
   directory:
     { roles: Record<string, { surfaceId: string | null }> } | undefined,
@@ -212,27 +216,15 @@ function inboxSurfaceOf(
   return directory?.roles.inbox?.surfaceId ?? null;
 }
 
-/** One Agent from the host's directory, where the host has one. */
-function readAgentOf(
-  host: { readAgent?: TourtoisAppSurfaceHost["readAgent"] } | null,
-) {
-  return host?.readAgent;
-}
-
 /**
  * Where the shell's notices sit. On a phone the Toaster's own placement stands:
- * the top edge, clear of the chat sheet's composer at the bottom. Elsewhere they
+ * the top edge, clear of a window's composer at the bottom. Elsewhere they
  * keep the bottom-right corner.
  */
 function noticePlacement(phone: boolean) {
   return phone
     ? {}
     : { position: "bottom-right" as const, offset: 24, mobileOffset: 24 };
-}
-
-/** A control withheld while `held`, such as the Layout item the phone does not offer. */
-function unlessHeld<Value>(held: boolean, value: Value): Value | undefined {
-  return held ? undefined : value;
 }
 
 export function AppWorkbench({
@@ -265,15 +257,6 @@ export function AppWorkbench({
   // controls share one state: this is their common ancestor.
   const [desktopEditing, setDesktopEditing] = useState(false);
   const appDialContainer = useLayer("popover");
-  // The desktop chat is a window; its Sprite button lives at the right end of
-  // the top bar, drawn only while the desktop has that chat.
-  const [chatWindowOn, setChatWindowOn] = useState(false);
-  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
-  // The windows layer, where the chat window is drawn like any other window.
-  const [paneLayer, setPaneLayer] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    setPaneLayer(paneLayerRef.current);
-  }, [paneLayerRef]);
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
   const { activeId, focus, mode, order } = layout;
@@ -758,6 +741,8 @@ export function AppWorkbench({
         status: item.status,
       })),
     },
+    inboxSurfaceId: inboxSurfaceOf(appsQuery.data),
+    bounds: layout.bounds,
     interacting: layout.interacting,
     phone,
     onTiledChange: onLayoutChange,
@@ -816,6 +801,30 @@ export function AppWorkbench({
           `${installation.displayName ?? "App"} could not be opened.`,
         );
       });
+  };
+  /**
+   * Quick chat is Grove's window: forward if it is already open, otherwise
+   * opened floating at the centre of the workspace.
+   */
+  const openQuickChat = () => {
+    const grove = appForRole(
+      appsQuery.data?.apps ?? [],
+      directoryRoles,
+      "inbox",
+    );
+    if (!grove) {
+      setAppStatus(
+        "Quick chat needs Grove, and this Team has no Grove that can open right now.",
+      );
+      return;
+    }
+    const windowId = "app:" + grove.surfaceId;
+    if (appWindows.read().windows.some((item) => item.windowId === windowId)) {
+      bringForward(windowId);
+      return;
+    }
+    windowSession.placeFloating(windowId, centeredFrame(layout.bounds));
+    launchApp(grove);
   };
   useDirectoryCommands({
     host: appSurfaceHost,
@@ -948,11 +957,11 @@ export function AppWorkbench({
             }))}
             launchers={appLaunchers}
             launcher={{
-              label: "Open Apps",
+              label: "Apps",
               icon: (
-                <OwnSprite
+                <LayoutGrid
                   aria-hidden="true"
-                  style={{ width: "100%", height: "100%" }}
+                  style={{ width: 20, height: 20 }}
                 />
               ),
             }}
@@ -976,7 +985,7 @@ export function AppWorkbench({
               }
             : undefined
         }
-        onChatSlot={unlessHeld(!chatWindowOn, setChatSlot)}
+        onQuickChat={openQuickChat}
         onRestoreLayout={
           layout.zoomedId
             ? () => {
@@ -1043,14 +1052,6 @@ export function AppWorkbench({
             editing={desktopEditing}
             onEditingChange={setDesktopEditing}
             onOwner={receiveDesktopOwner}
-            floats
-            chatWindow={windowSession.chatWindow}
-            onChatChange={windowSession.changeChat}
-            chatBar={chatSlot}
-            paneLayer={paneLayer}
-            inboxSurfaceId={inboxSurfaceOf(appsQuery.data)}
-            readAgent={readAgentOf(appSurfaceHost)}
-            onChatWindow={setChatWindowOn}
             launcherItems={launchableItems}
             onAllApps={() => {
               setAppDialOpen(true);

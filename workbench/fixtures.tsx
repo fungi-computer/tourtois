@@ -1,5 +1,4 @@
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
-import { seededAvatar } from "@fungi.computer/sprite/avatar";
 import { AppError } from "@fungi.computer/agar";
 import {
   createDesktopMethodsFixture,
@@ -26,10 +25,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroveApp } from "../../grove/src/grove-app.js";
-import {
-  createGroveFixture,
-  starterAgentAvatar,
-} from "../../grove/workbench/fixtures.js";
+import { createGroveFixture } from "../../grove/workbench/fixtures.js";
 import "@fungi.computer/parakeet/styles.css";
 import { InkcapApp } from "../../inkcap/src/InkcapApp.js";
 import {
@@ -172,7 +168,6 @@ function appDirectory(
   withWorkflows = false,
   computerChoice = false,
   withSurface = false,
-  withChat = false,
 ): AppDirectory["apps"] {
   const workflowsDeclaration = Schema.decodeUnknownSync(appDeclarationSchema)(
     workflowsManifest.fungi.app,
@@ -272,10 +267,7 @@ function appDirectory(
     commands: [...(declarations.get(app.appId) ?? [])],
     gills:
       app.appId === "grove"
-        ? // Grove's chat tile joins the desktop only where a scenario asks for it.
-          (groveDeclaration.gills ?? []).filter(
-            (gill) => withChat || gill.id !== "chat",
-          )
+        ? [...(groveDeclaration.gills ?? [])]
         : app.appId === "inkcap" && computerChoice
           ? [recentFilesGill.declaration]
           : app.appId === "canvas"
@@ -345,28 +337,28 @@ export function createDesktopFixture(
     | "pages"
     | "surface"
     | "surface-error"
-    | "chat-first"
-    | "chat-first-no-model"
-    | "chat-empty"
+    | "first-launch"
+    | "first-launch-no-model"
+    | "empty-desktop"
     | "layers"
     | "hero" = "ready",
 ) {
   // A fresh Team has its Apps but no conversations yet.
   const surfaced = scenario === "surface" || scenario === "surface-error";
   const unreadable = scenario === "desktop-unreadable";
-  // A fresh dashboard opens on Grove's one chat widget; the empty variant is
-  // the same Team after its owner removed it.
-  const chatFirst =
-    scenario === "chat-first" ||
-    scenario === "chat-first-no-model" ||
-    scenario === "chat-empty";
+  // A first launch opens Grove's window on setup; the empty variant is the
+  // desktop after its owner removed every widget.
+  const firstLaunch =
+    scenario === "first-launch" ||
+    scenario === "first-launch-no-model" ||
+    scenario === "empty-desktop";
   const noSessions =
     scenario === "empty" ||
     scenario === "fresh" ||
     scenario === "fresh-no-model" ||
     scenario === "no-agents" ||
     scenario === "games" ||
-    chatFirst;
+    firstLaunch;
   let apps = appDirectory(
     scenario === "games",
     scenario === "pages",
@@ -374,7 +366,6 @@ export function createDesktopFixture(
     scenario === "trellis" || scenario === "workflows-missing-icon",
     scenario === "computer-choice",
     surfaced,
-    chatFirst,
   );
   const chosenRoles = new Map<string, string>();
   let avatar: MemberAvatar = defaultMemberAvatar;
@@ -447,7 +438,7 @@ export function createDesktopFixture(
   // The surface story opens with Canvas's tile already placed.
   const seeded = surfaced
     ? { member: { value: surfaceStoryLayout, revision: 1 } }
-    : scenario === "chat-empty"
+    : scenario === "empty-desktop"
       ? { member: { value: emptyDesktopLayout, revision: 1 } }
       : {};
   const storage = createDesktopStorageFixture(
@@ -481,7 +472,6 @@ export function createDesktopFixture(
         scenario === "trellis" || scenario === "workflows-missing-icon",
         scenario === "computer-choice",
         surfaced,
-        chatFirst,
       );
       chosenRoles.clear();
       avatar = defaultMemberAvatar;
@@ -495,8 +485,8 @@ export function createDesktopFixture(
         scenario === "missing-session",
         scenario === "computer-choice",
         scenario === "hero",
-        scenario === "fresh-no-model" || scenario === "chat-first-no-model",
-        chatFirst,
+        scenario === "fresh-no-model" || scenario === "first-launch-no-model",
+        firstLaunch,
       ),
     handlers: [
       msw.http.get("/api/account", () =>
@@ -552,23 +542,6 @@ export function createDesktopFixture(
                 )
               : computers,
           nextOffset: null,
-        }),
-      ),
-      msw.http.get("/api/teams/workbench/agents", () =>
-        msw.HttpResponse.json({
-          agents: (scenario === "no-agents"
-            ? []
-            : [
-                ["gardener", "Gardener"],
-                ["librarian", "Librarian"],
-                ["maker", "Maker"],
-              ]
-          ).map(([agentId, name]) => ({
-            agentId,
-            name,
-            createdAt: 0,
-            updatedAt: 0,
-          })),
         }),
       ),
       msw.http.get("/api/teams/workbench/inbox", () => {
@@ -782,14 +755,6 @@ export function createDesktopFixture(
           enforcement: null,
         });
       }),
-      msw.http.get("/api/teams/workbench/agents", () =>
-        msw.HttpResponse.json({
-          agents: [
-            { agentId: "gardener", name: "Gardener" },
-            { agentId: "librarian", name: "Librarian" },
-          ],
-        }),
-      ),
       msw.http.all(
         "/api/teams/workbench/integrations/git",
         async ({ request }) => {
@@ -892,22 +857,12 @@ function createFixtureHost(
   computerChoice = false,
   hero = false,
   noModel = false,
-  chatFirst = false,
+  firstLaunch = false,
 ): TourtoisAppSurfaceHost {
   const commands = createAppSurfaceCommandHost();
   return {
     // The workbench keeps no Agent browser; a selection is reported and dropped.
     reportAgentSessionSelection: () => undefined,
-    // The Team's Agents as the host's directory records them: the starter
-    // Agent has a look of its own, so the floating chat's Sprite can be told
-    // from a seeded one.
-    readAgent: (agentId) =>
-      Promise.resolve({
-        agentId,
-        name: `${agentId.slice(0, 1).toUpperCase()}${agentId.slice(1)}`,
-        avatar:
-          agentId === "shiitake" ? starterAgentAvatar : seededAvatar(agentId),
-      }),
     mount: async (container, initialLaunch, signal, events) => {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       // `?hold=opening` keeps the App opening so the loading state can be reviewed.
@@ -1068,7 +1023,7 @@ function createFixtureHost(
           ? createGroveFixture(
               hero
                 ? "timeline"
-                : chatFirst
+                : firstLaunch
                   ? "starter"
                   : noModel
                     ? "empty"
@@ -1076,7 +1031,11 @@ function createFixtureHost(
               // The hero shot opens Grove's own richer conversation.
               hero ? heroGroveOpenRequest : initialLaunch.openRequest,
               missingSession ? ["gone-session"] : [],
-              noModel ? "missing" : undefined,
+              noModel ? "missing" : firstLaunch ? "ready" : undefined,
+              undefined,
+              false,
+              undefined,
+              firstLaunch,
             )
           : null;
       const groveConnection = grove?.connection
@@ -1116,11 +1075,7 @@ function createFixtureHost(
             <PagesDemo navigation={pages} />
           ) : grove && queryClient ? (
             <QueryClientProvider client={queryClient}>
-              <GroveApp
-                {...grove}
-                connection={groveConnection}
-                {...(chatFirst ? { credit: "$1.00" } : {})}
-              />
+              <GroveApp {...grove} connection={groveConnection} />
             </QueryClientProvider>
           ) : prints && queryClient ? (
             <QueryClientProvider client={queryClient}>

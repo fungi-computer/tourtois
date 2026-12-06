@@ -3,7 +3,6 @@ import type {
   TourtoisAppMountEvents,
   TourtoisAppSurfaceHost,
 } from "./app-surface.js";
-import type { AgentSessionSelection } from "@fungi.computer/agar";
 import { showAppToast } from "./app-toast.js";
 import {
   createAppWindowManager,
@@ -29,10 +28,7 @@ type MountEvents = Pick<
   | "onNavigationState"
   | "onStatusItems"
   | "onComputerChoice"
-> & {
-  /** The Agent Session this mount selects, for the floating chat's own Agent. */
-  onAgentSession?: (selection: AgentSessionSelection | null) => void;
-};
+>;
 
 /** One App frame mounted through the host, with the shell's shared event routing. */
 function mountWithShellEvents(
@@ -52,7 +48,6 @@ function mountWithShellEvents(
       onDeliveryPending: projectionEvents.onDeliveryPending,
     }),
     onAgentSessionSelection: (selection) => {
-      projectionEvents.onAgentSession?.(selection);
       if (!host.reportAgentSessionSelection)
         return Promise.reject(new Error("Hub Agent browser host unavailable"));
       return Promise.resolve(
@@ -85,7 +80,7 @@ function mountWithShellEvents(
 /**
  * Mount an App frame into a desktop tile through the same host mount the
  * windows use. A tile has no window chrome, so it takes no navigation
- * readouts; the floating chat takes the frame's status items. The returned
+ * readouts; a surface tile takes the frame's status items. The returned
  * function is stable per host and Team.
  */
 export function useAppTileMount(
@@ -110,10 +105,7 @@ export function useAppTileMount(
       launch: AppLaunchDescriptor,
       signal: AbortSignal,
       onUse: () => void,
-      projectionEvents: Pick<
-        MountEvents,
-        "onStatusItems" | "onAgentSession"
-      > = {},
+      projectionEvents: Pick<MountEvents, "onStatusItems"> = {},
     ) =>
       await mountWithShellEvents(
         host,

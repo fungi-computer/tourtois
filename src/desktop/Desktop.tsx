@@ -34,10 +34,6 @@ import { ArrangeToolbar } from "./arrange-toolbar.js";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import { LauncherGill } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
-import type { AgentRecord } from "../agent-record.js";
-import type { ChatWindow } from "../window-session.js";
-import { chatPresentation } from "./chat-presentation.js";
-import { ChatPane } from "./chat-pane.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
 
@@ -67,26 +63,10 @@ export type DesktopProps = {
     | ((surfaceId: string) => readonly { computerId: string; name: string }[])
     | undefined;
   onOwner?: (owner: DesktopLayoutClient | null) => void;
-  /** This host draws the chat as a window. Without it the chat stays a tile. */
-  floats?: boolean | undefined;
-  /** The member's chat window, or undefined until their stored session is read. */
-  chatWindow?: ChatWindow | undefined;
-  onChatChange?: ((change: Partial<ChatWindow>) => void) | undefined;
-  /** The top bar's end slot, where the chat's Sprite button sits. */
-  chatBar?: HTMLElement | null | undefined;
-  /** The windows layer, where the chat window is drawn like any other window. */
-  paneLayer?: HTMLElement | null | undefined;
-  /** One Agent from the host's directory, for the chat's Sprite and name. */
-  readAgent?: ((agentId: string) => Promise<AgentRecord | null>) | undefined;
-  /** The surface that holds the inbox role; only its chat is a window. */
-  inboxSurfaceId?: string | null | undefined;
-  /** Whether the chat window is on the desktop, so the shell can draw its slot. */
-  onChatWindow?: ((present: boolean) => void) | undefined;
   /** Arrange mode is a Layout-menu command, so the Workbench owns it. */
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
 };
-const noop = () => undefined;
 const gap = 16;
 const rowHeight = 280;
 
@@ -232,40 +212,6 @@ function ArrangedDesktop({
         gill.surfaceId === visibleItems[0]?.surfaceId &&
         gill.gillId === visibleItems[0].gillId,
     );
-  // The inbox App's chat is a window whatever else is on the desktop, unless
-  // the desktop is being arranged, when it is a tile. Until the member's stored
-  // chat window is known it is drawn as neither.
-  const chat = visibleItems.find(
-    (item) =>
-      item.surfaceId === props.inboxSurfaceId &&
-      catalog.some(
-        (gill) =>
-          gill.kind === "surface" &&
-          gill.surfaceId === item.surfaceId &&
-          gill.gillId === item.gillId,
-      ),
-  );
-  const presentation = chatPresentation({
-    item: chat,
-    editing,
-    inboxSurfaceId: props.inboxSurfaceId,
-    known: props.chatWindow !== undefined,
-    floats: props.floats,
-  });
-  const windowItem = presentation.window ? chat : undefined;
-  const reportChatWindow = props.onChatWindow;
-  const hasChatWindow = windowItem !== undefined;
-  useEffect(() => {
-    reportChatWindow?.(hasChatWindow);
-    return () => {
-      reportChatWindow?.(false);
-    };
-  }, [reportChatWindow, hasChatWindow]);
-  // A chat window, or one still waiting for its stored state, is not a tile.
-  const stageItems =
-    chat !== undefined && (presentation.window || presentation.pending)
-      ? visibleItems.filter((item) => item !== chat)
-      : visibleItems;
   useEffect(() => {
     const node = stage.current;
     const scroller = node?.closest<HTMLElement>(".tourtois-desktop");
@@ -289,7 +235,7 @@ function ArrangedDesktop({
     };
   }, [fillsDesktop]);
   const projected = desktopPlacements(snapshot.layout)
-    .filter((cell) => stageItems.some((item) => item.id === cell.id))
+    .filter((cell) => visibleItems.some((item) => item.id === cell.id))
     .map((cell) => {
       const item = snapshot.layout.items.find((item) => item.id === cell.id);
       const kind = catalog.find(
@@ -558,7 +504,7 @@ function ArrangedDesktop({
       {snapshot.notice ? (
         <Alert tone="info" description={snapshot.notice} />
       ) : null}
-      {visibleItems.length === 0 && windowItem === undefined ? (
+      {visibleItems.length === 0 ? (
         <div className="tourtois-desktop-empty">
           <EmptyState
             variant="hint"
@@ -575,7 +521,7 @@ function ArrangedDesktop({
         data-preview={binding.preview}
         data-arranging={editing ? "" : undefined}
       >
-        {stageItems.map((item) => {
+        {visibleItems.map((item) => {
           const frame = binding.frames.get(item.id);
           const gill = catalog.find(
             (gill) =>
@@ -751,20 +697,6 @@ function ArrangedDesktop({
           );
         })}
       </div>
-      {windowItem === undefined || props.chatWindow === undefined ? null : (
-        <ChatPane
-          item={windowItem}
-          catalog={catalog}
-          apps={props.apps}
-          mount={props.mountSurface}
-          bar={props.chatBar ?? null}
-          layer={props.paneLayer ?? null}
-          phone={props.phone}
-          chat={props.chatWindow}
-          onChange={props.onChatChange ?? noop}
-          readAgent={props.readAgent}
-        />
-      )}
     </>
   );
 }

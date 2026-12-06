@@ -11,7 +11,7 @@ import {
 import { WORKBENCH_NOTICES } from "../src/app-toast.js";
 import { workbenchPorts } from "./host-ports.js";
 
-/** The workbench account port and AppBar composition; the browser proof supplies HTTP. */
+/** The workbench account port, with the member avatar drawn in an AppBar button; the browser proof supplies HTTP. */
 export const Account: Story = () => {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -35,7 +35,7 @@ export const Account: Story = () => {
         >
           <AppBar
             launcher={{
-              label: "Open Apps",
+              label: "Member avatar",
               icon: <OwnSprite style={{ width: "100%", height: "100%" }} />,
             }}
             windows={[]}

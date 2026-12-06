@@ -178,36 +178,13 @@ export function availableDesktopLayout(
   };
 }
 /**
- * The default desktop for anyone without a saved or Team layout: one centred
- * chat from the surface that holds the inbox role. Without that chat, the
- * Launcher and a compact Inbox.
+ * The default desktop for anyone without a saved or Team layout: the Launcher
+ * and, where the inbox App offers one, a compact Inbox.
  */
 export function initialDesktopLayout(
   catalog: readonly DesktopGill[],
   inboxSurfaceId: string | null,
 ): DesktopLayout {
-  const chat = catalog.find(
-    (gill) =>
-      gill.kind === "surface" &&
-      gill.surfaceId === inboxSurfaceId &&
-      gill.gillId === "chat" &&
-      gill.sizes.includes("L"),
-  );
-  if (chat)
-    return {
-      version: 1,
-      items: [
-        {
-          id: "chat",
-          surfaceId: chat.surfaceId,
-          gillId: chat.gillId,
-          size: "L",
-          col: 1,
-          row: 0,
-        },
-      ],
-      launcher: { pinned: [], hidden: [] },
-    };
   const inbox = catalog.find(
     (gill) =>
       gill.kind === "app" &&
@@ -240,6 +217,26 @@ export function initialDesktopLayout(
     ],
     launcher: { pinned: [], hidden: [] },
   };
+}
+
+/**
+ * Layouts saved while Grove offered a chat widget hold it as a placement. The
+ * widget is retired (Grove is a window now), so its placement is dropped; the
+ * window itself is restored from the member's window session. A layout the
+ * drop leaves empty is the default desktop, with its Launcher choices kept.
+ */
+export function withoutRetiredChat(
+  layout: DesktopLayout,
+  inboxSurfaceId: string | null,
+  fallback: DesktopLayout,
+): DesktopLayout {
+  const items = layout.items.filter(
+    (item) => !(item.gillId === "chat" && item.surfaceId === inboxSurfaceId),
+  );
+  if (items.length === layout.items.length) return layout;
+  return items.length === 0
+    ? { ...fallback, launcher: layout.launcher }
+    : compactDesktopLayout({ ...layout, items });
 }
 
 /** Apply one atomic operation batch without reading or writing storage. */

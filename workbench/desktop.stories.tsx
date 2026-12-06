@@ -43,6 +43,7 @@ function Desktop({
   teamName = "Local workbench",
 }: {
   fixture: ReturnType<typeof createDesktopFixture>;
+  /** The Team's setup status; a first launch opens Grove while it is pending. */
   setup?: WorkbenchSetupPort;
   demo?: boolean;
   noticeProof?: boolean;
@@ -319,59 +320,38 @@ const freshNoModel = createDesktopFixture("fresh-no-model");
 export const FirstRunNoModel: Story = () => <Desktop fixture={freshNoModel} />;
 FirstRunNoModel.msw = freshNoModel.handlers;
 
-// A new Team's dashboard: Grove's one chat widget, centred, as the whole desktop.
-const chatFirst = createDesktopFixture("chat-first");
-export const FreshDashboard: Story = () => <Desktop fixture={chatFirst} />;
-FreshDashboard.msw = chatFirst.handlers;
-
-const setupTeam = createDesktopFixture("chat-first");
-/** The host's completion subscription, with the real chat and member storage. */
-export const SetupCompletion: Story = () => {
-  const [setup] = useState<WorkbenchSetupPort>(() => {
-    const listeners = new Set<() => void>();
-    const finished = () => {
-      sessionStorage.setItem("tourtois-fixture:setup-finished", "1");
-      for (const listener of listeners) listener();
-    };
-    return {
-      read: (): Promise<AppSetup> =>
-        Promise.resolve({
-          models: "ready",
-          media: "unknown",
-          git: "unknown",
-          terminal: "unknown",
-          completion:
-            sessionStorage.getItem("tourtois-fixture:setup-finished") === "1"
-              ? "finished"
-              : "pending",
-        }),
-      subscribe: (listener) => {
-        listeners.add(listener);
-        window.addEventListener("workbench-setup-finished", finished);
-        return () => {
-          listeners.delete(listener);
-          window.removeEventListener("workbench-setup-finished", finished);
-        };
-      },
-      open: () => Promise.resolve("unavailable"),
-    };
-  });
-  return <Desktop fixture={setupTeam} setup={setup} />;
+// A new member's first launch: Grove's window opens centred and floating, on
+// the setup conversation.
+const pendingSetup: WorkbenchSetupPort = {
+  read: (): Promise<AppSetup> =>
+    Promise.resolve({
+      models: "ready",
+      media: "unknown",
+      git: "unknown",
+      terminal: "unknown",
+      completion: "pending",
+    }),
+  subscribe: () => () => undefined,
+  open: () => Promise.resolve("unavailable"),
 };
-SetupCompletion.msw = setupTeam.handlers;
-
-// The same first dashboard with no model connected: Grove opens no conversation,
-// leading to a model key, while the floating chat still shows the Agent.
-const chatFirstNoModel = createDesktopFixture("chat-first-no-model");
-export const FreshDashboardNoModel: Story = () => (
-  <Desktop fixture={chatFirstNoModel} />
+const firstLaunch = createDesktopFixture("first-launch");
+export const FirstLaunch: Story = () => (
+  <Desktop fixture={firstLaunch} setup={pendingSetup} />
 );
-FreshDashboardNoModel.msw = chatFirstNoModel.handlers;
+FirstLaunch.msw = firstLaunch.handlers;
 
-// The same Team after removing the chat widget: one quiet line, Add widget to return.
-const chatEmpty = createDesktopFixture("chat-empty");
-export const EmptyDashboard: Story = () => <Desktop fixture={chatEmpty} />;
-EmptyDashboard.msw = chatEmpty.handlers;
+// The same first launch with no model connected: Grove opens no conversation,
+// leading to a model key.
+const firstLaunchNoModel = createDesktopFixture("first-launch-no-model");
+export const FirstLaunchNoModel: Story = () => (
+  <Desktop fixture={firstLaunchNoModel} setup={pendingSetup} />
+);
+FirstLaunchNoModel.msw = firstLaunchNoModel.handlers;
+
+// A desktop after removing every widget: one quiet line, Add widget to return.
+const emptyDesktop = createDesktopFixture("empty-desktop");
+export const EmptyDashboard: Story = () => <Desktop fixture={emptyDesktop} />;
+EmptyDashboard.msw = emptyDesktop.handlers;
 
 const noAgents = createDesktopFixture("no-agents");
 export const NoAgentsYet: Story = () => <Desktop fixture={noAgents} />;

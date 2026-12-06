@@ -16,6 +16,7 @@ import {
   desktopLayoutSchema,
   compactDesktopLayout,
   initialDesktopLayout,
+  withoutRetiredChat,
   applyDesktopOps,
   validDesktopGillParams,
   type DesktopGill,
@@ -91,24 +92,28 @@ async function read(context: LayoutContext): Promise<ResolvedAppStorage> {
     throw new Error(`Desktop storage read failed: ${result.code}`);
   return result.value;
 }
-function saved(value: unknown): DesktopLayout | null {
-  const parsed = desktopLayoutSchema.safeParse(value);
-  if (!parsed.success) return null;
-  return compactDesktopLayout(parsed.data);
-}
 async function resolve(context: LayoutContext) {
   const [value, available] = await Promise.all([
     read(context),
     catalog(context),
   ]);
+  const inboxSurfaceId = available.apps.roles.inbox?.surfaceId ?? null;
+  const fallback = initialDesktopLayout(available.widgets, inboxSurfaceId);
+  const saved = (stored: unknown): DesktopLayout | null => {
+    const parsed = desktopLayoutSchema.safeParse(stored);
+    return parsed.success
+      ? withoutRetiredChat(
+          compactDesktopLayout(parsed.data),
+          inboxSurfaceId,
+          fallback,
+        )
+      : null;
+  };
   const stored = value.source === "none" ? null : saved(value.value);
   const layout =
     stored ??
     (value.team === null ? null : saved(value.team.value)) ??
-    initialDesktopLayout(
-      available.widgets,
-      available.apps.roles.inbox?.surfaceId ?? null,
-    );
+    fallback;
   return {
     value,
     available,

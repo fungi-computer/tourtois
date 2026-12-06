@@ -13,6 +13,7 @@ import {
 } from "@fungi.computer/caps/components/dropdown-menu";
 import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
+import { AvatarPreview } from "./AvatarPreview.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
 export function DesktopMenuBar({
@@ -24,7 +25,7 @@ export function DesktopMenuBar({
   onLayoutChange,
   onRestoreLayout,
   onArrangeDesktop,
-  onChatSlot,
+  onQuickChat,
   focusedControls,
   onOpenSettings,
   onEditAvatar,
@@ -40,8 +41,8 @@ export function DesktopMenuBar({
   onRestoreLayout?: (() => void) | undefined;
   /** Opens the desktop's own arrange mode, a Layout-menu command. */
   onArrangeDesktop?: (() => void) | undefined;
-  /** Receives the top bar's end slot, where the chat's Sprite button sits. */
-  onChatSlot?: ((slot: HTMLElement | null) => void) | undefined;
+  /** Quick chat: opens Grove's window, or brings it forward. */
+  onQuickChat?: (() => void) | undefined;
   focusedControls?: ReactNode;
   onOpenSettings: () => void;
   /** Absent when the host offers no avatar Settings. */
@@ -155,8 +156,17 @@ export function DesktopMenuBar({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      {onChatSlot ? (
-        <div ref={onChatSlot} className="tourtois-chat-slot" data-chat-slot />
+      {onQuickChat ? (
+        <button
+          type="button"
+          className="btn btn-circle btn-ghost tourtois-quick-chat"
+          aria-label="Quick chat"
+          title="Quick chat"
+          data-quick-chat
+          onClick={onQuickChat}
+        >
+          <AvatarPreview avatar={null} className="tourtois-quick-chat-avatar" />
+        </button>
       ) : null}
       {focusedControls}
     </ShellMenuBar>

@@ -820,6 +820,10 @@
     flex-shrink: 0;
     min-inline-size: var(--caps-touch-target);
   }
+  .tourtois-desktop-menu > .tourtois-quick-chat {
+    width: var(--caps-touch-target);
+    height: var(--caps-touch-target);
+  }
 }
 
 .tourtois-app-settings-facts {
@@ -1457,79 +1461,19 @@
   padding: 0 var(--spacing-lg) var(--spacing-lg);
 }
 
-/* The desktop chat is an ordinary window (see desktop/chat-pane.tsx). Its Sprite
-   lives in a round button at the right end of the shell's 32px top bar, in
-   every state: it brings a minimized chat back and minimizes an open one. On a
-   phone the open chat is a bottom sheet and the button stays in the top bar. */
-.tourtois-chat-slot {
-  display: flex;
-  align-items: center;
+/* Quick chat: the one Sprite avatar in the shell's 32px top bar, a round button
+   at its right end that opens Grove's window or brings it forward. */
+.tourtois-quick-chat {
   margin-inline-start: auto;
-}
-.tourtois-chat-slot + .tourtois-focused-controls {
-  margin-inline-start: var(--spacing-xs);
-}
-.tourtois-chat-slot .tourtois-floating-chat-button {
   width: 28px;
   height: 28px;
   min-height: 0;
-  padding: 0;
-}
-.tourtois-floating-chat-button {
-  position: relative;
-  overflow: visible;
   padding: var(--spacing-2xs);
 }
-.tourtois-floating-chat-avatar {
+.tourtois-quick-chat + .tourtois-focused-controls {
+  margin-inline-start: var(--spacing-xs);
+}
+.tourtois-quick-chat-avatar {
   width: 100%;
   height: 100%;
-}
-.tourtois-floating-chat-dot {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  width: 10px;
-  height: 10px;
-  background: var(--color-error);
-  /* A ring in the bar's own colour separates the dot from the Sprite. */
-  border: 2px solid var(--color-base-200);
-  box-sizing: content-box;
-  border-radius: 50%;
-}
-.tourtois-chat-pane .tourtois-pane-body {
-  /* The loading stand-in and the failure card lay over the frame's area. */
-  position: relative;
-}
-.tourtois-chat-pane .tourtois-surface-card {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-/* The body from first paint until the chat frame reports: the same centred
-   "Getting ready…" Grove draws once it has loaded, over the same area, so the
-   greeting replaces it with no jump. A frame that failed to open shows its own
-   failure instead. */
-.tourtois-chat-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-base-100);
-  font-size: var(--text-sm);
-  color: color-mix(in oklab, currentcolor 60%, transparent);
-}
-.tourtois-chat-pane-body:has(.tourtois-surface-failure) .tourtois-chat-loading {
-  display: none;
-}
-/* Phone: the open chat is a bottom sheet across the screen, not a window. */
-.tourtois-chat-pane[data-sheet] {
-  inset: auto 0 0 0;
-  width: 100%;
-  height: 70dvh;
-  border-inline: 0;
-  border-bottom: 0;
-  border-radius: var(--radius-box) var(--radius-box) 0 0;
 }

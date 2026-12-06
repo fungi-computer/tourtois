@@ -4,22 +4,13 @@ import type { AppGillDesktopSize } from "@fungi.computer/gills";
 import { ResultState } from "@fungi.computer/caps/blocks/result-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Card } from "@fungi.computer/caps/components/card";
-import type {
-  AgentSessionSelection,
-  AppStatusAction,
-  AppStatusItem,
-} from "@fungi.computer/agar";
+import type { AppStatusAction, AppStatusItem } from "@fungi.computer/agar";
 
 /** The placed surface tile whose App frame the host mounts. */
 export type SurfaceTarget = Readonly<{
   itemId: string;
   surfaceId: string;
   gillId: string;
-  /**
-   * The shell draws the frame's header actions and the Agent's avatar itself,
-   * so the App leaves its own out.
-   */
-  floating?: boolean | undefined;
   /**
    * The chat is collapsed as it mounts, so the frame starts hidden and never
    * counts as seen before the host's first visibility report. Read once, at
@@ -41,8 +32,6 @@ export type SurfaceHandle = Readonly<{
 /** What the frame tells the shell beyond use: its status items. */
 export type SurfaceEvents = Readonly<{
   onStatusItems?: (items: readonly AppStatusItem[]) => void;
-  /** The Agent Session the frame selected, as the host parsed it. */
-  onAgentSession?: (selection: AgentSessionSelection | null) => void;
   /** The live frame, or `null` once it is released. */
   onHandle?: (handle: SurfaceHandle | null) => void;
 }>;
@@ -144,7 +133,7 @@ export function SurfaceGill({
   // Why the frame did not open, in the host's own words.
   const [cause, setCause] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const { itemId, surfaceId, gillId, floating } = target;
+  const { itemId, surfaceId, gillId } = target;
   // The release the live frame was mounted with. A newer one swaps in at once
   // only when that loses nothing: the widget failed, or the person never used
   // it. Otherwise it waits for the person's own Update, as App windows do, for
@@ -209,7 +198,6 @@ export function SurfaceGill({
           itemId,
           surfaceId,
           gillId,
-          floating,
           hidden: latestTarget.current.hidden === true || latestHidden.current,
         },
         abort.signal,
@@ -219,9 +207,6 @@ export function SurfaceGill({
         {
           onStatusItems: (items) => {
             if (!released) latestEvents.current?.onStatusItems?.(items);
-          },
-          onAgentSession: (selection) => {
-            if (!released) latestEvents.current?.onAgentSession?.(selection);
           },
         },
       )
@@ -252,7 +237,7 @@ export function SurfaceGill({
       } else abort.abort();
       handle = undefined;
     };
-  }, [itemId, surfaceId, gillId, floating, mountedRelease, attempt]);
+  }, [itemId, surfaceId, gillId, mountedRelease, attempt]);
   return (
     <Card
       aria-label={`${title}, ${appName}`}

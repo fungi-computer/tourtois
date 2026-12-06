@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import type { AppSetup } from "@fungi.computer/agar";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import { AppStorageError, type AppStorage } from "@fungi.computer/agar/storage";
@@ -17,38 +16,6 @@ const frameSchema = z.object({
   height: z.number().positive(),
 });
 
-/**
- * The desktop chat, an ordinary window: whether it floats over the tiles (the
- * default) or tiles with the rest, the frame it was left at while it floats,
- * and whether it is minimized to its Sprite in the top bar.
- */
-const chatWindowSchema = z.object({
-  /** Absent until the member chooses; host defaults are never preferences. */
-  floats: z.boolean().optional(),
-  /** Where it floats; null until the person moves it, then the default place. */
-  frame: frameSchema.nullable().default(null),
-  minimized: z.boolean().optional(),
-  /**
-   * The Agent the chat last belonged to in this Team, so a return visit draws
-   * its name and Sprite before the chat frame has loaded. A hint only: the
-   * frame's own answer replaces it, and a record the directory no longer has
-   * is ignored.
-   */
-  agentId: z.string().min(1).nullable().default(null),
-});
-export type ChatWindow = z.infer<typeof chatWindowSchema> & {
-  floats: boolean;
-  minimized: boolean;
-};
-
-/** A new member's chat: floating, at its default place, open. */
-export const defaultChatWindow: ChatWindow = {
-  floats: true,
-  frame: null,
-  minimized: false,
-  agentId: null,
-};
-
 const savedWindowSchema = z.object({
   surfaceId: z.string().min(1),
   frame: frameSchema,
@@ -64,38 +31,8 @@ const sessionBase = {
   windows: z.array(savedWindowSchema).max(16),
 };
 
-/**
- * Sessions saved before the chat was a window kept `chat` ("floating" or
- * "pinned") and `chatOpen`, and no `chatWindow`. The one read-side mapping:
- * floating is `floats`, pinned is tiled, and an open panel is a chat that is
- * not minimized. A session with neither leaves the choice to the default.
- */
-const olderSessionSchema = z
-  .object({
-    ...sessionBase,
-    chat: z.enum(["floating", "pinned"]).optional(),
-    chatOpen: z.boolean().optional(),
-  })
-  .transform(({ chat, chatOpen, ...rest }) => ({
-    ...rest,
-    chatWindow:
-      chat === undefined && chatOpen === undefined
-        ? null
-        : chatWindowSchema.parse({
-            floats: chat !== "pinned",
-            minimized: chatOpen === false,
-          }),
-  }));
-
-/** What is stored and written: always the chat window's own shape. */
-export const windowSessionSchema = z.union([
-  z.object({
-    ...sessionBase,
-    /** The chat record; defaults stay absent even when its Agent/frame is saved. */
-    chatWindow: chatWindowSchema.nullable(),
-  }),
-  olderSessionSchema,
-]);
+/** What is stored and written: the member's open windows. */
+export const windowSessionSchema = z.object(sessionBase);
 
 export type WindowSession = z.output<typeof windowSessionSchema>;
 export type WindowPlacement = z.infer<typeof frameSchema>;
@@ -103,7 +40,6 @@ export type WindowPlacement = z.infer<typeof frameSchema>;
 /** What the shell reads from layout and windows to describe the session. */
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
-  chatWindow: WindowSession["chatWindow"];
   activeWindowId: string | null;
   windows: readonly Readonly<{
     windowId: string;
@@ -139,7 +75,6 @@ export function windowSessionFrom(
   );
   return windowSessionSchema.parse({
     tiled: snapshot.tiled,
-    chatWindow: snapshot.chatWindow,
     active:
       active &&
       windows.some(
@@ -175,7 +110,6 @@ export function sessionWhileRestoring(
   }
   return windowSessionSchema.parse({
     tiled: current.tiled,
-    chatWindow: current.chatWindow,
     active: current.active ?? stored.active,
     windows: merged.slice(0, 16),
   });
@@ -250,16 +184,175 @@ export async function restoreWindows<
   return active && isOpen(active) ? active : null;
 }
 
+/** A saved session and, if it held one, the chat widget Grove's window replaced. */
+export type LoadedSession = Readonly<{
+  session: WindowSession;
+  retiredChat: RetiredChat | null;
+}>;
+
+/** What a session saved while the desktop had a chat widget remembers of it. */
+export type RetiredChat = Readonly<{
+  /** The widget was on screen, not minimized to the top bar. */
+  open: boolean;
+  /** Where it floated, if the member had moved it. */
+  frame: WindowPlacement | null;
+}>;
+
+const retiredChatSchema = z.object({
+  chatWindow: z
+    .object({
+      frame: frameSchema.nullable().default(null),
+      minimized: z.boolean().optional(),
+    })
+    .nullable()
+    .optional(),
+  chat: z.enum(["floating", "pinned"]).optional(),
+  chatOpen: z.boolean().optional(),
+});
+
+/**
+ * Sessions saved while the desktop had a chat widget carry `chatWindow` (or,
+ * older still, `chat` and `chatOpen`). The widget is gone, so the stored fields
+ * are dropped on the next save; what they said (was it showing, and where) is
+ * read here once, for `withGroveWindow`. A session without any of those keys
+ * has already been migrated.
+ */
+function retiredChatOf(stored: unknown): RetiredChat | null {
+  const parsed = retiredChatSchema.safeParse(stored);
+  if (!parsed.success) return null;
+  const { chatWindow, chat, chatOpen } = parsed.data;
+  if (chatWindow === undefined && chat === undefined && chatOpen === undefined)
+    return null;
+  const minimized = chatWindow?.minimized === true || chatOpen === false;
+  return { open: !minimized, frame: chatWindow?.frame ?? null };
+}
+
+const groveSize = { width: 480, height: 640 };
+const groveMargin = 16;
+
+/** Where Grove opens on a first launch: centred in the workspace, floating. */
+export function centeredFrame(bounds: {
+  width: number;
+  height: number;
+}): WindowPlacement {
+  if (bounds.width <= 0 || bounds.height <= 0) return cascade(0);
+  const width = Math.min(groveSize.width, bounds.width - 2 * groveMargin);
+  const height = Math.min(groveSize.height, bounds.height - 2 * groveMargin);
+  return {
+    x: Math.max(0, Math.round((bounds.width - width) / 2)),
+    y: Math.max(0, Math.round((bounds.height - height) / 2)),
+    width: Math.max(1, width),
+    height: Math.max(1, height),
+  };
+}
+
+/**
+ * The windows to restore with Grove in them where it belongs. A member with no
+ * stored session whose Team setup is still pending (`onboarding`) is on their
+ * first launch: Grove opens centred and floating, focused, and its first
+ * conversation is the setup. A member whose session still
+ * held the retired chat widget, showing, gets that chat back as a Grove window
+ * at the place it floated, unless a Grove window is already stored.
+ */
+export function withGroveWindow(
+  loaded: LoadedSession | null,
+  grove: Readonly<{
+    surfaceId: string;
+    bounds: { width: number; height: number };
+  }> | null,
+  onboarding: boolean,
+): WindowSession | null {
+  if (grove === null) return loaded?.session ?? null;
+  if (loaded === null)
+    return !onboarding
+      ? null
+      : {
+          tiled: true,
+          active: grove.surfaceId,
+          windows: [
+            {
+              surfaceId: grove.surfaceId,
+              frame: centeredFrame(grove.bounds),
+              floats: true,
+              minimized: false,
+            },
+          ],
+        };
+  const { session, retiredChat } = loaded;
+  if (
+    retiredChat === null ||
+    !retiredChat.open ||
+    session.windows.some((item) => item.surfaceId === grove.surfaceId) ||
+    session.windows.length >= 16
+  )
+    return session;
+  return {
+    ...session,
+    active: session.active ?? grove.surfaceId,
+    windows: [
+      ...session.windows,
+      {
+        surfaceId: grove.surfaceId,
+        frame: retiredChat.frame ?? centeredFrame(grove.bounds),
+        floats: true,
+        minimized: false,
+      },
+    ],
+  };
+}
+
+/** How long onboarding waits for the Team's setup status before opening Grove anyway. */
+const setupWaitMs = 3_000;
+
+/**
+ * Whether the Team's setup is still to do. A status that cannot be read (it
+ * fails, or does not answer in time) is reported with its cause and counts as
+ * pending, so a first launch is never left without Grove.
+ */
+async function setupPending(
+  setup: WorkbenchSetupPort | undefined,
+  onError: (message: string) => void,
+): Promise<boolean> {
+  if (setup === undefined) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const facts = await Promise.race([
+      setup.read(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new Error(
+              `The setup status did not answer within ${String(setupWaitMs / 1000)} seconds`,
+            ),
+          );
+        }, setupWaitMs);
+      }),
+    ]);
+    return facts.completion === "pending";
+  } catch (cause) {
+    console.error("Setup status could not be read", cause);
+    onError(failureMessage("Setup status could not be read", cause));
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Reads and writes the session through the member's storage layer. */
 export function createWindowSessionStore(storage: AppStorage) {
   let revision: number | null = null;
   let queue: Promise<void> = Promise.resolve();
   return {
-    async load(): Promise<WindowSession | null> {
+    async load(): Promise<LoadedSession | null> {
       const resolved = await storage.read(windowSessionKey);
       revision = resolved.member?.revision ?? null;
       const parsed = windowSessionSchema.safeParse(resolved.member?.value);
-      return parsed.success ? parsed.data : null;
+      return parsed.success
+        ? {
+            session: parsed.data,
+            retiredChat: retiredChatOf(resolved.member?.value),
+          }
+        : null;
     },
     save(session: WindowSession): Promise<void> {
       const attempt = async () => {
@@ -303,7 +396,7 @@ export type RestorableApp = Readonly<{
 export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
   Readonly<{
     storage: AppStorage;
-    /** Host-owned Team completion, separate from the member’s window preferences. */
+    /** Host-owned Team completion: a first launch opens Grove while it is pending. */
     setup?: WorkbenchSetupPort | undefined;
     /** What the restore needs of the window manager. */
     manager: Readonly<{
@@ -315,7 +408,11 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     }>;
     apps: readonly App[] | undefined;
     launchFor: (app: App) => AppLaunchDescriptor | null;
-    snapshot: Omit<WindowSessionSnapshot, "frames" | "floats" | "chatWindow">;
+    snapshot: Omit<WindowSessionSnapshot, "frames" | "floats">;
+    /** The surface that holds the inbox role: Grove, which opens on a first launch. */
+    inboxSurfaceId: string | null;
+    /** The workspace, so Grove can open centred on a first launch. */
+    bounds: Readonly<{ width: number; height: number }>;
     interacting: boolean;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
     phone: boolean;
@@ -326,9 +423,6 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     /** Shown to the person as a toast; the session is never lost silently. */
     onError: (message: string) => void;
   }>;
-
-/** How long the chat waits for the stored session before it floats anyway. */
-const chatPlacementWaitMs = 3_000;
 
 /**
  * Restore the member's windows once the App directory is known, then keep
@@ -347,51 +441,10 @@ export function useWindowSession<App extends RestorableApp>(
   // The stored windows, until their reopening has finished.
   const pendingStored = useRef<WindowSession | null>(null);
   const started = useRef(false);
+  // A first launch whose Grove is not installed yet.
+  const [awaitingGrove, setAwaitingGrove] = useState(false);
+  const groveRequested = useRef(false);
   const preferredTiled = useRef(true);
-  // The desktop's chat window: unknown until the stored session is read, so the
-  // desktop draws no chat first and swaps it; a choice made before then is
-  // never overwritten by what was stored.
-  const [chatWindow, setChatWindow] = useState<
-    WindowSession["chatWindow"] | undefined
-  >(undefined);
-  const changedChat = useRef<Partial<ChatWindow>>({});
-  const changeChat = useCallback((change: Partial<ChatWindow>) => {
-    changedChat.current = { ...changedChat.current, ...change };
-    setChatWindow((current) => ({
-      frame: null,
-      agentId: null,
-      ...current,
-      ...change,
-    }));
-  }, []);
-  const [completion, setCompletion] = useState<AppSetup["completion"]>();
-  const setup = input.setup;
-  useEffect(() => {
-    if (setup === undefined) return;
-    let current = true;
-    let reportedFailure = false;
-    const refresh = async () => {
-      try {
-        const facts = await setup.read();
-        if (current) setCompletion(facts.completion);
-      } catch (cause) {
-        if (!current || reportedFailure) return;
-        reportedFailure = true;
-        console.error("Setup status could not be refreshed", cause);
-        latest.current.onError(
-          failureMessage("Setup status could not be refreshed", cause),
-        );
-      }
-    };
-    const stop = setup.subscribe(() => {
-      void refresh();
-    });
-    void refresh();
-    return () => {
-      current = false;
-      stop();
-    };
-  }, [setup]);
   // Which windows float over the tiles: seeded from the stored session, then
   // whatever the person chooses.
   const floatSeeds = useRef(new Map<string, boolean>());
@@ -402,38 +455,37 @@ export function useWindowSession<App extends RestorableApp>(
     setChosenFloats((current) => new Map(current).set(windowId, floats));
   }, []);
   const ready = input.apps !== undefined;
-  // A load that never settles must not hide the chat, which onboarding relies
-  // on: after a bounded wait it floats, as for a member with no stored choice.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setChatWindow((current) => current ?? null);
-    }, chatPlacementWaitMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, []);
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
     void (async () => {
       try {
-        const stored = await store.load();
+        const read = await store.load();
+        const firstLaunch =
+          read === null &&
+          (await setupPending(latest.current.setup, (message) => {
+            latest.current.onError(message);
+          }));
+        const current = latest.current;
+        // Grove installs in the background on a new trial: a first launch
+        // that finds no Grove yet opens it once it is there.
+        const onboarding = firstLaunch && current.inboxSurfaceId !== null;
+        if (firstLaunch && !onboarding) setAwaitingGrove(true);
+        const stored = withGroveWindow(
+          read,
+          current.inboxSurfaceId === null
+            ? null
+            : { surfaceId: current.inboxSurfaceId, bounds: current.bounds },
+          onboarding,
+        );
         pendingStored.current = stored;
         setLoaded(true);
-        const current = latest.current;
-        setChatWindow(
-          Object.keys(changedChat.current).length === 0
-            ? (stored?.chatWindow ?? null)
-            : {
-                frame: null,
-                agentId: null,
-                ...stored?.chatWindow,
-                ...changedChat.current,
-              },
-        );
         if (!stored || !current.apps) return;
-        preferredTiled.current = stored.tiled;
-        current.onTiledChange?.(stored.tiled);
+        // A first launch has no stored choice: it keeps the host's tiling.
+        if (read !== null) {
+          preferredTiled.current = stored.tiled;
+          current.onTiledChange?.(stored.tiled);
+        }
         const launches = restorableLaunches(
           stored,
           current.apps,
@@ -456,7 +508,6 @@ export function useWindowSession<App extends RestorableApp>(
           failureMessage("Your open windows could not be restored", cause),
         );
       } finally {
-        setChatWindow((current) => current ?? null);
         pendingStored.current = null;
         setLoaded(true);
         setRestored(true);
@@ -464,6 +515,35 @@ export function useWindowSession<App extends RestorableApp>(
     })();
   }, [ready, store]);
   const { snapshot, interacting, phone } = input;
+  const { inboxSurfaceId, apps, launchFor, manager, bounds } = input;
+  useEffect(() => {
+    if (!awaitingGrove || !restored || inboxSurfaceId === null) return;
+    const grove = apps?.find((app) => app.surfaceId === inboxSurfaceId);
+    const launch = grove && launchFor(grove);
+    if (!launch || groveRequested.current) return;
+    groveRequested.current = true;
+    seeds.current.set(launch.windowId, centeredFrame(bounds));
+    floatSeeds.current.set(launch.windowId, true);
+    manager.open(launch).then(
+      () => {
+        latest.current.focusWindow(launch.windowId);
+      },
+      (cause: unknown) => {
+        console.error("Grove could not be opened on the first launch", cause);
+        latest.current.onError(
+          failureMessage("Grove could not be opened", cause),
+        );
+      },
+    );
+  }, [
+    awaitingGrove,
+    restored,
+    inboxSurfaceId,
+    apps,
+    launchFor,
+    manager,
+    bounds,
+  ]);
   // Where each window floats: restored positions, then whatever panes report.
   const [reported, setReported] = useState<
     ReadonlyMap<string, WindowPlacement>
@@ -486,7 +566,6 @@ export function useWindowSession<App extends RestorableApp>(
   );
   const session = windowSessionFrom({
     ...snapshot,
-    chatWindow: chatWindow ?? null,
     frames: new Map([...seeds.current, ...reported]),
     floats: new Map([...floatSeeds.current, ...chosenFloats]),
     tiled: phone ? preferredTiled.current : snapshot.tiled,
@@ -498,7 +577,14 @@ export function useWindowSession<App extends RestorableApp>(
   const pending = useRef(toSave);
   pending.current = toSave;
   const saved = useRef<string | null>(null);
+  const hasWindows = toSave.windows.length > 0;
   useEffect(() => {
+    if (awaitingGrove && hasWindows) setAwaitingGrove(false);
+  }, [awaitingGrove, hasWindows]);
+  useEffect(() => {
+    // A first launch still waiting for Grove has nothing to save yet, and
+    // must not spend the member's first launch on an empty session.
+    if (awaitingGrove && !hasWindows) return;
     if (!loaded || interacting || saved.current === body) return;
     const timer = setTimeout(() => {
       saved.current = body;
@@ -513,24 +599,17 @@ export function useWindowSession<App extends RestorableApp>(
     return () => {
       clearTimeout(timer);
     };
-  }, [body, interacting, loaded, store]);
-  // Setup supplies defaults, never persisted choices. Its float/open defaults
-  // currently match the ordinary chat defaults; completion alone changes no UI.
-  const defaults =
-    completion === "pending"
-      ? { ...defaultChatWindow, floats: true, minimized: false }
-      : defaultChatWindow;
+  }, [body, interacting, loaded, store, awaitingGrove, hasWindows]);
+  /** Where the next open of this window floats: the frame and floating are seeded. */
+  const placeFloating = useCallback(
+    (windowId: string, frame: WindowPlacement) => {
+      seeds.current.set(windowId, frame);
+      floatSeeds.current.set(windowId, true);
+    },
+    [],
+  );
   return {
-    chatWindow:
-      chatWindow === undefined
-        ? undefined
-        : {
-            ...defaults,
-            ...chatWindow,
-            floats: chatWindow?.floats ?? defaults.floats,
-            minimized: chatWindow?.minimized ?? defaults.minimized,
-          },
-    changeChat,
+    placeFloating,
     floatsOf: (windowId: string): boolean =>
       chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
     setWindowFloats,

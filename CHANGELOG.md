@@ -1,5 +1,25 @@
 # @fungi.computer/tourtois
 
+## 0.40.0
+
+### Minor Changes
+
+- Changes since 0.39.0:
+
+  - feat(grove): open a new Team's first conversation on the setup
+  - feat(tourtois): open Grove at first launch and from one quick chat avatar
+  - feat(grove): retire the chat widget; Grove is one window
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.37.0
+  - @fungi.computer/nacre@0.15.0
+  - @fungi.computer/parakeet@0.21.14
+  - @fungi.computer/session-wire@0.0.8
+
 ## 0.39.0
 
 ### Minor Changes

@@ -84,15 +84,11 @@ export function launchForSurfaceGill(
   target: Readonly<{
     itemId: string;
     gillId: string;
-    floating?: boolean | undefined;
     hidden?: boolean | undefined;
   }>,
   requestId: string,
 ): AppLaunchDescriptor {
-  // The floating chat and the pinned tile are one widget in two places; each
-  // has its own scope so switching never meets the other's frame still closing.
-  const scope =
-    (target.floating === true ? "gill-floating:" : "gill:") + target.itemId;
+  const scope = "gill:" + target.itemId;
   return {
     ...launch,
     windowId: scope,
@@ -102,9 +98,6 @@ export function launchForSurfaceGill(
       requestId,
       params: [
         { key: "gill", value: target.gillId },
-        ...(target.floating === true
-          ? [{ key: "presentation", value: "floating" }]
-          : []),
         ...(target.hidden === true
           ? [{ key: "visibility", value: "hidden" }]
           : []),
