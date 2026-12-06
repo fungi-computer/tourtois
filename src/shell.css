@@ -795,6 +795,9 @@
   margin-inline-start: auto;
 }
 @media (max-width: 540px) {
+  .tourtois-app-reinstall-help {
+    margin-block-end: 0.25rem;
+  }
   .tourtois-app-permission-entry .tourtois-permission-selectors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

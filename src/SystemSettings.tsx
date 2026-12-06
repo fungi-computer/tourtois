@@ -513,7 +513,9 @@ export function SystemSettings({
                       <p className="tourtois-app-reinstall-help">
                         In your terminal, set OYSTER_URL to this Oyster's
                         address and OYSTER_OWNER_KEY to your owner sign-in key
-                        (saved in .oyster-owner for a try project).
+                        (saved in{" "}
+                        <span className="whitespace-nowrap">.oyster-owner</span>{" "}
+                        for a try project).
                       </p>
                     ) : null}
                     <DataList

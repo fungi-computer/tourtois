@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.37.5
+
+### Patch Changes
+
+- Changes since 0.37.4:
+
+  - fix(tourtois): explain where the app build folder goes
+
 ## 0.37.4
 
 ### Patch Changes
