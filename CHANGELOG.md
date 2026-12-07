@@ -1,5 +1,12 @@
 # @fungi.computer/tourtois
 
+## 0.41.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.15
+
 ## 0.41.1
 
 ### Patch Changes
