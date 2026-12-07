@@ -1,8 +1,5 @@
 import { tourtoisQueryKeys } from "./queries.js";
-import {
-  BootCurtainHost,
-  BootCurtainMessage,
-} from "@fungi.computer/parakeet/agent-head";
+import { DesktopFrameBar } from "./desktop-frame.js";
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createQueryClient } from "@fungi.computer/agar/query";
@@ -38,24 +35,6 @@ const settingsLaunchers = tourtoisLaunchers.map((launcher) => ({
   ...launcher,
   icon: <Sigil name={launcher.icon} />,
 }));
-
-/**
- * The desktop under one curtain host. Inside the Hub the Hub's host already
- * draws the curtain and this one stands by; where Tourtois is the top-level
- * page, this host is the one that draws it.
- */
-function MountedTourtois({
-  shell,
-}: {
-  shell: ShellMountInput;
-}): React.JSX.Element {
-  return (
-    <>
-      <BootCurtainHost />
-      <ConnectedTourtois shell={shell} />
-    </>
-  );
-}
 
 /** Read the host's Team and offered destinations before mounting the desktop. */
 function ConnectedTourtois({
@@ -104,7 +83,7 @@ function ConnectedTourtois({
         data-connecting
         data-tourtois-shell
       >
-        <BootCurtainMessage message="Opening your desktop" />
+        <DesktopFrameBar teamName={null} status="Opening your desktop…" />
       </main>
     );
   return (
@@ -161,7 +140,7 @@ export const mountShell: MountShell = (root, shell) => {
   const reactRoot = createRoot(root, { identifierPrefix: "tourtois-shell-" });
   reactRoot.render(
     <QueryClientProvider client={queryClient}>
-      <MountedTourtois shell={shell} />
+      <ConnectedTourtois shell={shell} />
     </QueryClientProvider>,
   );
   return Promise.resolve(() => {

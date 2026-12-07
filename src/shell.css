@@ -59,9 +59,10 @@
   min-height: 100%;
 }
 
-/* While it connects the shell holds only the boot curtain, which is fixed to
- * the viewport; give the shell a box so "the shell is on the page" stays true
- * for the proofs that wait for it to be visible. */
+/* While it connects the shell draws only the desktop frame's menu bar; give
+ * the shell a box so "the shell is on the page" stays true for the proofs
+ * that wait for it to be visible, and so a top-level page (Oyster) is not
+ * bare. */
 .tourtois-shell[data-connecting] {
   min-height: 100dvh;
 }
@@ -81,6 +82,45 @@
   height: 100%;
   min-height: 0;
   position: relative;
+}
+
+/* The desktop frame's team mark, laid out as the system-menu trigger below
+   lays out the real one, so the two sit at the same place and weight. */
+.tourtois-frame-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  min-width: var(--spacing-2xl);
+  height: var(--spacing-2xl);
+  font-size: 12px;
+  font-weight: 500;
+}
+.tourtois-frame-team svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.tourtois-frame-status {
+  margin-inline-start: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+/* The desktop's own "opening" row, one bar high (32px; 48px touch-first). */
+.tourtois-desktop-opening {
+  display: flex;
+  align-items: center;
+  height: var(--spacing-2xl);
+  font-size: 12px;
+  opacity: 0.7;
+}
+@media (pointer: coarse) {
+  .tourtois-desktop-opening {
+    height: var(--spacing-3xl);
+  }
 }
 
 .tourtois-system-menu-trigger {
@@ -816,7 +856,8 @@
     height: var(--caps-touch-target);
     padding: var(--spacing-xs);
   }
-  .tourtois-desktop-menu > .tourtois-system-menu-trigger {
+  .tourtois-desktop-menu > .tourtois-system-menu-trigger,
+  .tourtois-desktop-menu > .tourtois-frame-team {
     flex-shrink: 0;
     min-inline-size: var(--caps-touch-target);
   }

@@ -99,6 +99,7 @@ const relayCommands = (maximum: number) =>
         variant: z.enum(["primary", "outline", "ghost"]).optional(),
         tone: z.literal("destructive").optional(),
         disabled: z.boolean().optional(),
+        hint: relayLabel.optional(),
       }),
     )
     .max(maximum);
@@ -173,6 +174,7 @@ function commandOf(command: RelayedCommand): AppHeaderCommand {
   if (command.tone !== undefined) copy = { ...copy, tone: command.tone };
   if (command.disabled !== undefined)
     copy = { ...copy, disabled: command.disabled };
+  if (command.hint !== undefined) copy = { ...copy, hint: command.hint };
   return copy;
 }
 function statusOf(item: {

@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.42.0
+
+### Minor Changes
+
+- Changes since 0.41.5:
+
+  - fix(hub): lift the curtain onto the frame and keep the frame's Sigil in the
+    touch target
+  - fix(tourtois): draw the desktop frame's menu bar while the shell connects
+  - feat(hub): paint the desktop frame instead of the boot curtain
+  - feat(bonsai): bring files diff and merge readiness together
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.38.0
+  - @fungi.computer/caps@0.18.0
+  - @fungi.computer/puffball@0.22.2
+  - @fungi.computer/nacre@0.15.5
+  - @fungi.computer/parakeet@0.21.19
+  - @fungi.computer/session-wire@0.0.10
+
 ## 0.41.5
 
 ### Patch Changes
