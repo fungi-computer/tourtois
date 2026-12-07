@@ -989,13 +989,19 @@
   font-size: var(--text-xs);
   margin-block-start: var(--spacing-xs);
 }
-/* The loader covers the App's body but sits beneath the window's header and
-   footer, which stay in place so the window can be closed or minimised. */
+/* While an App opens, one 32px row sits under the window's header, in the
+   flow above the still-empty App slot, so the header and footer stay usable. */
 .tourtois-app-loading {
   background: var(--color-base-100);
-  inset: 0;
-  position: absolute;
-  z-index: 1;
+  flex: 0 0 auto;
+}
+.tourtois-app-loading-row {
+  align-items: center;
+  block-size: 32px;
+  column-gap: var(--spacing-md);
+  display: flex;
+  font-size: var(--text-sm);
+  padding-inline: var(--spacing-lg);
 }
 .tourtois-pane .caps-window-header,
 .tourtois-pane .tourtois-window-status-bar {

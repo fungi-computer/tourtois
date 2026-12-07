@@ -87,8 +87,8 @@ export function windowSessionFrom(
 }
 
 /**
- * The session to store while the stored windows are still reopening. A reopen
- * waits for each App to get ready, so a save that held back until the restore
+ * The session to store while the stored windows are still reopening. Every
+ * App gets ready on its own clock, so a save that held back until the restore
  * ended lost whatever the person opened meanwhile if the page reloaded first.
  * Storing the windows not back yet beside the open ones keeps both: stored
  * order first, then the new windows, with open windows at their current frame.
@@ -151,15 +151,23 @@ export function restorableLaunches<
 /** The workbench's latest focus request in this page, or null for none yet. */
 export type FocusRequest = Readonly<{ windowId: string }> | null;
 
+/** The window to focus now, and the end of every App's own opening. */
+export type RestoredWindows = Readonly<{
+  focus: string | null;
+  settled: Promise<void>;
+}>;
+
 /**
- * Reopen the stored windows one by one and name the window to focus. The
+ * Reopen the stored windows together and name the window to focus. The
  * restore runs once per page and waits for the stored session, so the person
  * may open or bring forward an App before it starts or while it runs; their
  * latest choice in this page keeps focus over the stored active window.
+ *
+ * Every window's record exists, and focus is chosen, before this returns: a
+ * slow App holds back only its own window. `settled` ends when every App has
+ * finished opening and rejects if one could not be released or minimized.
  */
-export async function restoreWindows<
-  Launch extends Readonly<{ windowId: string }>,
->(
+export function restoreWindows<Launch extends Readonly<{ windowId: string }>>(
   launches: readonly Readonly<{ launch: Launch; minimized: boolean }>[],
   storedActive: string | null,
   manager: Readonly<{
@@ -170,18 +178,30 @@ export async function restoreWindows<
     minimize: (windowId: string) => Promise<void>;
   }>,
   focusRequest: () => FocusRequest,
-): Promise<string | null> {
+): RestoredWindows {
   const isOpen = (windowId: string) =>
     manager.read().windows.some((item) => item.windowId === windowId);
+  // `open` records its window before it mounts, so every frame appears at once
+  // in stored order and each App leases in parallel. A minimize queues behind
+  // its own open.
+  const reopening: Promise<void>[] = [];
   for (const { launch, minimized } of launches) {
     if (isOpen(launch.windowId)) continue;
-    await manager.open(launch);
-    if (minimized) await manager.minimize(launch.windowId);
+    reopening.push(manager.open(launch));
+    if (minimized) reopening.push(manager.minimize(launch.windowId));
   }
   const chosen = focusRequest();
-  if (chosen !== null && isOpen(chosen.windowId)) return chosen.windowId;
   const active = storedActive && windowIdFor(storedActive);
-  return active && isOpen(active) ? active : null;
+  const focus =
+    chosen !== null && isOpen(chosen.windowId)
+      ? chosen.windowId
+      : active && isOpen(active)
+        ? active
+        : null;
+  return {
+    focus,
+    settled: Promise.all(reopening).then(() => undefined),
+  };
 }
 
 /** A saved session and, if it held one, the chat widget Grove's window replaced. */
@@ -509,13 +529,20 @@ export function useWindowSession<App extends RestorableApp>(
           seeds.current.set(launch.windowId, frame);
           floatSeeds.current.set(launch.windowId, floats);
         }
-        const focused = await restoreWindows(
+        const { focus, settled } = restoreWindows(
           launches,
           stored.active,
           current.manager,
           current.focusRequest,
         );
-        if (focused) latest.current.focusWindow(focused);
+        // `focusWindow` raises the window now and moves keyboard focus into
+        // its pane on the next animation frame, once the pane has rendered.
+        if (focus) latest.current.focusWindow(focus);
+        // Every window exists now: what the restore still waits for is each
+        // App's own opening, which setup and saving do not depend on.
+        pendingStored.current = null;
+        setRestored(true);
+        await settled;
       } catch (cause) {
         console.error("Open windows could not be restored", cause);
         latest.current.onError(

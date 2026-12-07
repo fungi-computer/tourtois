@@ -1,5 +1,21 @@
 # @fungi.computer/tourtois
 
+## 0.41.3
+
+### Patch Changes
+
+- Changes since 0.41.2:
+
+  - fix(tourtois): keep the opening summary and phase tracking lint clean
+  - fix(tourtois): decide a failed window's caution by phase
+  - fix(tourtois): focus at once and name a refused open plainly
+  - perf(tourtois): reopen saved windows together
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/nacre@0.15.2
+  - @fungi.computer/parakeet@0.21.16
+
 ## 0.41.2
 
 ### Patch Changes

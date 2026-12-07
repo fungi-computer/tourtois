@@ -1,6 +1,6 @@
 import { cascade, type WindowPlacement } from "./window-session.js";
 import type { ReactNode } from "react";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { Loader } from "@fungi.computer/caps/components/loader";
 import { ResultState } from "@fungi.computer/caps/blocks/result-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
@@ -11,7 +11,6 @@ import {
   StatusBarPicker,
 } from "@fungi.computer/caps/blocks/app-status-bar";
 import { Sigil } from "@fungi.computer/sigils";
-import { describeAppError } from "@fungi.computer/agar/errors";
 import {
   WindowActions,
   WindowBody,
@@ -32,7 +31,6 @@ import {
   useMaosaicoLayout,
 } from "@fungi.computer/maosaico";
 import {
-  AppError,
   type AppNavigationActivation,
   type AppNavigationState,
   type AppStatusAction,
@@ -40,6 +38,7 @@ import {
 } from "@fungi.computer/agar";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { AppIcon } from "./app-icon.js";
+import { windowFailureCopy } from "./window-failure.js";
 import { useWindowMotion } from "./use-window-motion.js";
 import {
   WindowResizeHandles,
@@ -171,40 +170,47 @@ function WindowFailure({
   onReopen: () => void;
 }) {
   const { title: appTitle } = projection.launch;
-  const lost =
-    projection.error instanceof AppError &&
-    projection.error.code === "DISCONNECTED";
-  const described = describeAppError(projection.error);
+  const copy = windowFailureCopy(
+    projection.error instanceof Error ? projection.error : undefined,
+    projection.failedWhile,
+    appTitle,
+  );
   return (
     <ResultState
       className="tourtois-window-failure"
       role="alert"
       tone="failed"
       headingLevel={3}
-      title={lost ? "This App lost its connection" : described.title}
+      title={copy.title}
       description={
-        <>
-          {lost ? `${appTitle} stopped answering.` : described.message}
-          <span className="tourtois-window-failure-note">
-            A request may have finished even if its reply did not arrive, so
-            check before repeating it.
-          </span>
-        </>
+        copy.duringCall ? (
+          <>
+            {copy.message}
+            <span className="tourtois-window-failure-note">
+              A request may have finished even if its reply did not arrive, so
+              check before repeating it.
+            </span>
+          </>
+        ) : (
+          copy.message
+        )
       }
       actions={
         <>
           <Button type="button" variant="primary" onClick={onReopen}>
             Reopen {appTitle}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            Reload workspace
-          </Button>
+          {copy.duringCall ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                window.location.reload();
+              }}
+            >
+              Reload workspace
+            </Button>
+          ) : null}
         </>
       }
     />
@@ -595,18 +601,16 @@ export function AppPane({
         />
         {projection.status === "loading" ||
         projection.status === "getting-ready" ? (
-          <LoadingState
-            className="tourtois-app-loading"
-            framed={false}
-            icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
-            variant={projection.status === "getting-ready" ? "square" : "line"}
-            message={
-              projection.status === "getting-ready"
-                ? `Getting ${projection.launch.title} ready…`
-                : `Opening ${projection.launch.title}…`
-            }
-            detail="Preparing this App for your workspace."
-          />
+          <div className="tourtois-app-loading">
+            <div className="tourtois-app-loading-row">
+              <Loader decorative variant="line" size="sm" />
+              <span>
+                {projection.status === "getting-ready"
+                  ? `Getting ${projection.launch.title} ready…`
+                  : `Opening ${projection.launch.title}…`}
+              </span>
+            </div>
+          </div>
         ) : null}
         {projection.status === "error" ? (
           <div className="tourtois-window-status">
