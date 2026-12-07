@@ -37,7 +37,7 @@
     "@fungi.computer/session-wire": "0.0.8"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.74.6",
+    "@fungi.computer/oyster": "0.74.7",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.0",
     "@fungi.computer/mycelium": "0.5.17",
