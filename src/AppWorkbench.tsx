@@ -4,7 +4,6 @@ import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
 import { type AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
-import { VisuallyHidden } from "@fungi.computer/caps/components/visually-hidden";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -62,8 +61,8 @@ import {
 import {
   hasVisibleAppWindows,
   type AppLaunchDescriptor,
-  type AppWindowProjection,
 } from "./app-windows.js";
+import { OpeningSummary } from "./opening-summary.js";
 import { desktopVisibility } from "./desktop-visibility.js";
 import { AppPane, FocusedWindowControls } from "./AppPane.js";
 import { WorkbenchAppBar } from "./WorkbenchAppBar.js";
@@ -227,26 +226,6 @@ function noticePlacement(phone: boolean) {
   return phone
     ? {}
     : { position: "bottom-right" as const, offset: 24, mobileOffset: 24 };
-}
-
-/**
- * One summary for every window still opening, so a restore of many windows
- * is announced once rather than once per window.
- */
-function OpeningSummary({
-  windows,
-}: {
-  windows: readonly Pick<AppWindowProjection, "status">[];
-}) {
-  const opening = windows.filter(
-    (item) => item.status === "loading" || item.status === "getting-ready",
-  ).length;
-  const label = opening === 1 ? "1 App" : `${String(opening)} Apps`;
-  return (
-    <VisuallyHidden role="status">
-      {opening === 0 ? "" : `Opening ${label}…`}
-    </VisuallyHidden>
-  );
 }
 
 export function AppWorkbench({

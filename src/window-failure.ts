@@ -20,16 +20,26 @@ export function windowFailureCopy(
   failedWhile: WindowFailedWhile | undefined,
   appTitle: string,
 ): WindowFailureCopy {
-  const described = describeAppError(error, {
+  const refused = {
     CAPABILITY_DENIED: {
       title: "Access needed",
       message: `${appTitle} doesn't have access to open here.`,
     },
-    DISCONNECTED: {
-      title: "This App lost its connection",
-      message: `${appTitle} stopped answering.`,
-    },
-  });
+  };
+  // A connection that closed while the App ran says it stopped answering; one
+  // that failed to open keeps the SDK's own "Connection lost" copy.
+  const described = describeAppError(
+    error,
+    failedWhile === "running"
+      ? {
+          ...refused,
+          DISCONNECTED: {
+            title: "This App lost its connection",
+            message: `${appTitle} stopped answering.`,
+          },
+        }
+      : refused,
+  );
   return {
     title: described.title,
     message: described.message,

@@ -1,5 +1,18 @@
 # @fungi.computer/tourtois
 
+## 0.41.5
+
+### Patch Changes
+
+- Changes since 0.41.4:
+
+  - fix(tourtois): keep the SDK copy for a connection lost while opening
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/nacre@0.15.4
+  - @fungi.computer/parakeet@0.21.18
+
 ## 0.41.4
 
 ### Patch Changes
