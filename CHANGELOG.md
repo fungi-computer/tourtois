@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.41.0
+
+### Minor Changes
+
+- Changes since 0.40.2:
+
+  - feat(tourtois): use the colored App tiles icon on the Apps button
+
 ## 0.40.2
 
 ### Patch Changes

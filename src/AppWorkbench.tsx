@@ -64,9 +64,9 @@ import {
 } from "./app-windows.js";
 import { desktopVisibility } from "./desktop-visibility.js";
 import { AppPane, FocusedWindowControls } from "./AppPane.js";
-import { LayoutGrid } from "lucide-react";
 import { WorkbenchAppBar } from "./WorkbenchAppBar.js";
 import { DesktopMenuBar } from "./DesktopMenuBar.js";
+import { Sigil } from "@fungi.computer/sigils";
 import type { PlatformControls } from "./platform-controls.js";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
@@ -958,12 +958,7 @@ export function AppWorkbench({
             launchers={appLaunchers}
             launcher={{
               label: "Apps",
-              icon: (
-                <LayoutGrid
-                  aria-hidden="true"
-                  style={{ width: 20, height: 20 }}
-                />
-              ),
+              icon: <Sigil name="allApps" size={20} />,
             }}
           />
         }
