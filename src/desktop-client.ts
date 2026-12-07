@@ -49,11 +49,16 @@ export async function createDesktopLayoutClient({
   storage: Pick<AppStorage, "watch">;
   methods: DesktopMethods;
 }): Promise<DesktopLayoutClient> {
-  const watch = await storage.watch("desktop");
+  // The watch opens while the first layout is read, not before it: the layout
+  // is the backend's, the watch only says when it may have changed.
+  const watching = storage.watch("desktop");
+  let watch: Awaited<typeof watching> | undefined;
+  const stops = new Set<() => void>();
   const listeners = new Set<() => void>();
   let snapshot: ReturnType<DesktopLayoutClient["get"]> | undefined;
   let closed = false;
   const isClosed = () => closed;
+  const latest = () => snapshot;
   let dirty = false;
   let pending: Promise<void> | undefined;
   let retirePending: (() => void) | undefined;
@@ -145,20 +150,41 @@ export async function createDesktopLayoutClient({
   const invalidate = () => {
     void refresh().catch(publishRefreshFailure);
   };
-  const unsubscribe = watch.subscribe(invalidate);
   const close = () => {
     closed = true;
     retirePending?.();
-    unsubscribe();
-    watch.close();
+    for (const stop of stops) stop();
+    watch?.close();
     listeners.clear();
   };
   try {
-    await refresh();
+    [watch] = await Promise.all([watching, refresh()]);
   } catch (cause) {
     close();
+    // A watch still opening when the read failed is released once it is open.
+    void watching.then(
+      (opened) => {
+        opened.close();
+      },
+      (failure: unknown) => {
+        // A watch that was the cause is already thrown below.
+        if (failure !== cause)
+          console.error("The desktop watch failed", failure);
+      },
+    );
     throw cause;
   }
+  stops.add(watch.subscribe(invalidate));
+  // Only the layers' revisions are read from the watch, never its value: a
+  // change between the layout read and the watch's first snapshot re-reads.
+  const opened = watch.get();
+  const layers = latest();
+  if (
+    layers !== undefined &&
+    (layers.memberRevision !== (opened.member?.revision ?? null) ||
+      layers.teamRevision !== (opened.team?.revision ?? null))
+  )
+    invalidate();
   return {
     get: () => {
       if (snapshot === undefined)

@@ -75,6 +75,7 @@ function ConnectedTourtois({
         workbench.settingsSections(),
       ]);
       signal.throwIfAborted();
+      performance.mark("boot:tourtois-directory");
       return {
         team,
         destinations,

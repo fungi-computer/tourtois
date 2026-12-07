@@ -89,6 +89,7 @@ export function Desktop(props: DesktopProps) {
           return;
         }
         current = next;
+        performance.mark("boot:owner-layout");
         setError(null);
         setOwner(next);
         props.onOwner?.(next);
@@ -174,6 +175,15 @@ function ArrangedDesktop({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The first frame the arranged desktop is on screen.
+    const frame = requestAnimationFrame(() => {
+      performance.mark("boot:desktop-painted");
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   const [width, setWidth] = useState(0);
   const [contentHeights, setContentHeights] = useState<
     ReadonlyMap<string, number>

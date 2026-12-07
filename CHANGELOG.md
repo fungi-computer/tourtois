@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.41.1
+
+### Patch Changes
+
+- Changes since 0.41.0:
+
+  - fix(hub): pass onPrepared in the release-shell proof and handle a refused
+    watch
+  - fix(hub): drop the shell preload, end the delivery copy when prepared, prove
+    the watch race
+  - perf(hub): open the desktop sooner and say when its App is being delivered
+
+- Updated dependencies
+  - @fungi.computer/nacre@0.15.1
+
 ## 0.41.0
 
 ### Minor Changes
