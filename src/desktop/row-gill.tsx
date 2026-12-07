@@ -1,6 +1,6 @@
 import type { AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import { Badge } from "@fungi.computer/caps/components/badge";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   decodeDeclaredGillResponse,
   type GillResponse,
@@ -38,12 +38,25 @@ function rowStatus(row: RowV1): ReactNode {
     <Status size="compact" label={row.status.label} tone={row.status.tone} />
   ) : null;
 }
+/**
+ * The same object for as long as the value stays equal. The desktop's App
+ * directory is re-read often and hands every read fresh copies; a read that
+ * restarted on each copy would be dropped before it answered, and the Gill
+ * would stay on Loading.
+ */
+function useEqual<T>(value: T): T {
+  const kept = useRef(value);
+  if (JSON.stringify(kept.current) !== JSON.stringify(value))
+    kept.current = value;
+  return kept.current;
+}
+
 /** The host admits reads; opening a row navigates inside its App. */
 export function RowGill({
   surfaceId,
   appHeader,
-  declaration,
-  params,
+  declaration: declared,
+  params: placed,
   size,
   paused,
   transport,
@@ -66,6 +79,8 @@ export function RowGill({
   onContentHeight?: ((height: number) => void) | undefined;
   editHandle?: ReactNode;
 }) {
+  const declaration = useEqual(declared);
+  const params = useEqual(placed);
   const [response, setResponse] = useState<GillResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pages, setPages] = useState<readonly (string | undefined)[]>([

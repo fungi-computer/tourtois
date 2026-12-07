@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.42.2
+
+### Patch Changes
+
+- Changes since 0.42.1:
+
+  - fix(tourtois): keep a desktop Gill's read when the App directory is re-read
+
 ## 0.42.1
 
 ### Patch Changes
