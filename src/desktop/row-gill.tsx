@@ -202,7 +202,7 @@ export function RowGill({
           }}
         />
       ) : null}
-      {!response && !error ? (
+      {!response && !error && !paused ? (
         <LoadingState message={`Loading ${declaration.title}…`} />
       ) : null}
       {!error && response?.state === "error" ? (

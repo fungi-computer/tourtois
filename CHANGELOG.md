@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.42.6
+
+### Patch Changes
+
+- Changes since 0.42.5:
+
+  - fix(hub): count only a real Agent report toward the notification ask
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.22.3
+  - @fungi.computer/agar@0.38.2
+  - @fungi.computer/nacre@0.15.7
+  - @fungi.computer/parakeet@0.21.23
+  - @fungi.computer/session-wire@0.0.12
+
 ## 0.42.5
 
 ### Patch Changes
