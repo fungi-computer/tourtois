@@ -111,6 +111,7 @@ export function TeamTourtois({
               initialComputerId={data?.[0]?.computerId ?? null}
               computers={data ?? []}
               computersUnavailable={isLoading || isError}
+              computersLoading={isLoading}
               onLayoutChange={phone ? undefined : setTiled}
               platform={platform}
               desktopStorage={desktopStorage}

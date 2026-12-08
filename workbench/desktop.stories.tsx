@@ -259,6 +259,7 @@ export const UnattachedInkcap: Story = () => {
                   onBack={() => undefined}
                   onForward={() => undefined}
                   onChooseComputer={() => undefined}
+                  onScreen={() => undefined}
                   onSelectComputer={(windowId, computerId) => {
                     void attachWindowComputer(
                       manager,

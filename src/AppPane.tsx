@@ -369,6 +369,7 @@ export function AppPane({
   onForward,
   onSelectComputer,
   onChooseComputer,
+  onScreen,
 }: {
   projection: AppWindowProjection;
   nextLaunch?: AppLaunchDescriptor | null;
@@ -391,6 +392,8 @@ export function AppPane({
   onSelectComputer: (windowId: string, computerId: string) => void;
   /** No Computer is granted: open the App's permissions to grant one. */
   onChooseComputer: (surfaceId: string) => void;
+  /** Whether this window is on screen, as it changes and when it closes. */
+  onScreen: (windowId: string, shown: boolean) => void;
 }) {
   const phone = usePhone();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -456,13 +459,26 @@ export function AppPane({
     const parent = containerRef.current;
     if (!parent) return;
     parent.appendChild(projection.container);
-    manager.attach(projection.windowId);
     return () => {
       projection.container.remove();
     };
-  }, [manager, projection.container, projection.windowId]);
+  }, [projection.container]);
 
   const hidden = isWindowHidden(projection.status, binding.visible);
+  // A window the arrangement leaves out (a tile that does not fit, one behind
+  // a zoomed window) starts its App when it is first shown, so the Apps on
+  // screen load without competing with it. A minimized window has already
+  // started: attaching it again changes nothing.
+  useEffect(() => {
+    onScreen(projection.windowId, !hidden);
+    if (!hidden) manager.attach(projection.windowId);
+  }, [hidden, manager, onScreen, projection.container, projection.windowId]);
+  useEffect(
+    () => () => {
+      onScreen(projection.windowId, false);
+    },
+    [onScreen, projection.windowId],
+  );
   const resizable = canResizeByHand({ floating, zoomed, phone, hidden });
   return (
     <>

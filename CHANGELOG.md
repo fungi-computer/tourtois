@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.42.4
+
+### Patch Changes
+
+- Changes since 0.42.3:
+
+  - fix(tourtois): keep the restore gate out of the workbench's complexity
+  - fix(tourtois): restore windows once the team's computers are known
+  - fix(tourtois): announce only on-screen windows as opening
+  - fix(tourtois): start a hidden window's app when it is shown
+
 ## 0.42.3
 
 ### Patch Changes

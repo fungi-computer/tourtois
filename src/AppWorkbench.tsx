@@ -147,12 +147,29 @@ function arrangeDesktop(
   });
 }
 
+/**
+ * The Apps a restore may open: none yet while the Team's Computers are still
+ * being read, because each window's launch names whether the Team has any.
+ */
+function restorableApps<App>(
+  apps: readonly App[] | undefined,
+  computersLoading: boolean,
+): readonly App[] | undefined {
+  return computersLoading ? undefined : apps;
+}
+
 export type AppWorkbenchProps = Readonly<{
   teamId: string;
   teamName: string;
   initialComputerId: string | null;
   computers: readonly ComputerOption[];
   computersUnavailable: boolean;
+  /**
+   * The Team's Computers are still being read. Each window's launch names
+   * whether the Team has Computers, so restored windows wait for the answer
+   * rather than open with "unknown" and reopen once it arrives.
+   */
+  computersLoading: boolean;
   paneLayerRef: RefObject<HTMLDivElement>;
   phone: boolean;
   extraPanes?: (context: {
@@ -236,6 +253,7 @@ export function AppWorkbench({
   initialComputerId,
   computers,
   computersUnavailable,
+  computersLoading,
   extraPanes,
   initialFocusId,
   onLayoutChange,
@@ -257,6 +275,18 @@ export function AppWorkbench({
   // The Layout menu's "Arrange desktop" command and the desktop's own
   // controls share one state: this is their common ancestor.
   const [desktopEditing, setDesktopEditing] = useState(false);
+  // The windows on screen. A window off screen starts its App when it is
+  // shown, so the opening summary names only these.
+  const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());
+  const reportOnScreen = useCallback((windowId: string, shown: boolean) => {
+    setOnScreen((current) => {
+      if (current.has(windowId) === shown) return current;
+      const next = new Set(current);
+      if (shown) next.add(windowId);
+      else next.delete(windowId);
+      return next;
+    });
+  }, []);
   const appDialContainer = useLayer("popover");
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
@@ -731,7 +761,7 @@ export function AppWorkbench({
     setup: platform.setup,
     storage: desktopStorage,
     manager: appWindows,
-    apps: listedApps,
+    apps: restorableApps(listedApps, computersLoading),
     launchFor: (app) => launchFor(app),
     snapshot: {
       tiled: mode === "tiled",
@@ -1124,7 +1154,11 @@ export function AppWorkbench({
           data-layout-mode={mode}
           data-desktop={visibility}
         >
-          <OpeningSummary windows={appProjection.windows} />
+          <OpeningSummary
+            windows={appProjection.windows.filter((item) =>
+              onScreen.has(item.windowId),
+            )}
+          />
           {appProjection.windows.map((projection, index) => {
             const app = directory.find(
               (item) => item.surfaceId === projection.launch.surfaceId,
@@ -1150,6 +1184,7 @@ export function AppWorkbench({
                   void selectWindowComputer(windowId, computerId);
                 }}
                 onChooseComputer={openAppPermissions}
+                onScreen={reportOnScreen}
               />
             );
           })}
