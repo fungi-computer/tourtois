@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.42.9
+
+### Patch Changes
+
+- Changes since 0.42.8:
+
+  - fix(tourtois): add a where next pointer to the README
+
 ## 0.42.8
 
 ### Patch Changes

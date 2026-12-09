@@ -1,29 +1,48 @@
-# Tourtois (`@fungi.computer/tourtois`)
+# Tourtois
 
-Tourtois is the desktop for your Apps: a launcher, tiled or floating windows,
-menus and settings.
+**The desktop for your AI Apps.** Open Grove, Prints, Inkcap and Shed side by
+side in one browser tab, on one Computer, and arrange them the way you work.
 
-![The Tourtois desktop with three Apps tiled: Bonsai's network graph and repositories, Grove, and Shed's terminal](docs/media/desktop.png)
+![The Tourtois desktop for a Team called Fernwood Garden Co.: Grove with a planting-plan conversation, a Prints wall of photographs, Inkcap editing garden.ts and Shed's terminal, tiled together](docs/media/desktop.png)
 
-Tourtois is the shell of [Oyster](https://github.com/fungi-computer/oyster), the
-open App host that runs on your own Cloudflare account. When you sign in to an
-Oyster, Tourtois is what you see, and every other App opens inside it.
+## Why you'd want it
+
+- **Everything in one place.** A launcher, a top bar and windows for every App
+  you install, so your agents, files, images and terminal sit side by side.
+- **Arrange it your way.** Choose **Tiled** or **Floating** from **Layout**:
+  drag, resize, zoom, minimize and restore. A minimized App keeps running.
+- **Works on a phone.** Apps open as a full-screen sheet, and **Show desktop**
+  brings you back without losing unsaved work.
+- **Safe by design.** Every App other than Tourtois runs in its own sandboxed
+  frame, and System Settings shows which permissions each App holds.
+- **Yours to change.** Fork Tourtois, edit it and install your version.
 
 ## Quick start
 
-In a Fungi monorepo checkout with dependencies installed, run the component
-workbench from the root:
+Tourtois is the shell of [Oyster](https://github.com/fungi-computer/oyster), the
+open App host that runs on your own Cloudflare account. When you sign in to an
+Oyster, Tourtois is what you see. On a deployed Oyster (see the
+[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+
+```sh
+export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
+export OYSTER_OWNER_KEY=<your owner key>
+npx oyster install-apps
+```
+
+Sign in at `$OYSTER_URL/login` with the owner key. To look around first, run the
+real desktop with sample data from a Fungi monorepo checkout with dependencies
+installed:
 
 ```sh
 pnpm workbench:prepare
 pnpm exec ladle serve --port 61983
 ```
 
-Open
+Then open
 <http://localhost:61983/?story=desktop--workspace&mode=preview&theme=light>.
-This is Tourtois's real UI with local fixture data (a sample Team desktop with
-the launcher and a Grove window), not a live Oyster. To run Tourtois on a real
-Oyster, see [Get it](#get-it).
+This is sample data (a sample Team desktop with the launcher and a Grove
+window), not a live Oyster.
 
 ## Common tasks
 
@@ -39,12 +58,17 @@ Oyster, see [Get it](#get-it).
 - On a phone, Apps open as a full-screen sheet over the desktop, and **Show
   desktop** brings it back without losing unsaved work.
 
-<img alt="Tourtois on a phone in the light theme: Grove's inbox above the Launcher" src="docs/media/desktop-phone.png" width="300">
+<img alt="Tourtois on a phone in the light theme: Grove open as a full-screen sheet with a planting-plan conversation" src="docs/media/desktop-phone.png" width="300">
 
 Tourtois is a trusted shell. Every other App runs in its own sandboxed,
 cross-origin frame, but Tourtois runs in the host's own page with your
 permissions there. Pick a shell you trust: it can do anything you can on that
 host.
+
+## Where next
+
+Every installed App opens as a window here; each App's own README (Grove,
+Prints, Inkcap, Shed, Trellis and Bonsai) says what it does.
 
 ## Reference
 

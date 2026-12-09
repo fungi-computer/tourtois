@@ -47,7 +47,10 @@ import type {
 } from "@fungi.computer/agar";
 import { ShedWorkspaceView } from "../../shed/src/shed-app.js";
 import { ShedDataContext } from "../../shed/src/shed-data.js";
-import { createShedFixture } from "../../shed/workbench/fixtures.js";
+import {
+  createShedFixture,
+  fernwoodShowcase,
+} from "../../shed/workbench/fixtures.js";
 import { WorkflowEditor } from "../../trellis/src/editor/editor.js";
 import {
   emptyDraft,
@@ -1000,7 +1003,10 @@ function createFixtureHost(
         return inkcap;
       };
       let inkcap = createInkcap(initialLaunch);
-      const shed = initialLaunch.appId === "shed" ? createShedFixture() : null;
+      const shed =
+        initialLaunch.appId === "shed"
+          ? createShedFixture(hero ? { showcase: fernwoodShowcase } : {})
+          : null;
       const workflows =
         initialLaunch.appId === "trellis"
           ? memoryDraftStore(emptyDraft(), {})
@@ -1015,7 +1021,7 @@ function createFixtureHost(
                 );
               },
               "workbench-laptop",
-              { status },
+              hero ? { status, imageCount: 16, wall: true } : { status },
             )
           : null;
       const grove =
