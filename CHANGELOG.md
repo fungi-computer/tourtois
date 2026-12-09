@@ -1,5 +1,28 @@
 # @fungi.computer/tourtois
 
+## 0.43.0
+
+### Minor Changes
+
+- Changes since 0.42.14:
+
+  - fix(tourtois): show the dashboard widgets behind a window floated from an
+    empty tiling
+  - fix(agar): never drop an error at the desktop door
+  - fix(agar): bound failure notices and rate-limit App notices at the desktop
+  - feat(agar): add the notice center and protocol 5 notices
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.39.0
+  - @fungi.computer/caps@0.20.1
+  - @fungi.computer/nacre@0.16.0
+  - @fungi.computer/parakeet@0.21.30
+  - @fungi.computer/session-wire@0.0.16
+
 ## 0.42.14
 
 ### Patch Changes
