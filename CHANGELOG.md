@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.42.14
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/ear-tag@0.3.2
+  - @fungi.computer/nacre@0.15.11
+
 ## 0.42.13
 
 ### Patch Changes
