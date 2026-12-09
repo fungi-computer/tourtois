@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/tourtois",
-  "version": "0.42.7",
+  "version": "0.42.8",
   "scripts": {
     "clean": "node --input-type=module --eval \"import { rm } from 'node:fs/promises'; await rm('dist', { recursive: true, force: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workbench.json && tsc -p backend/tsconfig.json && tsc -p test/workerd/tsconfig.json",
@@ -11,17 +11,17 @@
     "build:workbench": "pnpm run workbench:build"
   },
   "dependencies": {
-    "@fungi.computer/agar": "0.38.2",
+    "@fungi.computer/agar": "0.38.3",
     "@fungi.computer/cairn": "0.1.1",
-    "@fungi.computer/caps": "0.18.2",
+    "@fungi.computer/caps": "0.18.3",
     "@fungi.computer/ear-tag": "0.3.1",
     "@fungi.computer/gills": "0.4.0",
-    "@fungi.computer/maosaico": "0.3.0",
-    "@fungi.computer/parakeet": "0.21.24",
+    "@fungi.computer/maosaico": "0.3.1",
+    "@fungi.computer/parakeet": "0.21.25",
     "@fungi.computer/puffball": "0.22.3",
-    "@fungi.computer/sigils": "0.3.2",
-    "@fungi.computer/sprite": "0.2.3",
-    "@fungi.computer/sprite-zdog": "0.3.3",
+    "@fungi.computer/sigils": "0.3.3",
+    "@fungi.computer/sprite": "0.2.4",
+    "@fungi.computer/sprite-zdog": "0.3.4",
     "@fungi.computer/whistle": "0.4.0",
     "@tanstack/history": "1.162.1",
     "@tanstack/react-form": "1.33.2",
@@ -33,11 +33,11 @@
     "lucide-react": "0.460.0",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/nacre": "0.15.7",
-    "@fungi.computer/session-wire": "0.0.12"
+    "@fungi.computer/nacre": "0.15.8",
+    "@fungi.computer/session-wire": "0.0.13"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.75.10",
+    "@fungi.computer/oyster": "0.75.11",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.3",
     "@fungi.computer/mycelium": "0.6.1",
@@ -56,7 +56,7 @@
     "jsdom": "29.0.1",
     "@types/node": "24.13.3",
     "@types/react-dom": "18.3.0",
-    "@fungi.computer/agar-browser": "0.2.2"
+    "@fungi.computer/agar-browser": "0.2.3"
   },
   "peerDependencies": {
     "react": "^18.3.1 || ^19.2.0"

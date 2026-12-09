@@ -1,5 +1,25 @@
 # @fungi.computer/tourtois
 
+## 0.42.8
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.18.3
+  - @fungi.computer/maosaico@0.3.1
+  - @fungi.computer/parakeet@0.21.25
+  - @fungi.computer/sigils@0.3.3
+  - @fungi.computer/sprite-zdog@0.3.4
+  - @fungi.computer/sprite@0.2.4
+  - @fungi.computer/agar@0.38.3
+  - @fungi.computer/nacre@0.15.8
+  - @fungi.computer/session-wire@0.0.13
+
 ## 0.42.7
 
 ### Patch Changes
