@@ -267,7 +267,7 @@ export function createTourtoisShell(
       onSelectionChanged,
       onNavigationState,
       onStatusItems,
-      onToast,
+      onNotice,
       onFocus,
     },
   ): Promise<AppWindowHost> => {
@@ -330,9 +330,9 @@ export function createTourtoisShell(
             onNavigationState(parseNavigationRelay(relayed));
           }),
       }),
-      ...(onToast && {
-        onToast: (toast) => {
-          onToast(toast);
+      ...(onNotice && {
+        onNotice: (notice) => {
+          onNotice(notice);
           return Promise.resolve();
         },
       }),

@@ -909,6 +909,7 @@ export function AppWorkbench({
       order.some(
         (id) => !appProjection.windows.some((window) => window.windowId === id),
       ),
+    hasTiledWindows: order.length > 0,
     mode,
     zoomedId: layout.zoomedId,
     phone,

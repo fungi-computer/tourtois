@@ -3,7 +3,7 @@ import type {
   TourtoisAppMountEvents,
   TourtoisAppSurfaceHost,
 } from "./app-surface.js";
-import { showAppToast } from "./app-toast.js";
+import { releaseAppNotices, showAppToast } from "./app-toast.js";
 import {
   createAppWindowManager,
   type AppLaunchDescriptor,
@@ -43,6 +43,13 @@ function mountWithShellEvents(
   onFocus?: () => void,
 ) {
   if (!host) throw new Error("App host unavailable");
+  signal.addEventListener(
+    "abort",
+    () => {
+      releaseAppNotices(launch.windowId);
+    },
+    { once: true },
+  );
   return host.mount(container, launch, signal, {
     ...(projectionEvents.onDeliveryPending && {
       onDeliveryPending: projectionEvents.onDeliveryPending,
@@ -70,7 +77,9 @@ function mountWithShellEvents(
     ...(projectionEvents.onStatusItems && {
       onStatusItems: projectionEvents.onStatusItems,
     }),
-    onToast: showAppToast,
+    onNotice: (notice) => {
+      showAppToast({ id: launch.windowId, label: launch.title }, notice);
+    },
     ...(projectionEvents.onComputerChoice && {
       onComputerChoice: projectionEvents.onComputerChoice,
     }),

@@ -973,11 +973,16 @@ function createFixtureHost(
         | "reportStatus"
         | "onStatusAction"
         | "reportAgentSessionSelection"
-        | "showToast"
+        | "notify"
+        | "clearNotice"
       > = {
         // A toast an App raises reaches the shell's own notices, as in the real
         // host, so a proof sees what a person would.
-        showToast: (toast) => Promise.resolve(events.onToast?.(toast)),
+        notify: (notice) =>
+          notice.reach === "desktop"
+            ? Promise.resolve(events.onNotice?.(notice))
+            : Promise.resolve(),
+        clearNotice: () => Promise.resolve(),
         reportAgentSessionSelection: (selection) =>
           Promise.resolve(events.onAgentSessionSelection(selection)),
         reportStatus: (items) => {
