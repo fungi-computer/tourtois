@@ -3,7 +3,6 @@ import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import {
   desktopSnapshotSchema,
-  desktopWidgetsSchema,
   type DesktopMethods,
   type DesktopMutation,
   type DesktopSnapshot,
@@ -11,7 +10,6 @@ import {
 import {
   desktopArrangeResultSchema,
   type DesktopArrangeResult,
-  type DesktopGill,
 } from "./desktop-layout.js";
 
 /** Decode one reply of the desktop's backend, naming which reply was malformed. */
@@ -26,10 +24,7 @@ function decodeReply<A>(what: string, decode: () => A): A {
 }
 
 export type DesktopLayoutClient = Readonly<{
-  get: () => DesktopSnapshot & {
-    widgets: readonly DesktopGill[];
-    refreshFailure: Error | null;
-  };
+  get: () => DesktopSnapshot & { refreshFailure: Error | null };
   subscribe: (listener: () => void) => () => void;
   refresh: () => Promise<void>;
   /** Re-read in the background; a failure shows through `refreshFailure`. */
@@ -109,26 +104,16 @@ export async function createDesktopLayoutClient({
     const reading = (async () => {
       while (dirty && !isClosed() && !isRetired()) {
         dirty = false;
-        const [layout, widgets] = await Promise.all([
-          methods
-            .call("layout.get", "{}")
-            .then((value) =>
-              decodeReply("The saved layout", () =>
-                desktopSnapshotSchema.parse(value),
-              ),
+        const layout = await methods
+          .call("layout.get", "{}")
+          .then((value) =>
+            decodeReply("The saved layout", () =>
+              desktopSnapshotSchema.parse(value),
             ),
-          methods
-            .call("widgets.available", "{}")
-            .then((value) =>
-              decodeReply("The list of available widgets", () =>
-                desktopWidgetsSchema.parse(value),
-              ),
-            ),
-        ]);
+          );
         if (isClosed() || isRetired()) return;
         snapshot = {
           ...layout,
-          widgets: widgets.widgets,
           refreshFailure: null,
         };
         for (const notify of listeners) notify();

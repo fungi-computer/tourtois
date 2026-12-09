@@ -75,14 +75,15 @@ async function catalog(context: LayoutContext) {
     ],
   };
 }
+function projectWidgets(widgets: readonly DesktopGill[]) {
+  return widgets.map(({ params, ...widget }) => {
+    const projection = { ...widget, sizes: [...widget.sizes] };
+    if (params === undefined) return projection;
+    return { ...projection, params: params.map((param) => ({ ...param })) };
+  });
+}
 export async function widgetsAvailable(context: LayoutContext) {
-  return {
-    widgets: (await catalog(context)).widgets.map(({ params, ...widget }) => {
-      const projection = { ...widget, sizes: [...widget.sizes] };
-      if (params === undefined) return projection;
-      return { ...projection, params: params.map((param) => ({ ...param })) };
-    }),
-  };
+  return { widgets: projectWidgets((await catalog(context)).widgets) };
 }
 async function read(context: LayoutContext): Promise<ResolvedAppStorage> {
   const result = Schema.decodeUnknownSync(appStorageReadResultSchema)(
@@ -125,9 +126,10 @@ async function resolve(context: LayoutContext) {
   };
 }
 export async function layoutGet(context: LayoutContext) {
-  const { value, layout, notice } = await resolve(context);
+  const { value, available, layout, notice } = await resolve(context);
   return {
     layout,
+    widgets: projectWidgets(available.widgets),
     notice,
     source: value.source,
     memberRevision: value.member?.revision ?? null,

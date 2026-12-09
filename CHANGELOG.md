@@ -1,5 +1,19 @@
 # @fungi.computer/tourtois
 
+## 0.42.12
+
+### Patch Changes
+
+- Changes since 0.42.11:
+
+  - perf(tourtois): read the desktop widgets with the layout in one call
+
+- Updated dependencies
+  - @fungi.computer/agar@0.38.4
+  - @fungi.computer/nacre@0.15.10
+  - @fungi.computer/parakeet@0.21.28
+  - @fungi.computer/session-wire@0.0.15
+
 ## 0.42.11
 
 ### Patch Changes
