@@ -1,6 +1,6 @@
 import { cascade, type WindowPlacement } from "./window-session.js";
 import type { ReactNode } from "react";
-import { Loader } from "@fungi.computer/caps/components/loader";
+import { OpeningRow } from "./opening-row.js";
 import { ResultState } from "@fungi.computer/caps/blocks/result-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
@@ -465,6 +465,8 @@ export function AppPane({
   }, [projection.container]);
 
   const hidden = isWindowHidden(projection.status, binding.visible);
+  const opening =
+    projection.status === "loading" || projection.status === "getting-ready";
   // A window the arrangement leaves out (a tile that does not fit, one behind
   // a zoomed window) starts its App when it is first shown, so the Apps on
   // screen load without competing with it. A minimized window has already
@@ -615,18 +617,14 @@ export function AppPane({
             </>
           }
         />
-        {projection.status === "loading" ||
-        projection.status === "getting-ready" ? (
-          <div className="tourtois-app-loading">
-            <div className="tourtois-app-loading-row">
-              <Loader decorative variant="line" size="sm" />
-              <span>
-                {projection.status === "getting-ready"
-                  ? `Getting ${projection.launch.title} ready…`
-                  : `Opening ${projection.launch.title}…`}
-              </span>
-            </div>
-          </div>
+        {opening ? (
+          <OpeningRow
+            message={
+              projection.status === "getting-ready"
+                ? `Getting ${projection.launch.title} ready…`
+                : `Opening ${projection.launch.title}…`
+            }
+          />
         ) : null}
         {projection.status === "error" ? (
           <div className="tourtois-window-status">
@@ -649,6 +647,7 @@ export function AppPane({
         <WindowBody
           ref={containerRef}
           className="tourtois-pane-body"
+          data-app-opening={opening ? "" : undefined}
           hidden={projection.status === "error"}
         />
         <WindowStatusBar

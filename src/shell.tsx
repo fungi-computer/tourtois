@@ -1,5 +1,4 @@
 import { tourtoisQueryKeys } from "./queries.js";
-import { DesktopFrameBar } from "./desktop-frame.js";
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createQueryClient } from "@fungi.computer/agar/query";
@@ -82,9 +81,7 @@ function ConnectedTourtois({
         className="tourtois-shell tourtois-team-desktop"
         data-connecting
         data-tourtois-shell
-      >
-        <DesktopFrameBar teamName={null} status="Opening your desktop…" />
-      </main>
+      />
     );
   return (
     <AppSurfaceHostProvider value={connection.workbench.host}>

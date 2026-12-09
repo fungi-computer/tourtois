@@ -4,7 +4,14 @@ import { GillParamPicker } from "./gill-param-picker.js";
 import type { DesktopGill } from "../desktop-layout.js";
 import type { DesktopMethods, DesktopMutation } from "../desktop-api.js";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { arrangeBento, useMaosaicoBento } from "@fungi.computer/maosaico";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
@@ -35,6 +42,14 @@ import { LauncherGill } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
+import { DesktopSkeleton, defaultLayoutSnapshot } from "./desktop-skeleton.js";
+import {
+  readLayoutSnapshot,
+  writeLayoutSnapshot,
+  type LayoutSnapshot,
+  type SnapshotTile,
+} from "./layout-snapshot.js";
+import { SKELETON_DELAY_MS, useShowAfter } from "./use-show-after.js";
 
 export type DesktopProps = {
   phone: boolean;
@@ -65,6 +80,8 @@ export type DesktopProps = {
   /** Arrange mode is a Layout-menu command, so the Workbench owns it. */
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
+  /** Names the stored tile boxes the next load draws its skeleton from. */
+  snapshotScope?: string | undefined;
 };
 const gap = 16;
 const rowHeight = 280;
@@ -116,8 +133,44 @@ export function Desktop(props: DesktopProps) {
       owner.invalidate();
     readCatalog.current = catalog;
   }, [owner, catalog]);
+  // While the owner read is in flight the desktop is blank for a moment, then
+  // draws skeleton tiles where the real ones land; a quick read shows nothing.
+  const pending = owner === null && error === null;
+  const skeletonShown = useShowAfter(pending);
+  const [leaving, setLeaving] = useState(false);
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (skeletonShown) wasShown.current = true;
+  }, [skeletonShown]);
+  useEffect(() => {
+    if (owner === null || !wasShown.current) return undefined;
+    wasShown.current = false;
+    setLeaving(true);
+    const timer = window.setTimeout(() => {
+      setLeaving(false);
+    }, SKELETON_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [owner]);
+  const columns = props.phone ? 1 : 4;
+  const stored = useMemo(
+    () =>
+      props.snapshotScope === undefined
+        ? null
+        : readLayoutSnapshot(props.snapshotScope),
+    [props.snapshotScope],
+  );
+  const known = stored?.columns === columns ? stored : null;
+  const skeleton = useMemo(
+    () => known ?? defaultLayoutSnapshot(props.phone),
+    [known, props.phone],
+  );
   return (
     <div className="tourtois-desktop" data-desktop-bento>
+      {skeletonShown || leaving ? (
+        <DesktopSkeleton snapshot={skeleton} leaving={leaving} />
+      ) : null}
       {error ? (
         <Alert
           tone="error"
@@ -135,16 +188,7 @@ export function Desktop(props: DesktopProps) {
           }
         />
       ) : null}
-      {!owner && !error ? (
-        <div
-          className="tourtois-desktop-opening"
-          data-desktop-opening
-          role="status"
-        >
-          Opening your desktop…
-        </div>
-      ) : null}
-      {owner ? <ArrangedDesktop {...props} owner={owner} /> : null}
+      {owner ? <ArrangedDesktop {...props} owner={owner} seed={known} /> : null}
     </div>
   );
 }
@@ -165,9 +209,12 @@ function refusalMessage(code: string): string {
 
 function ArrangedDesktop({
   owner,
+  seed,
   ...props
 }: DesktopProps & {
   owner: DesktopLayoutClient;
+  /** The last drawn boxes: the first frame already has their heights. */
+  seed: LayoutSnapshot | null;
 }) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.get, owner.get);
   const catalog = snapshot.widgets;
@@ -190,12 +237,17 @@ function ArrangedDesktop({
     };
   }, []);
   const [width, setWidth] = useState(0);
+  const [measured, setMeasured] = useState(false);
   const [contentHeights, setContentHeights] = useState<
     ReadonlyMap<string, number>
-  >(new Map());
-  useEffect(() => {
+  >(() => new Map(seed?.tiles.map((tile) => [tile.id, tile.natural]) ?? []));
+  // Measure before the first paint: a first frame laid out at width 0 grows
+  // the cards into place and shifts everything under them.
+  useLayoutEffect(() => {
     const node = stage.current;
     if (!node) return;
+    setWidth(node.clientWidth);
+    setMeasured(true);
     const observer = new ResizeObserver(([entry]) => {
       setWidth(entry?.contentRect.width ?? 0);
     });
@@ -377,6 +429,68 @@ function ArrangedDesktop({
     );
     return bottom - frame.y;
   };
+  const tileHeight = (id: string) => {
+    const frame = binding.frames.get(id);
+    if (!frame) return 0;
+    return evenRows
+      ? evenRowHeight(id)
+      : Math.min(contentHeights.get(id) ?? frame.height, frame.height);
+  };
+  // Remember where each tile landed, so the next load can draw its skeleton
+  // at the same boxes.
+  const hiddenLaunchers = snapshot.layout.launcher.hidden.length;
+  const launcherCount = Math.max(
+    0,
+    props.launcherItems.length - hiddenLaunchers,
+  );
+  const remembered = (() => {
+    const tiles: SnapshotTile[] = [];
+    for (const item of visibleItems) {
+      const frame = binding.frames.get(item.id);
+      const gill = catalog.find(
+        (entry) =>
+          entry.surfaceId === item.surfaceId && entry.gillId === item.gillId,
+      );
+      const natural = contentHeights.get(item.id);
+      if (!frame || !gill || natural === undefined) return null;
+      const placement = placements.find((cell) => cell.id === item.id);
+      if (!placement) return null;
+      const declaration = props.apps
+        .find((entry) => entry.surfaceId === item.surfaceId)
+        ?.gills.find((entry) => entry.id === item.gillId);
+      tiles.push({
+        id: item.id,
+        kind:
+          gill.kind === "launcher"
+            ? "launcher"
+            : declaration?.view === "rows"
+              ? "rows"
+              : "surface",
+        col: placement.col,
+        w: placement.w,
+        y: Math.round(frame.y),
+        height: Math.max(1, Math.round(tileHeight(item.id))),
+        natural: Math.max(1, Math.round(natural)),
+        count: gill.kind === "launcher" ? launcherCount + 1 : 0,
+      });
+    }
+    return tiles.length > 0 ? { columns, tiles } : null;
+  })();
+  const rememberedKey = remembered === null ? null : JSON.stringify(remembered);
+  const latest = useRef(remembered);
+  latest.current = remembered;
+  const { snapshotScope, loading: appsLoading } = props;
+  useEffect(() => {
+    const current = latest.current;
+    if (
+      current === null ||
+      snapshotScope === undefined ||
+      appsLoading ||
+      editing
+    )
+      return;
+    writeLayoutSnapshot(snapshotScope, { version: 1, ...current });
+  }, [rememberedKey, snapshotScope, appsLoading, editing]);
   const warnings: readonly AppGridItem[] = [
     ...props.apps
       .filter(
@@ -542,7 +656,9 @@ function ArrangedDesktop({
             (gill) =>
               gill.surfaceId === item.surfaceId && gill.gillId === item.gillId,
           );
-          if (!frame || !gill) return null;
+          // Tiles mount once the stage has its width, so their first
+          // measure is at the real size.
+          if (!measured || !frame || !gill) return null;
           const controls = editing ? (
             <div className="tourtois-arrange-controls">
               <IconButton
@@ -608,12 +724,7 @@ function ArrangedDesktop({
                 left: frame.x,
                 top: frame.y,
                 width: frame.width,
-                height: evenRows
-                  ? evenRowHeight(item.id)
-                  : Math.min(
-                      contentHeights.get(item.id) ?? frame.height,
-                      frame.height,
-                    ),
+                height: tileHeight(item.id),
               }}
               onPointerDown={(event) => {
                 // Touch has no menu to reach Arrange from: a long press enters it.
@@ -647,6 +758,9 @@ function ArrangedDesktop({
                     installing={props.installing ?? []}
                     onRetryInstall={props.onRetryInstall}
                     loading={props.loading}
+                    loadingCount={
+                      seed?.tiles.find((tile) => tile.id === item.id)?.count
+                    }
                     unavailable={props.unavailable}
                     onRetry={props.onRetryApps}
                     warnings={warnings}

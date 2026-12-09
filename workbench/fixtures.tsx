@@ -1,3 +1,4 @@
+import type { DesktopMethods } from "../src/desktop-api.js";
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
 import { AppError } from "@fungi.computer/agar";
 import {
@@ -317,6 +318,22 @@ function fixtureRoles(
 }
 
 /** Network fixtures stay outside production: the shell uses its ordinary queries. */
+/** The owner layout read answers late, as it does on a cold Team host. */
+function slowLayout(methods: DesktopMethods, slow: boolean): DesktopMethods {
+  if (!slow) return methods;
+  let first = true;
+  return {
+    ...methods,
+    call: async (...input) => {
+      if (first) {
+        first = false;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      return methods.call(...input);
+    },
+  };
+}
+
 export function createDesktopFixture(
   scenario:
     | "computer-choice"
@@ -329,6 +346,7 @@ export function createDesktopFixture(
     | "empty"
     | "unavailable"
     | "slow"
+    | "slow-layout"
     | "desktop-unreadable"
     | "layer-notices"
     | "mount-error"
@@ -457,8 +475,11 @@ export function createDesktopFixture(
           // methods bridge reports a request that never arrived as this error.
           call: () => Promise.reject(new NetworkRequestError()),
         }
-      : createDesktopMethodsFixture(storage, () =>
-          desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+      : slowLayout(
+          createDesktopMethodsFixture(storage, () =>
+            desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+          ),
+          scenario === "slow-layout",
         ),
     gills,
     activateNewVersion: () => {

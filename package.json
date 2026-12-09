@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/tourtois",
-  "version": "0.42.10",
+  "version": "0.42.11",
   "scripts": {
     "clean": "node --input-type=module --eval \"import { rm } from 'node:fs/promises'; await rm('dist', { recursive: true, force: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workbench.json && tsc -p backend/tsconfig.json && tsc -p test/workerd/tsconfig.json",
@@ -13,11 +13,11 @@
   "dependencies": {
     "@fungi.computer/agar": "0.38.3",
     "@fungi.computer/cairn": "0.1.1",
-    "@fungi.computer/caps": "0.18.3",
+    "@fungi.computer/caps": "0.19.0",
     "@fungi.computer/ear-tag": "0.3.1",
     "@fungi.computer/gills": "0.4.0",
     "@fungi.computer/maosaico": "0.3.1",
-    "@fungi.computer/parakeet": "0.21.26",
+    "@fungi.computer/parakeet": "0.21.27",
     "@fungi.computer/puffball": "0.22.3",
     "@fungi.computer/sigils": "0.3.3",
     "@fungi.computer/sprite": "0.2.4",
@@ -37,7 +37,7 @@
     "@fungi.computer/session-wire": "0.0.14"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.75.14",
+    "@fungi.computer/oyster": "0.75.15",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.3",
     "@fungi.computer/mycelium": "0.6.2",

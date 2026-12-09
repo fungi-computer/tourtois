@@ -59,8 +59,8 @@
   min-height: 100%;
 }
 
-/* While it connects the shell draws only the desktop frame's menu bar; give
- * the shell a box so "the shell is on the page" stays true for the proofs
+/* While it connects the shell draws nothing: the Hub's desktop frame stays on
+ * screen until Tourtois's own menu bar replaces it. Give the shell a box so "the shell is on the page" stays true for the proofs
  * that wait for it to be visible, and so a top-level page (Oyster) is not
  * bare. */
 .tourtois-shell[data-connecting] {
@@ -109,20 +109,6 @@
   white-space: nowrap;
   opacity: 0.7;
 }
-/* The desktop's own "opening" row, one bar high (32px; 48px touch-first). */
-.tourtois-desktop-opening {
-  display: flex;
-  align-items: center;
-  height: var(--spacing-2xl);
-  font-size: 12px;
-  opacity: 0.7;
-}
-@media (pointer: coarse) {
-  .tourtois-desktop-opening {
-    height: var(--spacing-3xl);
-  }
-}
-
 .tourtois-system-menu-trigger {
   width: auto;
   min-width: var(--spacing-2xl);
@@ -1030,11 +1016,16 @@
   font-size: var(--text-xs);
   margin-block-start: var(--spacing-xs);
 }
-/* While an App opens, one 32px row sits under the window's header, in the
-   flow above the still-empty App slot, so the header and footer stay usable. */
+/* While an App opens, a 32px status row floats over the top of its still-empty
+   slot. It has no height in the flow, so it never pushes the App down when it
+   leaves, and it shows only after a second. */
 .tourtois-app-loading {
-  background: var(--color-base-100);
+  block-size: 0;
   flex: 0 0 auto;
+  overflow: visible;
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
 }
 .tourtois-app-loading-row {
   align-items: center;
@@ -1042,7 +1033,28 @@
   column-gap: var(--spacing-md);
   display: flex;
   font-size: var(--text-sm);
+  inset-inline: 0;
+  opacity: 0;
   padding-inline: var(--spacing-lg);
+  position: absolute;
+  top: 0;
+  transition: opacity 150ms ease-out;
+}
+.tourtois-app-loading-row[data-shown] {
+  opacity: 1;
+}
+/* The App's frame stays invisible until it reports ready, then fades in. */
+.tourtois-pane-body {
+  transition: opacity 150ms ease-out;
+}
+.tourtois-pane-body[data-app-opening] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tourtois-app-loading-row,
+  .tourtois-pane-body {
+    transition: none;
+  }
 }
 .tourtois-pane .caps-window-header,
 .tourtois-pane .tourtois-window-status-bar {
@@ -1196,6 +1208,93 @@
   height: 100%;
   overflow: auto;
   padding: 16px;
+  position: relative;
+}
+/* Skeleton tiles float over the desktop at the boxes the real tiles take, so
+ * neither drawing them nor removing them moves anything. They fade in and out
+ * on opacity alone. */
+.tourtois-desktop-skeleton {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  animation: tourtois-skeleton-fade 150ms ease-out both;
+}
+.tourtois-desktop-skeleton[data-leaving] {
+  animation: tourtois-skeleton-fade 150ms ease-in reverse both;
+}
+@keyframes tourtois-skeleton-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tourtois-desktop-skeleton,
+  .tourtois-desktop-skeleton[data-leaving] {
+    animation: none;
+  }
+  .tourtois-desktop-skeleton .skeleton {
+    animation: none;
+  }
+}
+.tourtois-gill-skeleton {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  overflow: hidden;
+  padding: var(--spacing-md);
+  border: var(--border) solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+.tourtois-gill-skeleton-header {
+  display: flex;
+  align-items: center;
+  height: calc(var(--spacing-2xl) + 4px);
+  flex-shrink: 0;
+}
+.tourtois-skeleton-title {
+  display: block;
+  width: 6rem;
+  height: 1rem;
+  border-radius: var(--radius-field);
+}
+.tourtois-skeleton-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.tourtois-skeleton-label {
+  display: block;
+  width: 3.5rem;
+  height: 1lh;
+  margin-inline: auto;
+  border-radius: var(--radius-field);
+}
+.tourtois-rows-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2xs);
+}
+.tourtois-row-skeleton {
+  height: var(--spacing-2xl);
+  flex-shrink: 0;
+}
+.tourtois-launcher-skeleton-reserve {
+  transition: opacity 150ms ease-out;
+}
+.tourtois-launcher-skeleton-reserve[data-hidden] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tourtois-launcher-skeleton-reserve {
+    transition: none;
+  }
 }
 /* The recovery card sits mid-desktop, bounded like any panel EmptyState. */
 .tourtois-desktop-empty {

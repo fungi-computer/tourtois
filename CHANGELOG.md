@@ -1,5 +1,19 @@
 # @fungi.computer/tourtois
 
+## 0.42.11
+
+### Patch Changes
+
+- Changes since 0.42.10:
+
+  - fix(tourtois): keep an opening window's frame still until its App is ready
+  - fix(tourtois): type the launcher loading count as optional
+  - fix(tourtois): stop the launcher card jumping while the desktop opens
+
+- Updated dependencies
+  - @fungi.computer/caps@0.19.0
+  - @fungi.computer/parakeet@0.21.27
+
 ## 0.42.10
 
 ### Patch Changes

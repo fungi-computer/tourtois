@@ -300,6 +300,11 @@ const slow = createDesktopFixture("slow");
 export const Loading: Story = () => <Desktop fixture={slow} />;
 Loading.msw = slow.handlers;
 
+const slowLayout = createDesktopFixture("slow-layout");
+/** The owner layout read is slow: skeleton tiles stand where the desktop lands. */
+export const SlowDesktopRead: Story = () => <Desktop fixture={slowLayout} />;
+SlowDesktopRead.msw = slowLayout.handlers;
+
 const unreadable = createDesktopFixture("desktop-unreadable");
 export const DesktopUnreadable: Story = () => <Desktop fixture={unreadable} />;
 DesktopUnreadable.msw = unreadable.handlers;

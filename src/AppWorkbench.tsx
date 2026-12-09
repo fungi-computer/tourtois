@@ -1075,6 +1075,7 @@ export function AppWorkbench({
         >
           <Desktop
             phone={phone}
+            snapshotScope={teamId}
             editing={desktopEditing}
             onEditingChange={setDesktopEditing}
             onOwner={receiveDesktopOwner}

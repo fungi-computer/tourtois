@@ -16,7 +16,8 @@ import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { Button } from "@fungi.computer/caps/components/button";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Status } from "@fungi.computer/caps/components/status";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { RowsSkeleton } from "./desktop-skeleton.js";
+import { useShowAfter } from "./use-show-after.js";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GillFrame } from "./gill-frame.js";
 
@@ -44,6 +45,21 @@ function rowStatus(row: RowV1): ReactNode {
  * restarted on each copy would be dropped before it answered, and the Gill
  * would stay on Loading.
  */
+/** Three 32px row bars while the first read is in flight; they fade in only if it is slow. */
+function RowsLoading({ title }: { title: string }) {
+  const shown = useShowAfter(true);
+  return (
+    <div
+      role="status"
+      aria-label={`Loading ${title}`}
+      className="tourtois-launcher-skeleton-reserve"
+      data-hidden={shown ? undefined : ""}
+    >
+      <RowsSkeleton />
+    </div>
+  );
+}
+
 function useEqual<T>(value: T): T {
   const kept = useRef(value);
   if (JSON.stringify(kept.current) !== JSON.stringify(value))
@@ -203,7 +219,7 @@ export function RowGill({
         />
       ) : null}
       {!response && !error && !paused ? (
-        <LoadingState message={`Loading ${declaration.title}…`} />
+        <RowsLoading title={declaration.title} />
       ) : null}
       {!error && response?.state === "error" ? (
         <div>

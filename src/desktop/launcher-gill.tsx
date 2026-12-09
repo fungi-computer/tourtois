@@ -16,9 +16,28 @@ import { Badge } from "@fungi.computer/caps/components/badge";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { starterItem } from "./starter-item.js";
 import { GillFrame } from "./gill-frame.js";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { LauncherTilesSkeleton } from "./desktop-skeleton.js";
+import { useShowAfter } from "./use-show-after.js";
 
 const installDocs = "https://docs.fungi.computer/oyster-quickstart/";
+
+/**
+ * Icon tiles at their real size while the Apps read is in flight. The room is
+ * kept from the first frame; the tiles fade in only if the read is slow.
+ */
+function LauncherLoading({ count }: { count: number }) {
+  const shown = useShowAfter(true);
+  return (
+    <div
+      role="status"
+      aria-label="Loading Apps"
+      className="tourtois-launcher-skeleton-reserve"
+      data-hidden={shown ? undefined : ""}
+    >
+      <LauncherTilesSkeleton count={count} />
+    </div>
+  );
+}
 
 /** Trusted shell Gill. Defaults to the same complete launchable set/order as the AppBar. */
 export function LauncherGill({
@@ -35,6 +54,7 @@ export function LauncherGill({
   onContentHeight,
   installing = [],
   onRetryInstall,
+  loadingCount = 6,
 }: {
   items: readonly AppBarItem[];
   size?: AppGillDesktopSize;
@@ -54,6 +74,8 @@ export function LauncherGill({
   installing?: readonly InstallingApp[];
   /** Ask the trial to try one failed App again. */
   onRetryInstall?: ((installationId: string) => Promise<void>) | undefined;
+  /** Icon tiles to draw while the Apps read is in flight. */
+  loadingCount?: number | undefined;
 }) {
   const [editing, setEditing] = useState(false);
   const stateFor = (id: string) =>
@@ -123,6 +145,20 @@ export function LauncherGill({
       onSelect: () => undefined,
     }));
   const ready = !loading && !unavailable;
+  const moreApps = (
+    <div className="tourtois-launcher-more">
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          window.open(installDocs, "_blank", "noopener,noreferrer");
+        }}
+      >
+        More Apps
+        <ExternalLink aria-hidden="true" size={14} />
+      </Button>
+    </div>
+  );
   return (
     <GillFrame
       title="Launcher"
@@ -143,7 +179,12 @@ export function LauncherGill({
         )
       }
     >
-      {loading ? <LoadingState message="Loading Apps…" /> : null}
+      {loading ? (
+        <>
+          <LauncherLoading count={loadingCount} />
+          {moreApps}
+        </>
+      ) : null}
       {unavailable ? (
         <FailureLine
           role="alert"
@@ -206,18 +247,7 @@ export function LauncherGill({
               ),
             )}
           </div>
-          <div className="tourtois-launcher-more">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                window.open(installDocs, "_blank", "noopener,noreferrer");
-              }}
-            >
-              More Apps
-              <ExternalLink aria-hidden="true" size={14} />
-            </Button>
-          </div>
+          {moreApps}
           {editing ? (
             <DataList aria-label="Launcher preferences">
               {items.map((item) => (
