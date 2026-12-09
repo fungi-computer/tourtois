@@ -42,6 +42,7 @@ import { tileGap } from "./tile-gap.js";
 import {
   appForRole,
   composeOpenRequests,
+  launchForQuickChat,
   launchForSurfaceGill,
   createAppLaunchDescriptor,
   attachWindowComputer,
@@ -834,8 +835,9 @@ export function AppWorkbench({
       });
   };
   /**
-   * Quick chat is Grove's window: forward if it is already open, otherwise
-   * opened floating at the centre of the workspace.
+   * Quick chat is Grove's window: forward if it is already open, with a
+   * request for a composer, otherwise opened floating at the centre of the
+   * workspace.
    */
   const openQuickChat = () => {
     const grove = appForRole(
@@ -850,8 +852,19 @@ export function AppWorkbench({
       return;
     }
     const windowId = "app:" + grove.surfaceId;
-    if (appWindows.read().windows.some((item) => item.windowId === windowId)) {
-      bringForward(windowId);
+    const existing = appWindows
+      .read()
+      .windows.find((item) => item.windowId === windowId);
+    if (existing) {
+      // A Grove that is already open may be wide, minimized or still loading:
+      // it comes forward and is asked, as an empty compose, for a composer.
+      launchApp(
+        grove,
+        launchForQuickChat(
+          existing.launch,
+          composeOpenRequests.request.generate(),
+        ),
+      );
       return;
     }
     windowSession.placeFloating(windowId, centeredFrame(layout.bounds));

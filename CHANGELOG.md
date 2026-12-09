@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.43.1
+
+### Patch Changes
+
+- Changes since 0.43.0:
+
+  - fix(tourtois): ask an open Grove for a composer from Quick chat
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.31
+
 ## 0.43.0
 
 ### Minor Changes
