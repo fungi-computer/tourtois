@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/tourtois",
-  "version": "0.42.9",
+  "version": "0.42.10",
   "scripts": {
     "clean": "node --input-type=module --eval \"import { rm } from 'node:fs/promises'; await rm('dist', { recursive: true, force: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workbench.json && tsc -p backend/tsconfig.json && tsc -p test/workerd/tsconfig.json",
@@ -17,7 +17,7 @@
     "@fungi.computer/ear-tag": "0.3.1",
     "@fungi.computer/gills": "0.4.0",
     "@fungi.computer/maosaico": "0.3.1",
-    "@fungi.computer/parakeet": "0.21.25",
+    "@fungi.computer/parakeet": "0.21.26",
     "@fungi.computer/puffball": "0.22.3",
     "@fungi.computer/sigils": "0.3.3",
     "@fungi.computer/sprite": "0.2.4",
@@ -33,14 +33,14 @@
     "lucide-react": "0.460.0",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/nacre": "0.15.8",
-    "@fungi.computer/session-wire": "0.0.13"
+    "@fungi.computer/nacre": "0.15.9",
+    "@fungi.computer/session-wire": "0.0.14"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.75.12",
+    "@fungi.computer/oyster": "0.75.13",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.3",
-    "@fungi.computer/mycelium": "0.6.1",
+    "@fungi.computer/mycelium": "0.6.2",
     "@ladle/react": "5.1.1",
     "@types/react": "18.3.3",
     "@vitejs/plugin-react": "6.1.1",
