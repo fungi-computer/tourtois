@@ -6,6 +6,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { TeamTourtois } from "../src/TeamDesktop.js";
+import {
+  clearDesktopNotice,
+  reportDesktopNotice,
+  showAppToast,
+} from "../src/desktop-notices.js";
 import { AppSurfaceHostProvider } from "../src/app-surface.js";
 import {
   createPlatformControls,
@@ -304,6 +309,20 @@ const slowLayout = createDesktopFixture("slow-layout");
 /** The owner layout read is slow: skeleton tiles stand where the desktop lands. */
 export const SlowDesktopRead: Story = () => <Desktop fixture={slowLayout} />;
 SlowDesktopRead.msw = slowLayout.handlers;
+
+const refreshFails = createDesktopFixture("desktop-refresh-fails");
+/** A desktop whose background refresh a proof can fail, and that raises notices on cue. */
+export const NoticesBell: Story = () => {
+  useEffect(() => {
+    Reflect.set(globalThis, "tourtoisNotices", {
+      reportDesktopNotice,
+      showAppToast,
+      clearDesktopNotice,
+    });
+  }, []);
+  return <Desktop fixture={refreshFails} />;
+};
+NoticesBell.msw = refreshFails.handlers;
 
 const unreadable = createDesktopFixture("desktop-unreadable");
 export const DesktopUnreadable: Story = () => <Desktop fixture={unreadable} />;

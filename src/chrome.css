@@ -161,3 +161,11 @@
     display: none;
   }
 }
+
+/* The bell takes the popover rank from Maosaico, so its tray opens over the
+   desktop and the windows beneath the menu bar. */
+.tourtois-notice-rank {
+  position: relative;
+  display: flex;
+  align-items: center;
+}

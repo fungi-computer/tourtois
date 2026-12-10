@@ -1,5 +1,7 @@
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
-import { failureMessage } from "@fungi.computer/agar/errors";
+import { AppError, failureMessage } from "@fungi.computer/agar/errors";
+import { failureNotice } from "@fungi.computer/agar/notices";
+import { clearDesktopNotice, reportDesktopNotice } from "../desktop-notices.js";
 import { GillParamPicker } from "./gill-param-picker.js";
 import type { DesktopGill } from "../desktop-layout.js";
 import type { DesktopMethods, DesktopMutation } from "../desktop-api.js";
@@ -207,6 +209,9 @@ function refusalMessage(code: string): string {
   }
 }
 
+/** The key of the desktop's refresh notice: one row, updated and resolved in place. */
+const REFRESH_NOTICE = "desktop-refresh";
+
 function ArrangedDesktop({
   owner,
   seed,
@@ -217,6 +222,27 @@ function ArrangedDesktop({
   seed: LayoutSnapshot | null;
 }) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.get, owner.get);
+  const refreshFailure = snapshot.refreshFailure;
+  // A background re-read that fails is a notice with its real cause and Retry,
+  // never a banner that pushes the desktop down.
+  useEffect(() => {
+    if (refreshFailure === null) {
+      clearDesktopNotice(REFRESH_NOTICE);
+      return;
+    }
+    reportDesktopNotice(
+      failureNotice(
+        "Your desktop didn't refresh",
+        refreshFailure instanceof AppError
+          ? refreshFailure
+          : (refreshFailure.cause ?? refreshFailure),
+        { key: REFRESH_NOTICE, actions: [{ id: "retry", label: "Retry" }] },
+      ),
+      (actionId) => {
+        if (actionId === "retry") owner.invalidate();
+      },
+    );
+  }, [refreshFailure, owner]);
   const catalog = snapshot.widgets;
   const visibleItems = availableDesktopLayout(snapshot.layout, catalog).items;
   const { editing, onEditingChange } = props;
@@ -565,9 +591,6 @@ function ArrangedDesktop({
   const longPress = useRef<number | undefined>(undefined);
   return (
     <>
-      {snapshot.refreshFailure ? (
-        <Alert tone="warning" description={snapshot.refreshFailure.message} />
-      ) : null}
       {editing ? (
         <ArrangeToolbar
           phone={props.phone}

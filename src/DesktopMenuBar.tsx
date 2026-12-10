@@ -2,7 +2,7 @@ import { ShellMenuBar } from "./menu-bar.js";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Home } from "lucide-react";
 import { Button } from "@fungi.computer/caps/components/button";
-import { useLayer } from "@fungi.computer/maosaico";
+import { MaosaicoRank, useLayer } from "@fungi.computer/maosaico";
 import { useState, type ReactNode } from "react";
 import {
   DropdownMenu,
@@ -14,6 +14,7 @@ import {
 import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
 import { AvatarPreview } from "./AvatarPreview.js";
+import { DesktopNoticeMenu } from "./desktop-notices.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
 export function DesktopMenuBar({
@@ -169,6 +170,9 @@ export function DesktopMenuBar({
         </button>
       ) : null}
       {focusedControls}
+      <MaosaicoRank layer="popover" className="tourtois-notice-rank">
+        <DesktopNoticeMenu />
+      </MaosaicoRank>
     </ShellMenuBar>
   );
 }

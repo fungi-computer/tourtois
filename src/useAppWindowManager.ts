@@ -3,7 +3,7 @@ import type {
   TourtoisAppMountEvents,
   TourtoisAppSurfaceHost,
 } from "./app-surface.js";
-import { releaseAppNotices, showAppToast } from "./app-toast.js";
+import { releaseAppNotices, showAppToast } from "./desktop-notices.js";
 import {
   createAppWindowManager,
   type AppLaunchDescriptor,

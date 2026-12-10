@@ -1,5 +1,6 @@
 import type { DesktopMethods } from "../src/desktop-api.js";
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
+import type { AppStorage } from "@fungi.computer/agar/storage";
 import { AppError } from "@fungi.computer/agar";
 import {
   createDesktopMethodsFixture,
@@ -348,6 +349,7 @@ export function createDesktopFixture(
     | "slow"
     | "slow-layout"
     | "desktop-unreadable"
+    | "desktop-refresh-fails"
     | "layer-notices"
     | "mount-error"
     | "missing-session"
@@ -475,12 +477,19 @@ export function createDesktopFixture(
           // methods bridge reports a request that never arrived as this error.
           call: () => Promise.reject(new NetworkRequestError()),
         }
-      : slowLayout(
-          createDesktopMethodsFixture(storage, () =>
-            desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+      : scenario === "desktop-refresh-fails"
+        ? refreshFailure(
+            createDesktopMethodsFixture(storage, () =>
+              desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+            ),
+            storage,
+          )
+        : slowLayout(
+            createDesktopMethodsFixture(storage, () =>
+              desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+            ),
+            scenario === "slow-layout",
           ),
-          scenario === "slow-layout",
-        ),
     gills,
     activateNewVersion: () => {
       const app = apps.find((item) => item.appId === "inkcap");
@@ -1199,4 +1208,36 @@ function LocalInkcap({
       />
     </>
   );
+}
+
+/**
+ * A desktop whose later re-reads can fail: the first read succeeds, then a
+ * proof turns failure on and has the host's watch announce a change, so the
+ * background refresh fails the way a brief Hub outage makes it fail.
+ */
+function refreshFailure(
+  inner: DesktopMethods,
+  storage: AppStorage,
+): DesktopMethods {
+  const control = { fail: false };
+  Reflect.set(globalThis, "tourtoisDesktopFixture", {
+    failRefresh: (fail: boolean) => {
+      control.fail = fail;
+    },
+    refresh: () =>
+      storage.reset({ key: "desktop", scope: "member", basedOn: null }),
+  });
+  return {
+    call: (method, input) =>
+      control.fail && method === "layout.get"
+        ? Promise.reject(
+            new AppError("The desktop host failed", {
+              code: "HOST_FAILURE",
+              reason: "internal",
+              retryable: true,
+              ref: "ref_7f3a",
+            }),
+          )
+        : inner.call(method, input),
+  };
 }

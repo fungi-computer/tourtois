@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { tourtoisQueryKeys } from "./queries.js";
 import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
+import { DesktopNoticeToaster } from "./desktop-notices.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { WindowSnapPreview } from "@fungi.computer/caps/components/window";
 import {
@@ -1070,12 +1071,15 @@ export function AppWorkbench({
       />
       {noticeContainer
         ? createPortal(
-            <Toaster
-              id={WORKBENCH_NOTICES}
-              {...noticePlacement(phone)}
-              style={{ fontFamily: "var(--font-sans)" }}
-              closeButton
-            />,
+            <>
+              <Toaster
+                id={WORKBENCH_NOTICES}
+                {...noticePlacement(phone)}
+                style={{ fontFamily: "var(--font-sans)" }}
+                closeButton
+              />
+              <DesktopNoticeToaster />
+            </>,
             noticeContainer,
           )
         : null}

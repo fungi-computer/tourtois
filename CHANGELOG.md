@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.44.0
+
+### Minor Changes
+
+- Changes since 0.43.1:
+
+  - fix(tourtois): seat the notices bell on Maosaico's popover rank
+  - feat(tourtois): show a failed desktop refresh as a notice and add the
+    notices bell
+  - perf(hub): start a shell's declared first read when its lease is prepared
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.40.0
+  - @fungi.computer/caps@0.20.2
+  - @fungi.computer/parakeet@0.21.32
+  - @fungi.computer/puffball@0.22.4
+  - @fungi.computer/nacre@0.16.1
+  - @fungi.computer/session-wire@0.0.17
+
 ## 0.43.1
 
 ### Patch Changes

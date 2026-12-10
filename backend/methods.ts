@@ -36,6 +36,7 @@ export const appBackend = defineAppBackend<LayoutContext>({
     "layout.get": defineAppMethod({
       description: "Read the resolved desktop and layer revisions.",
       effect: "read",
+      firstRead: true,
       requires,
       input: empty,
       output: desktopSnapshotSchema,
