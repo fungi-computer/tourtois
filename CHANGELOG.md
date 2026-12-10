@@ -1,5 +1,19 @@
 # @fungi.computer/tourtois
 
+## 0.44.3
+
+### Patch Changes
+
+- Changes since 0.44.2:
+
+  - fix(agar): deliver a watch failure to its owner instead of printing it
+
+- Updated dependencies
+  - @fungi.computer/agar@0.40.3
+  - @fungi.computer/nacre@0.16.4
+  - @fungi.computer/parakeet@0.21.35
+  - @fungi.computer/session-wire@0.0.20
+
 ## 0.44.2
 
 ### Patch Changes

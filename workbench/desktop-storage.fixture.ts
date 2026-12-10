@@ -109,6 +109,7 @@ export function createDesktopStorageFixture({
           };
         },
         close,
+        onFailure: () => () => undefined,
         [Symbol.dispose]: close,
       });
     },

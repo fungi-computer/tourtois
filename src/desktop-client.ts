@@ -160,6 +160,8 @@ export async function createDesktopLayoutClient({
     throw cause;
   }
   stops.add(watch.subscribe(invalidate));
+  // A watch that failed on its own shows as the desktop's refresh failure.
+  stops.add(watch.onFailure(publishRefreshFailure));
   // Only the layers' revisions are read from the watch, never its value: a
   // change between the layout read and the watch's first snapshot re-reads.
   const opened = watch.get();
