@@ -136,7 +136,39 @@ export function FocusedWindowControls({
   onOpenPermissions: () => void;
   projection: AppWindowProjection;
 }) {
+  const phone = usePhone();
+  const popover = useLayer("popover");
   if (!app) return null;
+  // The bar has no room for both icons beside the bell on a phone: they share
+  // one menu there, each still one tap further.
+  if (phone)
+    return (
+      <div
+        className="tourtois-focused-controls"
+        role="group"
+        aria-label={`${projection.launch.title} settings`}
+      >
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger
+            render={
+              <IconButton
+                size="responsive"
+                icon={<Ellipsis />}
+                aria-label={`Settings and permissions for ${projection.launch.title}`}
+              />
+            }
+          />
+          <DropdownMenuContent align="end" container={popover}>
+            <DropdownMenuItem onSelect={onOpenPermissions}>
+              App permissions
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onOpenSettings}>
+              App settings
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
   return (
     <div
       className="tourtois-focused-controls"

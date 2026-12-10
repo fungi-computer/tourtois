@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.44.4
+
+### Patch Changes
+
+- Changes since 0.44.3:
+
+  - fix(tourtois): keep the notices bell on a phone with an App focused
+  - fix(tourtois): centre the desktop frame's Sigil when no name sits beside it
+
 ## 0.44.3
 
 ### Patch Changes

@@ -869,6 +869,11 @@
   .tourtois-desktop-menu .tourtois-frame-name-skeleton {
     display: none;
   }
+  /* With no name beside it the Sigil is centred in its slot, as the real
+     system-menu trigger centres it. */
+  .tourtois-desktop-menu > .tourtois-frame-team {
+    justify-content: center;
+  }
 }
 /* On a touch-first device the running-App menu and mascot each occupy one
    touch slot. With a mouse they stay in the 32px bar at every width. */
