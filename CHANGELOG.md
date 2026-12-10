@@ -1,5 +1,22 @@
 # @fungi.computer/tourtois
 
+## 0.44.2
+
+### Patch Changes
+
+- Changes since 0.44.1:
+
+  - fix(hub): open a Team's desktop on its own menu bar, with no curtain
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.40.2
+  - @fungi.computer/caps@0.20.3
+  - @fungi.computer/parakeet@0.21.34
+  - @fungi.computer/nacre@0.16.3
+  - @fungi.computer/session-wire@0.0.19
+
 ## 0.44.1
 
 ### Patch Changes

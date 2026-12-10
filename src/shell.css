@@ -89,7 +89,7 @@
 .tourtois-frame-team {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--spacing-xs);
   min-width: var(--spacing-2xl);
   height: var(--spacing-2xl);
@@ -101,6 +101,39 @@
   width: 16px;
   height: 16px;
 }
+/* The Team name's slot, held from the first frame: a soft plate until the
+   read lands, then the name fades in over the same box. Neither moves the
+   Sigil or the status line. */
+.tourtois-frame-name-skeleton {
+  flex: none;
+  width: 7.5rem;
+  height: 12px;
+  border-radius: var(--radius-field, 4px);
+  background: var(--color-base-300);
+  opacity: 0.7;
+  animation: tourtois-frame-pulse 1.6s ease-in-out infinite;
+}
+.tourtois-frame-name {
+  animation: tourtois-frame-fade-in 150ms ease-out both;
+}
+@keyframes tourtois-frame-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes tourtois-frame-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tourtois-frame-name-skeleton {
+    animation: none;
+  }
+  .tourtois-frame-name {
+    animation: none;
+  }
+}
 .tourtois-frame-status {
   margin-inline-start: auto;
   min-width: 0;
@@ -108,6 +141,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.7;
+}
+/* An empty status still sets one invisible space, so the page's own font is
+   in use (and fetched with the first frame) before any word is drawn in it. */
+.tourtois-frame-status:empty::before {
+  content: "\00a0";
 }
 .tourtois-system-menu-trigger {
   width: auto;
@@ -827,7 +865,8 @@
   .tourtois-app-permission-entry .tourtois-permission-selectors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tourtois-desktop-menu .tourtois-team-name {
+  .tourtois-desktop-menu .tourtois-team-name,
+  .tourtois-desktop-menu .tourtois-frame-name-skeleton {
     display: none;
   }
 }
