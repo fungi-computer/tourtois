@@ -1,5 +1,15 @@
 # @fungi.computer/tourtois
 
+## 0.44.7
+
+### Patch Changes
+
+- @fungi.computer/agar@0.40.4
+  - @fungi.computer/puffball@0.22.5
+  - @fungi.computer/parakeet@0.21.37
+  - @fungi.computer/nacre@0.16.5
+  - @fungi.computer/session-wire@0.0.21
+
 ## 0.44.6
 
 ### Patch Changes
