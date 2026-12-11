@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.44.11
+
+### Patch Changes
+
+- Changes since 0.44.10:
+
+  - perf(tourtois): draw the desktop from its first layout read
+
 ## 0.44.10
 
 ### Patch Changes

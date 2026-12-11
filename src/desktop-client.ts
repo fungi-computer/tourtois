@@ -44,10 +44,12 @@ export async function createDesktopLayoutClient({
   storage: Pick<AppStorage, "watch">;
   methods: DesktopMethods;
 }): Promise<DesktopLayoutClient> {
-  // The watch opens while the first layout is read, not before it: the layout
-  // is the backend's, the watch only says when it may have changed.
+  // The watch opens while the first layout is read, and the desktop shows from
+  // that read without waiting for it: the layout is the backend's, the watch
+  // only says when it may have changed.
   const watching = storage.watch("desktop");
   let watch: Awaited<typeof watching> | undefined;
+  let watchFailure: { cause: unknown } | undefined;
   const stops = new Set<() => void>();
   const listeners = new Set<() => void>();
   let snapshot: ReturnType<DesktopLayoutClient["get"]> | undefined;
@@ -142,36 +144,51 @@ export async function createDesktopLayoutClient({
     watch?.close();
     listeners.clear();
   };
+  // Runs when the first layout and the watch's opening have both settled,
+  // whichever settles last. Only the layers' revisions are read from the
+  // watch, never its value: a change between the layout read and the watch's
+  // first snapshot re-reads.
+  const reconcile = () => {
+    const layers = latest();
+    if (layers === undefined || isClosed()) return;
+    // A watch that could not open shows as the desktop's refresh failure.
+    if (watchFailure !== undefined) {
+      publishRefreshFailure(watchFailure.cause);
+      return;
+    }
+    if (watch === undefined) return;
+    const opened = watch.get();
+    if (
+      layers.memberRevision !== (opened.member?.revision ?? null) ||
+      layers.teamRevision !== (opened.team?.revision ?? null)
+    )
+      invalidate();
+  };
+  void watching.then(
+    (opened) => {
+      // A watch still opening when the client closed is released once open.
+      if (isClosed()) {
+        opened.close();
+        return;
+      }
+      watch = opened;
+      stops.add(opened.subscribe(invalidate));
+      // A watch that failed on its own shows as the desktop's refresh failure.
+      stops.add(opened.onFailure(publishRefreshFailure));
+      reconcile();
+    },
+    (cause: unknown) => {
+      watchFailure = { cause };
+      reconcile();
+    },
+  );
   try {
-    [watch] = await Promise.all([watching, refresh()]);
+    await refresh();
   } catch (cause) {
     close();
-    // A watch still opening when the read failed is released once it is open.
-    void watching.then(
-      (opened) => {
-        opened.close();
-      },
-      (failure: unknown) => {
-        // A watch that was the cause is already thrown below.
-        if (failure !== cause)
-          console.error("The desktop watch failed", failure);
-      },
-    );
     throw cause;
   }
-  stops.add(watch.subscribe(invalidate));
-  // A watch that failed on its own shows as the desktop's refresh failure.
-  stops.add(watch.onFailure(publishRefreshFailure));
-  // Only the layers' revisions are read from the watch, never its value: a
-  // change between the layout read and the watch's first snapshot re-reads.
-  const opened = watch.get();
-  const layers = latest();
-  if (
-    layers !== undefined &&
-    (layers.memberRevision !== (opened.member?.revision ?? null) ||
-      layers.teamRevision !== (opened.team?.revision ?? null))
-  )
-    invalidate();
+  reconcile();
   return {
     get: () => {
       if (snapshot === undefined)

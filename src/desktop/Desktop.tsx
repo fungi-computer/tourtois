@@ -124,17 +124,19 @@ export function Desktop(props: DesktopProps) {
     };
   }, [props.methods, props.storage, props.onOwner, retry]);
   // The backend resolves the desktop against its own App catalog. One owner
-  // lives across directory polls; only a changed App set re-reads it.
+  // lives across directory polls; only a changed App set re-reads it. The
+  // owner can arrive before the directory's first read, which is no change.
   const catalog = JSON.stringify(
     props.apps.map((app) => [app.surfaceId, app.releaseId, app.availability]),
   );
   const readCatalog = useRef<string | null>(null);
+  const appsLoading = props.loading;
   useEffect(() => {
-    if (owner === null) return;
+    if (owner === null || appsLoading) return;
     if (readCatalog.current !== null && readCatalog.current !== catalog)
       owner.invalidate();
     readCatalog.current = catalog;
-  }, [owner, catalog]);
+  }, [owner, catalog, appsLoading]);
   // While the owner read is in flight the desktop is blank for a moment, then
   // draws skeleton tiles where the real ones land; a quick read shows nothing.
   const pending = owner === null && error === null;

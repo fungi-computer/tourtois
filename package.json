@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/tourtois",
-  "version": "0.44.10",
+  "version": "0.44.11",
   "scripts": {
     "clean": "node --input-type=module --eval \"import { rm } from 'node:fs/promises'; await rm('dist', { recursive: true, force: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workbench.json && tsc -p backend/tsconfig.json && tsc -p test/workerd/tsconfig.json",
@@ -37,7 +37,7 @@
     "@fungi.computer/session-wire": "0.0.22"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.76.22",
+    "@fungi.computer/oyster": "0.76.23",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.5",
     "@fungi.computer/mycelium": "0.6.5",
