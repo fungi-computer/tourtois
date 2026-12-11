@@ -13,7 +13,7 @@ import {
 } from "@fungi.computer/caps/components/dropdown-menu";
 import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
-import { AvatarPreview } from "./AvatarPreview.js";
+import { OwnSprite } from "./member-avatar.js";
 import { DesktopNoticeMenu } from "./desktop-notices.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
@@ -166,7 +166,7 @@ export function DesktopMenuBar({
           data-quick-chat
           onClick={onQuickChat}
         >
-          <AvatarPreview avatar={null} className="tourtois-quick-chat-avatar" />
+          <OwnSprite className="tourtois-quick-chat-avatar" />
         </button>
       ) : null}
       {focusedControls}

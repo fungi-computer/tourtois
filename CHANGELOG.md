@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.44.6
+
+### Patch Changes
+
+- Changes since 0.44.5:
+
+  - fix(tourtois): top bar wears your avatar; new Agents derive from it
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.36
+
 ## 0.44.5
 
 ### Patch Changes
