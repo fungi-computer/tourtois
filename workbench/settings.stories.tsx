@@ -1,6 +1,12 @@
 import type { Story, StoryDefault } from "@ladle/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
+import { ActionRow } from "@fungi.computer/caps/components/action-row";
+import { Badge } from "@fungi.computer/caps/components/badge";
+import { Button } from "@fungi.computer/caps/components/button";
+import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
+import { Sigil } from "@fungi.computer/sigils";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import { createDesktopLayoutClient } from "../src/desktop-client.js";
 import {
@@ -750,7 +756,9 @@ const modelKeyProviderFixture = [
 ];
 
 // Standalone Connectors: in-memory connections.
-function connectorsStory(): Story {
+function connectorsStory(
+  options: { hosted?: boolean; connections?: number } = {},
+): Story {
   const Story: Story = () => {
     const [client] = useState(
       () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -766,18 +774,30 @@ function connectorsStory(): Story {
           { agentId: "gardener", name: "Gardener" },
           { agentId: "librarian", name: "Librarian" },
         ],
-        connections: [
-          {
-            connectionId: "linear",
-            name: "linear",
-            label: "linear",
-            kind: "mcp",
-            url: "https://mcp.linear.app/mcp",
-            auth: "token",
-            state: "connected",
-            grants: [{ agentId: "gardener", access: ["list_issues"] }],
-          },
-        ],
+        connections: (
+          [
+            {
+              connectionId: "linear",
+              name: "linear",
+              label: "linear",
+              kind: "mcp",
+              url: "https://mcp.linear.app/mcp",
+              auth: "token",
+              state: "connected",
+              grants: [{ agentId: "gardener", access: ["list_issues"] }],
+            },
+            {
+              connectionId: "notes",
+              name: "notes",
+              label: "notes",
+              kind: "mcp",
+              url: "https://notes.example/mcp",
+              auth: "none",
+              state: "connected",
+              grants: [],
+            },
+          ] satisfies ConnectionsView["connections"]
+        ).slice(0, options.connections ?? 1),
       };
       return {
         list: () => Promise.resolve(structuredClone(view)),
@@ -786,6 +806,8 @@ function connectorsStory(): Story {
         ungrant: () => Promise.resolve(),
         remove: () => Promise.resolve(),
         tools: () => Promise.resolve(["list_issues", "create_issue"]),
+        // The Hub's own section, laid out as the Hub lays it out.
+        hostSections: options.hosted ? HostedConnectors : undefined,
       };
     });
     return (
@@ -814,4 +836,44 @@ function connectorsStory(): Story {
   return Story;
 }
 
+function HostedConnectors() {
+  return (
+    <section className="tourtois-connectors" aria-label="Connectors">
+      <div className="tourtois-connectors-head">
+        <SectionHeading>Apps and repositories</SectionHeading>
+        <Button variant="secondary" size="sm">
+          Add connector
+        </Button>
+      </div>
+      <p className="tourtois-settings-lede">
+        Apps and Git repositories your Agents can reach. Credentials stay with
+        the Team.
+      </p>
+      <DataList aria-label="Team Connectors">
+        <DataRow className="p-0">
+          <ActionRow
+            icon={<Sigil name="connected" />}
+            label="GitHub"
+            description="Repository access for a Computer. Credentials stay with the Team."
+            trailing={
+              <Badge size="sm" variant="quiet">
+                1 Computer
+              </Badge>
+            }
+            onClick={() => undefined}
+          />
+        </DataRow>
+      </DataList>
+    </section>
+  );
+}
+
 export const ConnectorsStandalone = connectorsStory();
+export const ConnectorsHostedEmpty = connectorsStory({
+  hosted: true,
+  connections: 0,
+});
+export const ConnectorsHosted = connectorsStory({
+  hosted: true,
+  connections: 2,
+});

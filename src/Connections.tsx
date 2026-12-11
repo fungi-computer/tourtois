@@ -166,13 +166,27 @@ export function Connections({
   const connections = view.data?.connections ?? [];
   // A fresh form after each connection, so the token field empties.
   const [formKey, setFormKey] = useState(0);
+  const [adding, setAdding] = useState(false);
   const HostSections = port.hostSections;
   return (
     <section
       className="tourtois-settings-content tourtois-connectors"
       aria-label="Connections"
     >
-      <SectionHeading>Connections</SectionHeading>
+      <div className="tourtois-connectors-head">
+        <SectionHeading>Connections</SectionHeading>
+        {view.isSuccess && !adding ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            Add connection
+          </Button>
+        ) : null}
+      </div>
       <p className="tourtois-settings-lede">
         Connect a remote MCP server, then choose which Agents may use it. A
         token is sealed by this host, never given to an Agent, and never shown
@@ -263,20 +277,34 @@ export function Connections({
               ))}
             </DataList>
           )}
-          <AddConnection
-            key={formKey}
-            signIn={view.data.callbackUrl !== null}
-            onAdd={async (draft) => {
-              const added = await port.add(draft);
-              // OAuth servers finish at the authorization server, then return here.
-              if (added.authorizeUrl !== null) {
-                window.location.assign(added.authorizeUrl);
-                return;
-              }
-              await refresh();
-              setFormKey((current) => current + 1);
-            }}
-          />
+          {adding ? (
+            <div className="tourtois-connection-add">
+              <AddConnection
+                key={formKey}
+                signIn={view.data.callbackUrl !== null}
+                onAdd={async (draft) => {
+                  const added = await port.add(draft);
+                  // OAuth servers finish at the authorization server, then return here.
+                  if (added.authorizeUrl !== null) {
+                    window.location.assign(added.authorizeUrl);
+                    return;
+                  }
+                  await refresh();
+                  setFormKey((current) => current + 1);
+                  setAdding(false);
+                }}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAdding(false);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
       {HostSections ? (

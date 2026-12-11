@@ -56,6 +56,27 @@
   }
 }
 
+/* Title and its one add action share a row; the add form opens beneath. */
+.tourtois-connectors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  min-height: 2rem;
+}
+.tourtois-connection-add {
+  display: grid;
+  gap: var(--spacing-sm);
+  min-width: 0;
+}
+.tourtois-connection-add > .caps-button {
+  justify-self: start;
+}
+/* Nested sections flow in the pane's one scroll; they never scroll alone. */
+.tourtois-connectors {
+  flex-shrink: 0;
+}
+
 .tourtois-connector-panel {
   display: flex;
   flex-direction: column;

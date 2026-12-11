@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.44.5
+
+### Patch Changes
+
+- Changes since 0.44.4:
+
+  - fix(settings): one scroll for Connections, adds in the header
+
 ## 0.44.4
 
 ### Patch Changes
