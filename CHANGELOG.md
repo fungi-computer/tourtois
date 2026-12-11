@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.44.9
+
+### Patch Changes
+
+- Changes since 0.44.8:
+
+  - fix(tourtois): open an App's settings gear on its first tab
+
 ## 0.44.8
 
 ### Patch Changes

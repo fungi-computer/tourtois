@@ -1058,7 +1058,7 @@ export function AppWorkbench({
                 setSettingsLocation({
                   category: "apps",
                   appKey: app ? addressKey(app.address) : null,
-                  section: "advanced",
+                  section: "permissions",
                 });
               }}
               onOpenPermissions={() => {
@@ -1142,7 +1142,7 @@ export function AppWorkbench({
               setSettingsLocation({
                 category: "apps",
                 appKey: addressKey(app.address),
-                section: "advanced",
+                section: "permissions",
               });
             }}
             loading={appsQuery.isLoading}
