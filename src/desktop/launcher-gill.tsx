@@ -17,7 +17,7 @@ import { Loader } from "@fungi.computer/caps/components/loader";
 import { starterItem } from "./starter-item.js";
 import { GillFrame } from "./gill-frame.js";
 import { LauncherTilesSkeleton } from "./desktop-skeleton.js";
-import { useShowAfter } from "./use-show-after.js";
+import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 
 const installDocs = "https://docs.fungi.computer/oyster-quickstart/";
 
@@ -29,8 +29,7 @@ function LauncherLoading({ count }: { count: number }) {
   const shown = useShowAfter(true);
   return (
     <div
-      role="status"
-      aria-label="Loading Apps"
+      aria-hidden="true"
       className="tourtois-launcher-skeleton-reserve"
       data-hidden={shown ? undefined : ""}
     >

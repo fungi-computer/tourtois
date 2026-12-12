@@ -34,11 +34,11 @@ const keyFor = (scope: string) => `tourtois:desktop-snapshot:v1:${scope}`;
 /** A readable snapshot, or null when none was stored or storage is unavailable. */
 export function readLayoutSnapshot(
   scope: string,
-  storage: Pick<Storage, "getItem"> = localStorage,
+  storage?: Pick<Storage, "getItem">,
 ): LayoutSnapshot | null {
   let value: unknown;
   try {
-    const text = storage.getItem(keyFor(scope));
+    const text = (storage ?? localStorage).getItem(keyFor(scope));
     if (text === null) return null;
     value = JSON.parse(text);
   } catch (cause) {
@@ -53,10 +53,10 @@ export function readLayoutSnapshot(
 export function writeLayoutSnapshot(
   scope: string,
   snapshot: LayoutSnapshot,
-  storage: Pick<Storage, "setItem"> = localStorage,
+  storage?: Pick<Storage, "setItem">,
 ): void {
   try {
-    storage.setItem(keyFor(scope), JSON.stringify(snapshot));
+    (storage ?? localStorage).setItem(keyFor(scope), JSON.stringify(snapshot));
   } catch (cause) {
     console.warn("Desktop snapshot not stored", cause);
   }

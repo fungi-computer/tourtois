@@ -12,7 +12,7 @@ import {
 export function OpeningRow({ message }: { message: string }) {
   const shown = useShowAfter(true, { delayMs: STATUS_DELAY_MS });
   return (
-    <div className="tourtois-app-loading">
+    <div className="tourtois-app-loading" aria-hidden="true">
       <div
         className="tourtois-app-loading-row"
         data-shown={shown ? "" : undefined}

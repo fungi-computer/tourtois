@@ -5,7 +5,8 @@ import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
 import { type AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import { useQueryClient } from "@tanstack/react-query";
 import { tourtoisQueryKeys } from "./queries.js";
 import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
@@ -102,11 +103,24 @@ type AppDirectoryReconciliationFailure = {
   cause?: unknown;
 };
 
-const emptyAppBarLabel = (loading: boolean, failed: boolean): ReactNode => {
-  if (loading) return <LoadingState message="Loading Apps…" />;
+function useEmptyAppBarLabel(loading: boolean, failed: boolean): ReactNode {
+  const shown = useShowAfter(loading);
+  if (loading && !shown) return null;
+  if (loading)
+    return (
+      <span aria-hidden="true" className="flex gap-sm">
+        {Array.from({ length: 7 }, (_, index) => (
+          <Skeleton
+            key={index}
+            className="block rounded-field"
+            style={{ width: 24, height: 24 }}
+          />
+        ))}
+      </span>
+    );
   if (failed) return "Apps unavailable";
   return "Apps will appear here when available.";
-};
+}
 
 /** "Edit avatar…" exists only where the host backs avatar Settings. */
 const avatarMenuAction = (
@@ -928,6 +942,10 @@ export function AppWorkbench({
     zoomedId: layout.zoomedId,
     phone,
   });
+  const emptyLabel = useEmptyAppBarLabel(
+    appsQuery.isLoading,
+    appsQuery.isError,
+  );
   const covered = visibility === "covered";
   const desktopRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -950,10 +968,7 @@ export function AppWorkbench({
             isOpen={appDialOpen}
             launcherLabels="wrap"
             onOpenChange={setAppDialOpen}
-            emptyLabel={emptyAppBarLabel(
-              appsQuery.isLoading,
-              appsQuery.isError,
-            )}
+            emptyLabel={emptyLabel}
             windows={appProjection.windows.map((projection) => ({
               id: projection.windowId,
               label: projection.launch.title,

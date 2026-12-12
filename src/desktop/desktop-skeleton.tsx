@@ -41,8 +41,6 @@ export function RowsSkeleton({ count = 3 }: { count?: number }) {
 
 const gap = 16;
 const rowHeight = 280;
-/** A Launcher card's height before this browser has ever drawn one. */
-const defaultLauncherHeight = 426;
 const defaultLauncherTiles = 5;
 
 /**
@@ -50,6 +48,8 @@ const defaultLauncherTiles = 5;
  * Inbox on desktop, stacked on a phone.
  */
 export function defaultLayoutSnapshot(phone: boolean): LayoutSnapshot {
+  // The phone Launcher uses two compact rows. Match the slow desktop read story.
+  const defaultLauncherHeight = phone ? 296 : 426;
   if (phone)
     return {
       version: 1,

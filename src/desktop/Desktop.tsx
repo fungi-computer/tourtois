@@ -51,7 +51,7 @@ import {
   type LayoutSnapshot,
   type SnapshotTile,
 } from "./layout-snapshot.js";
-import { SKELETON_DELAY_MS, useShowAfter } from "./use-show-after.js";
+import { FADE_MS, useShowAfter } from "@fungi.computer/caps/lib/show-after";
 
 export type DesktopProps = {
   phone: boolean;
@@ -141,22 +141,20 @@ export function Desktop(props: DesktopProps) {
   // draws skeleton tiles where the real ones land; a quick read shows nothing.
   const pending = owner === null && error === null;
   const skeletonShown = useShowAfter(pending);
-  const [leaving, setLeaving] = useState(false);
-  const wasShown = useRef(false);
+  const [skeletonMounted, setSkeletonMounted] = useState(false);
   useEffect(() => {
-    if (skeletonShown) wasShown.current = true;
-  }, [skeletonShown]);
-  useEffect(() => {
-    if (owner === null || !wasShown.current) return undefined;
-    wasShown.current = false;
-    setLeaving(true);
+    if (skeletonShown) {
+      setSkeletonMounted(true);
+      return;
+    }
+    if (!skeletonMounted) return;
     const timer = window.setTimeout(() => {
-      setLeaving(false);
-    }, SKELETON_DELAY_MS);
+      setSkeletonMounted(false);
+    }, FADE_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [owner]);
+  }, [skeletonMounted, skeletonShown]);
   const columns = props.phone ? 1 : 4;
   const stored = useMemo(
     () =>
@@ -172,8 +170,8 @@ export function Desktop(props: DesktopProps) {
   );
   return (
     <div className="tourtois-desktop" data-desktop-bento>
-      {skeletonShown || leaving ? (
-        <DesktopSkeleton snapshot={skeleton} leaving={leaving} />
+      {!error && (skeletonShown || skeletonMounted) ? (
+        <DesktopSkeleton snapshot={skeleton} leaving={!skeletonShown} />
       ) : null}
       {error ? (
         <Alert
@@ -265,7 +263,6 @@ function ArrangedDesktop({
     };
   }, []);
   const [width, setWidth] = useState(0);
-  const [measured, setMeasured] = useState(false);
   const [contentHeights, setContentHeights] = useState<
     ReadonlyMap<string, number>
   >(() => new Map(seed?.tiles.map((tile) => [tile.id, tile.natural]) ?? []));
@@ -274,10 +271,12 @@ function ArrangedDesktop({
   useLayoutEffect(() => {
     const node = stage.current;
     if (!node) return;
-    setWidth(node.clientWidth);
-    setMeasured(true);
+    // A hidden stage has no geometry. Keep the last real measurement
+    // while hidden so hiding the desktop never unmounts live gills.
+    if (node.clientWidth > 0) setWidth(node.clientWidth);
     const observer = new ResizeObserver(([entry]) => {
-      setWidth(entry?.contentRect.width ?? 0);
+      if (entry && entry.contentRect.width > 0)
+        setWidth(entry.contentRect.width);
     });
     observer.observe(node);
     return () => {
@@ -683,7 +682,7 @@ function ArrangedDesktop({
           );
           // Tiles mount once the stage has its width, so their first
           // measure is at the real size.
-          if (!measured || !frame || !gill) return null;
+          if (width === 0 || !frame || !gill) return null;
           const controls = editing ? (
             <div className="tourtois-arrange-controls">
               <IconButton

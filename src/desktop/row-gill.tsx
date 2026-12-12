@@ -17,7 +17,7 @@ import { Button } from "@fungi.computer/caps/components/button";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Status } from "@fungi.computer/caps/components/status";
 import { RowsSkeleton } from "./desktop-skeleton.js";
-import { useShowAfter } from "./use-show-after.js";
+import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GillFrame } from "./gill-frame.js";
 
@@ -39,19 +39,12 @@ function rowStatus(row: RowV1): ReactNode {
     <Status size="compact" label={row.status.label} tone={row.status.tone} />
   ) : null;
 }
-/**
- * The same object for as long as the value stays equal. The desktop's App
- * directory is re-read often and hands every read fresh copies; a read that
- * restarted on each copy would be dropped before it answered, and the Gill
- * would stay on Loading.
- */
 /** Three 32px row bars while the first read is in flight; they fade in only if it is slow. */
-function RowsLoading({ title }: { title: string }) {
+function RowsLoading() {
   const shown = useShowAfter(true);
   return (
     <div
-      role="status"
-      aria-label={`Loading ${title}`}
+      aria-hidden="true"
       className="tourtois-launcher-skeleton-reserve"
       data-hidden={shown ? undefined : ""}
     >
@@ -60,6 +53,12 @@ function RowsLoading({ title }: { title: string }) {
   );
 }
 
+/**
+ * The same object for as long as the value stays equal. The desktop's App
+ * directory is re-read often and hands every read fresh copies; a read that
+ * restarted on each copy would be dropped before it answered, and the Gill
+ * would stay on Loading.
+ */
 function useEqual<T>(value: T): T {
   const kept = useRef(value);
   if (JSON.stringify(kept.current) !== JSON.stringify(value))
@@ -218,9 +217,7 @@ export function RowGill({
           }}
         />
       ) : null}
-      {!response && !error && !paused ? (
-        <RowsLoading title={declaration.title} />
-      ) : null}
+      {!response && !error && !paused ? <RowsLoading /> : null}
       {!error && response?.state === "error" ? (
         <div>
           <FailureLine

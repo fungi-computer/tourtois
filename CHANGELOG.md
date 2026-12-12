@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.44.24
+
+### Patch Changes
+
+- Changes since 0.44.23:
+
+  - fix(tourtois): match the compact phone Launcher on first load
+  - fix(tourtois): keep quick window restores silent
+  - fix(tourtois): size app placeholders with shipped styles
+  - fix(tourtois): wait for desktop space before placing launcher tiles
+
 ## 0.44.23
 
 ### Patch Changes

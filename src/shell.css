@@ -1098,6 +1098,7 @@
   transition: opacity 150ms ease-out;
 }
 .tourtois-pane-body[data-app-opening] {
+  visibility: hidden;
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1644,6 +1645,10 @@
   }
   .tourtois-launcher-more {
     margin-block-start: 0;
+  }
+  .tourtois-gill-skeleton {
+    padding-inline: var(--spacing-lg);
+    gap: 0;
   }
   .tourtois-desktop .tourtois-gill-frame > .caps-card-header {
     padding-block-end: var(--spacing-sm);

@@ -61,6 +61,7 @@ export function Loading() {
       onPreference={() => undefined}
       items={[]}
       loading
+      loadingCount={5}
       onAllApps={() => undefined}
     />
   );
