@@ -1,5 +1,17 @@
 # @fungi.computer/tourtois
 
+## 0.44.18
+
+### Patch Changes
+
+- Changes since 0.44.17:
+
+  - fix(settings): put publishing on the agent's team git row and align billing
+    amounts
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.45
+
 ## 0.44.17
 
 ### Patch Changes

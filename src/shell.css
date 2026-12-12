@@ -1175,6 +1175,18 @@
   flex-shrink: 0;
 }
 
+/* Publish Apps sits on the Agent's row, beside its access, not behind More. */
+.tourtois-team-git-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: 2rem;
+  font-size: var(--text-sm);
+}
+.tourtois-team-git-publish-hint {
+  color: var(--stipe-fg-muted);
+}
+
 /* The App screen scrolls as one instrument, leaving its header and Save visible. */
 .tourtois-app-permission-entry .tourtois-permission-display {
   min-height: 0;
