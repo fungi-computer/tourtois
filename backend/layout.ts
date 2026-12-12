@@ -75,15 +75,53 @@ async function catalog(context: LayoutContext) {
     ],
   };
 }
-function projectWidgets(widgets: readonly DesktopGill[]) {
+const sameParams = (
+  a: Readonly<Record<string, string>> | undefined,
+  b: Readonly<Record<string, string>> | undefined,
+) => {
+  const left = Object.entries(a ?? {}).sort(([x], [y]) => x.localeCompare(y));
+  const right = Object.entries(b ?? {}).sort(([x], [y]) => x.localeCompare(y));
+  return (
+    left.length === right.length &&
+    left.every(
+      ([key, value], index) =>
+        key === right[index]?.[0] && value === right[index][1],
+    )
+  );
+};
+/** Whether this exact widget (same App, gill and params) is already on the dashboard. */
+const isPlaced = (
+  layout: DesktopLayout,
+  surfaceId: string,
+  gillId: string,
+  params: Readonly<Record<string, string>> | undefined,
+) =>
+  layout.items.some(
+    (item) =>
+      item.surfaceId === surfaceId &&
+      item.gillId === gillId &&
+      sameParams(item.params, params),
+  );
+function projectWidgets(
+  widgets: readonly DesktopGill[],
+  layout: DesktopLayout,
+) {
   return widgets.map(({ params, ...widget }) => {
-    const projection = { ...widget, sizes: [...widget.sizes] };
+    const projection = {
+      ...widget,
+      sizes: [...widget.sizes],
+      // A widget with parameters can be placed again with other values.
+      placed:
+        params === undefined &&
+        isPlaced(layout, widget.surfaceId, widget.gillId, undefined),
+    };
     if (params === undefined) return projection;
     return { ...projection, params: params.map((param) => ({ ...param })) };
   });
 }
 export async function widgetsAvailable(context: LayoutContext) {
-  return { widgets: projectWidgets((await catalog(context)).widgets) };
+  const { available, layout } = await resolve(context);
+  return { widgets: projectWidgets(available.widgets, layout) };
 }
 async function read(context: LayoutContext): Promise<ResolvedAppStorage> {
   const result = Schema.decodeUnknownSync(appStorageReadResultSchema)(
@@ -129,7 +167,7 @@ export async function layoutGet(context: LayoutContext) {
   const { value, available, layout, notice } = await resolve(context);
   return {
     layout,
-    widgets: projectWidgets(available.widgets),
+    widgets: projectWidgets(available.widgets, layout),
     notice,
     source: value.source,
     memberRevision: value.member?.revision ?? null,
@@ -254,7 +292,15 @@ export async function layoutCheckPlace(
       reason: `${widget.title} comes in ${joinWords(widget.sizes)}, not ${input.size}.`,
     };
   const declared = widget.params ?? [];
-  if (validDesktopGillParams(input.params, declared)) return { ok: true };
+  if (validDesktopGillParams(input.params, declared)) {
+    const { layout } = await resolve(context);
+    return isPlaced(layout, input.surfaceId, input.gillId, input.params)
+      ? {
+          ok: false,
+          reason: `${widget.title} is already on your dashboard. Pick a widget that is not placed yet, or skip it.`,
+        }
+      : { ok: true };
+  }
   const given = input.params ?? {};
   const missing = declared.filter(
     (param) => param.required && !given[param.key],

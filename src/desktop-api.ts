@@ -12,6 +12,7 @@ export const desktopWidgetsSchema = z.strictObject({
       title: z.string(),
       sizes: z.array(z.enum(["S", "M", "L"])),
       kind: z.enum(["app", "surface", "launcher"]),
+      placed: z.boolean(),
       params: z
         .array(
           z.strictObject({
