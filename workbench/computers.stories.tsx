@@ -1,3 +1,4 @@
+import { readComputerFailure } from "@fungi.computer/agar/computer";
 import { Toaster } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "../src/app-toast.js";
 import type { Story, StoryDefault } from "@ladle/react";
@@ -38,7 +39,13 @@ const computers = [
 const first = computers[0];
 
 function computerStory(
-  host: "standalone" | "hub" | "team-off" | "queued" | "pool-full",
+  host:
+    | "standalone"
+    | "hub"
+    | "team-off"
+    | "queued"
+    | "pool-full"
+    | "start-refused",
 ): Story {
   const Story: Story = () => {
     const [client] = useState(
@@ -55,7 +62,18 @@ function computerStory(
       const shared: OysterComputersPort = {
         list: () => Promise.resolve({ computers, nextOffset: null }),
         create: () => Promise.resolve(first),
-        start: () => Promise.resolve(),
+        start: async () => {
+          if (host === "start-refused")
+            throw await readComputerFailure(
+              Response.json(
+                {
+                  error: "boot_failed",
+                  reason: "The Computer ran out of disk space.",
+                },
+                { status: 503 },
+              ),
+            );
+        },
         internetAccess: (id) => Promise.resolve(internet.get(id) ?? true),
         setInternetAccess: (id, enabled) => {
           internet.set(id, enabled);
@@ -193,3 +211,5 @@ export const HubTeamOff = computerStory("team-off");
 export const HubQueued = computerStory("queued");
 
 export const HubPoolFull = computerStory("pool-full");
+
+export const HubStartRefused = computerStory("start-refused");

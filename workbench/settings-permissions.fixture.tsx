@@ -4,7 +4,8 @@ import {
   appPermissionPageSchema,
   type AppPermissionsPort,
 } from "@fungi.computer/oyster/apps";
-import { Button } from "@fungi.computer/caps/components/button";
+import { KeycapButton } from "@fungi.computer/caps/components/keycap";
+import { SettingsSectionHead } from "../src/settings-item.js";
 import type { SettingsSectionPorts } from "../src/settings-sections.js";
 import { settingsApps } from "./settings-fixtures.js";
 
@@ -71,19 +72,17 @@ export const workbenchAppAdvanced: NonNullable<
 > = ({ visible }) => (
   <div className="tourtois-settings-advanced" hidden={!visible}>
     <section aria-label="Enforcement">
-      <h3>Enforcement</h3>
+      <SettingsSectionHead title="Enforcement" />
       <p className="tourtois-settings-description">
         This App runs in its own sandbox. Permissions are checked on every call.
       </p>
     </section>
     <section aria-label="Fork">
-      <h3>Fork this App</h3>
+      <SettingsSectionHead title="Fork this App" />
       <p className="tourtois-settings-description">
         Make an editable copy you control.
       </p>
-      <Button type="button" size="sm" variant="outline">
-        Fork App
-      </Button>
+      <KeycapButton density="compact" label="Fork App" />
     </section>
   </div>
 );

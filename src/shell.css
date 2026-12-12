@@ -567,6 +567,11 @@
   margin-left: auto;
 }
 
+.tourtois-call-permissions,
+.tourtois-keys {
+  margin-bottom: var(--spacing-md);
+}
+
 .tourtois-call-permissions-note {
   margin-top: 0.25rem;
 }
@@ -596,7 +601,7 @@
 .tourtois-settings-advanced > section > * {
   justify-self: stretch;
 }
-.tourtois-settings-advanced > section > .btn {
+.tourtois-settings-advanced > section > :is(.btn, .caps-keycap-button) {
   justify-self: start;
 }
 .tourtois-settings-description {

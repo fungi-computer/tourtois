@@ -164,7 +164,7 @@ function navigationGroups(
         },
         {
           value: "app-permissions",
-          label: desktopOnly ? "App desktop" : "App permissions",
+          label: "App permissions",
           location: {
             category: "apps",
             appKey: null,

@@ -190,9 +190,9 @@ export function SettingsHome({
         {offers("apps") ? (
           <DataRow className="p-0">
             <ActionRow
-              aria-label={desktopOnly ? "App desktop" : "App permissions"}
+              aria-label="App permissions"
               icon={<Sigil name="restricted" />}
-              label={desktopOnly ? "App desktop" : "App permissions"}
+              label="App permissions"
               description="Choose an App to review."
               trailing={
                 summary.appCount === null ? null : (

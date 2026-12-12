@@ -215,13 +215,15 @@
   font-size: var(--text-xs);
   color: var(--stipe-fg-muted);
 }
-@media (max-width: 640px) {
-  .tourtois-site-visibility {
-    display: none;
-  }
+.tourtois-site-row .caps-keycap-button[data-density="compact"] {
+  flex: none;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding-block: 0;
 }
-.tourtois-system-settings .tourtois-site-row {
+.tourtois-system-settings .list > .tourtois-site-row {
   gap: var(--spacing-xs);
+  padding-block: 0;
 }
 
 /* Settings is a dense place. Caps controls keep their material and shape, one
@@ -336,4 +338,17 @@
 /* The Danger zone sits apart from the cards above it. */
 .tourtois-system-settings .tourtois-settings-danger {
   margin-top: var(--spacing-md);
+}
+
+/* Redirect URLs wrap at path separators before breaking a word. */
+.tourtois-settings-fact .caps-fact-value {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 480px) {
+  .tourtois-settings-fact .list-row.caps-fact {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

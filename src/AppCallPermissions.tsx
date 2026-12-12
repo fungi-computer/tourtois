@@ -13,8 +13,11 @@ export function AppCallPermissions({
 }): React.JSX.Element | null {
   if (!calls?.length) return null;
   return (
-    <section aria-label="Calls to other Apps">
-      <SettingsSectionHead title="Other Apps" />
+    <section
+      className="tourtois-call-permissions"
+      aria-label="Calls to other Apps"
+    >
+      <SettingsSectionHead title="Other apps" />
       <DataList density="compact">
         {calls.map((call) => (
           <DataRow key={call.appId}>

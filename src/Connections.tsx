@@ -236,7 +236,18 @@ export function Connections({
               icon={<Sigil name="internet" />}
               label="Sign-in redirect URL"
             >
-              <code>{view.data.callbackUrl}</code>
+              <code>
+                {view.data.callbackUrl.split("/").map((part, index) => (
+                  <span key={index}>
+                    {index > 0 ? (
+                      <>
+                        /<wbr />
+                      </>
+                    ) : null}
+                    {part}
+                  </span>
+                ))}
+              </code>
             </FactRow>
           </DataList>
           <p className="tourtois-settings-hint">
@@ -280,7 +291,7 @@ export function Connections({
                           port={port}
                           onChanged={refresh}
                         />
-                        <div className="tourtois-settings-item-keys">
+                        <div className="tourtois-settings-item-keys mt-sm">
                           {port.editor?.(connection) ? (
                             <KeycapButton
                               density="compact"

@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.44.22
+
+### Patch Changes
+
+- Changes since 0.44.21:
+
+  - fix(caps): keep narrow permission names readable across hosts
+  - fix(tourtois): stack redirect facts at phone widths
+  - fix(tourtois): keep phone settings text and site actions readable
+  - fix(tourtois): tighten settings layouts and show computer causes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.20.8
+  - @fungi.computer/parakeet@0.21.49
+
 ## 0.44.21
 
 ### Patch Changes

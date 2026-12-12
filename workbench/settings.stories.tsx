@@ -1,4 +1,5 @@
-import type { Story, StoryDefault } from "@ladle/react";
+import { msw, type Story, type StoryDefault } from "@ladle/react";
+import { Connectors as HubConnectors } from "../../hub/src/customer/settings/Connectors.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
@@ -779,7 +780,7 @@ const modelKeyProviderFixture = [
 
 // Standalone Connectors: in-memory connections.
 function connectorsStory(
-  options: { hosted?: boolean; connections?: number } = {},
+  options: { hosted?: boolean; connections?: number; byAgent?: boolean } = {},
 ): Story {
   const Story: Story = () => {
     const [client] = useState(
@@ -787,7 +788,9 @@ function connectorsStory(
     );
     const [location, setLocation] = useState<SettingsLocation | null>({
       category: "connectors",
-      target: { kind: "list" },
+      target: options.byAgent
+        ? { kind: "agent", agentId: "gardener" }
+        : { kind: "list" },
     });
     const [port] = useState((): ConnectionsPort => {
       const view: ConnectionsView = {
@@ -832,7 +835,20 @@ function connectorsStory(
         hostAdd: options.hosted
           ? { label: "App or repository", target: { kind: "new" } }
           : undefined,
-        hostSections: options.hosted ? HostedConnectors : undefined,
+        hostSections: options.byAgent
+          ? ({ target, onNavigate }) => (
+              <HubConnectors
+                teamId="workbench"
+                actorIsTeamOwner
+                target={target}
+                onNavigate={onNavigate}
+                computers={[]}
+                apps={[]}
+              />
+            )
+          : options.hosted
+            ? HostedConnectors
+            : undefined,
       };
     });
     return (
@@ -858,6 +874,64 @@ function connectorsStory(
       </QueryClientProvider>
     );
   };
+  if (options.byAgent)
+    Story.msw = [
+      msw.http.get("/api/teams/workbench/agents", () =>
+        msw.HttpResponse.json({
+          agents: [
+            { agentId: "gardener", name: "Gardener" },
+            { agentId: "librarian", name: "Librarian" },
+          ],
+        }),
+      ),
+      msw.http.get("/api/teams/workbench/connectors", () =>
+        msw.HttpResponse.json({
+          connectors: [
+            {
+              id: "team-git",
+              kind: "git",
+              name: "Team Git",
+              description: "Team repositories",
+              binding: null,
+              status: "available",
+              levels: ["read", "write"],
+              access: [],
+              installationId: null,
+              requiresComputer: false,
+              computerPolicyConfigured: false,
+              allowedComputerIds: null,
+              relationships: [],
+            },
+          ],
+        }),
+      ),
+      msw.http.get("/api/teams/workbench/git/team/grants", () =>
+        msw.HttpResponse.json({
+          grants: [
+            {
+              agentId: "gardener",
+              version: 1,
+              operations: [
+                "git.team.list",
+                "git.team.read",
+                "git.team.write",
+                "git.team.apps",
+              ],
+              repositories: { kind: "all-team-repositories" },
+            },
+            {
+              agentId: "librarian",
+              version: 1,
+              operations: ["git.team.read"],
+              repositories: {
+                kind: "selected-repositories",
+                names: ["handbook"],
+              },
+            },
+          ],
+        }),
+      ),
+    ];
   return Story;
 }
 
@@ -895,4 +969,48 @@ export const ConnectorsHostedEmpty = connectorsStory({
 export const ConnectorsHosted = connectorsStory({
   hosted: true,
   connections: 2,
+});
+
+export const ConnectorsByAgent = connectorsStory({
+  hosted: true,
+  byAgent: true,
+});
+
+// Same admitted Site projections as the hosted settings proof.
+export const Sites = settings({ category: "sites" }, "full", {
+  ...workbenchPorts,
+  sites: {
+    scope: "workbench-sites",
+    canDelete: true,
+    list: () =>
+      Promise.resolve(
+        [
+          {
+            siteId: "site_garden",
+            name: "garden-notes",
+            url: "https://fungi.run/s/garden/",
+            visibility: "public" as const,
+            releaseId: "release_garden",
+          },
+          {
+            siteId: "site_handbook",
+            name: "team-handbook",
+            url: "https://fungi.run/s/handbook/",
+            visibility: "unlisted" as const,
+            shareUrl: "https://fungi.run/u/fixture-initial/",
+            releaseId: "release_handbook",
+          },
+        ].map((site) => ({
+          ...site,
+          traffic: {
+            day: "2026-12-01",
+            requests: 2,
+            dailyLimit: 1000,
+            limited: false,
+            resetsAt: "2026-12-02T00:00:00Z",
+          },
+        })),
+      ),
+    change: () => Promise.resolve(),
+  },
 });

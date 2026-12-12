@@ -1,5 +1,9 @@
 import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
+import {
+  readComputerFailure,
+  describeComputerRefusal,
+} from "@fungi.computer/agar/computer";
 import { computerIdleSleepAfterText } from "@fungi.computer/agar/computer-contracts";
 import {
   computerCreateInputSchema,
@@ -156,12 +160,16 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
   });
   if (
     response.status === 503 &&
-    missingRuntime.safeParse(await response.json()).success
-  )
-    throw new AppError(
-      "This Computer has no runtime. Use the workspace Computer supplied by oyster try, or attach a runtime.",
-      { code: "HOST_FAILURE", retryable: false },
-    );
+    missingRuntime.safeParse(await response.clone().json()).success
+  ) {
+    const message =
+      "This Computer has no runtime. Use the workspace Computer supplied by oyster try, or attach a runtime.";
+    throw new AppError(message, {
+      code: "HOST_FAILURE",
+      retryable: false,
+      detail: message,
+    });
+  }
   if (
     response.status === 409 &&
     switchUnavailable.safeParse(await response.clone().json()).success
@@ -173,19 +181,10 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
       throw new AppError(refused.data.reason, {
         code: "HOST_FAILURE",
         retryable: false,
+        detail: refused.data.reason,
       });
   }
-  if (!response.ok)
-    throw new AppError(
-      `Computer request refused (${String(response.status)}).`,
-      {
-        code:
-          response.status === 401 || response.status === 403
-            ? "CAPABILITY_DENIED"
-            : "HOST_FAILURE",
-        retryable: response.status >= 500,
-      },
-    );
+  if (!response.ok) throw await readComputerFailure(response);
   return response;
 }
 
@@ -735,9 +734,13 @@ export function OysterComputers({
           await selection.select(input.computerId);
       }
     },
-    onError: (cause, input) => {
-      if (input.kind !== "create")
-        toast.error(cause.message, { toasterId: WORKBENCH_NOTICES });
+    onError: (cause) => {
+      toast.error(
+        cause instanceof AppError
+          ? describeComputerRefusal(cause).message
+          : cause.message,
+        { toasterId: WORKBENCH_NOTICES },
+      );
     },
     onSuccess: async (_result, input) => {
       if (input.kind === "create") {
@@ -804,10 +807,9 @@ export function OysterComputers({
         };
       try {
         await action.mutateAsync(intent.current);
-      } catch (cause) {
-        return cause instanceof Error
-          ? { kind: "refused", error: cause.message }
-          : { kind: "refused" };
+      } catch {
+        // The mutation already names the cause once in a toast; keep the draft.
+        return { kind: "refused" };
       }
       return { kind: "saved", values: { name: "", size } };
     },

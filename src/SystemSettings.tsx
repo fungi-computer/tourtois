@@ -468,7 +468,7 @@ export function SystemSettings({
                 aria-label="Choose an App"
               >
                 <SectionHeading className="tourtois-settings-app-heading">
-                  {desktopOnly ? "App desktop" : "App permissions"}
+                  App permissions
                 </SectionHeading>
                 <DataList density="compact" aria-label="Apps to review">
                   {apps.map((app) => (
