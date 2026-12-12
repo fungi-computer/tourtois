@@ -2,6 +2,13 @@ import { requestIds } from "./team-directory.js";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@fungi.computer/caps/components/button";
+import { KeycapButton } from "@fungi.computer/caps/components/keycap";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import {
@@ -91,8 +98,7 @@ export function Sites({ port }: { port: SitesPort }) {
     >
       <SectionHeading>Sites</SectionHeading>
       <p className="tourtois-settings-lede">
-        Pages and services your Agents published. Private Sites are not
-        available yet.
+        Pages and services your Agents published. Sites are public or unlisted.
       </p>
       {sites.isPending ? <p role="status">Loading Sites…</p> : null}
       {sites.isError ? (
@@ -125,67 +131,71 @@ export function Sites({ port }: { port: SitesPort }) {
             <span className="tourtois-site-visibility">
               {site.visibility === "public" ? "Public" : "Unlisted"}
             </span>
-            <Button
-              size="xs"
-              variant="ghost"
+            <KeycapButton
+              density="compact"
+              label="Copy"
               aria-label={`Copy link for ${site.name}`}
               onClick={() => {
                 void copy(site.url);
               }}
-            >
-              Copy
-            </Button>
-            {site.visibility === "unlisted" ? (
-              <>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  aria-label={`Copy share link for ${site.name}`}
-                  onClick={() => {
-                    void copy(site.shareUrl);
-                  }}
-                >
-                  Share
-                </Button>
-                <Button
-                  size="xs"
-                  variant="ghost"
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <KeycapButton
+                    density="compact"
+                    label="⋯"
+                    aria-label={`More actions for ${site.name}`}
+                  />
+                }
+              />
+              <DropdownMenuContent align="end">
+                {site.visibility === "unlisted" ? (
+                  <>
+                    <DropdownMenuItem
+                      aria-label={`Copy share link for ${site.name}`}
+                      onSelect={() => {
+                        void copy(site.shareUrl);
+                      }}
+                    >
+                      Share
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={mutation.isPending}
+                      aria-label={`Rotate link for ${site.name}`}
+                      onSelect={() => {
+                        setConfirmation({ site, kind: "rotate" });
+                      }}
+                    >
+                      Rotate
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+                <DropdownMenuItem
                   disabled={mutation.isPending}
-                  aria-label={`Rotate link for ${site.name}`}
-                  onClick={() => {
-                    setConfirmation({ site, kind: "rotate" });
+                  aria-label={`Change visibility of ${site.name}`}
+                  onSelect={() => {
+                    if (site.visibility === "unlisted")
+                      setConfirmation({ site, kind: "public" });
+                    else change(site, "unlisted");
                   }}
                 >
-                  Rotate
-                </Button>
-              </>
-            ) : null}
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={mutation.isPending}
-              aria-label={`Change visibility of ${site.name}`}
-              onClick={() => {
-                if (site.visibility === "unlisted")
-                  setConfirmation({ site, kind: "public" });
-                else change(site, "unlisted");
-              }}
-            >
-              {site.visibility === "public" ? "Unlist" : "Publish"}
-            </Button>
-            {port.canDelete ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={mutation.isPending}
-                aria-label={`Delete ${site.name}`}
-                onClick={() => {
-                  setConfirmation({ site, kind: "delete" });
-                }}
-              >
-                Delete
-              </Button>
-            ) : null}
+                  {site.visibility === "public" ? "Unlist" : "Publish"}
+                </DropdownMenuItem>
+                {port.canDelete ? (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={mutation.isPending}
+                    aria-label={`Delete ${site.name}`}
+                    onSelect={() => {
+                      setConfirmation({ site, kind: "delete" });
+                    }}
+                  >
+                    Delete
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </DataRow>
         ))}
       </DataList>

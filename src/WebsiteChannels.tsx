@@ -1,10 +1,10 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
 import { CopyField } from "@fungi.computer/caps/components/copy-field";
 import {
   DataList,
-  DataListHeading,
   DataRow,
   FactRow,
 } from "@fungi.computer/caps/components/data-list";
@@ -303,7 +303,7 @@ export function WebsiteChannels({
     >
       <header className="grid gap-xs">
         <SectionHeading>Channels</SectionHeading>
-        <DataListHeading level={3}>Website</DataListHeading>
+        <SettingsSectionHead title="Website" />
         {copy.intro}
       </header>
       {directory.isPending ? <p role="status">Loading Channels…</p> : null}
@@ -618,7 +618,7 @@ function WebsiteRow({
         <div className="tourtois-website-summary">
           <Sigil name="agent" size={28} />
           <div className="min-w-0 flex-1">
-            <DataListHeading level={3}>{agentName}</DataListHeading>
+            <SettingsSectionHead title={agentName} />
             <p className="tourtois-website-hosts text-sm">{hosts}</p>
           </div>
           <Status

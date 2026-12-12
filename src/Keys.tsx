@@ -1,3 +1,4 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
@@ -308,7 +309,7 @@ function KeysContent({
           }
         />
       ) : null}
-      <SectionHeading>New key</SectionHeading>
+      <SettingsSectionHead title="New key" />
       {issued === null ? (
         options.data === undefined ? (
           <p className="tourtois-settings-empty">Loading capability targets…</p>
@@ -732,7 +733,7 @@ function EditKey({
       aria-label={"Edit " + record.name}
       className="tourtois-settings-stack"
     >
-      <SectionHeading>Edit {record.name}</SectionHeading>
+      <SettingsSectionHead title={`Edit ${record.name}`} />
       <GrantDraft
         port={port}
         options={options}

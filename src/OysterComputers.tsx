@@ -1,3 +1,4 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import { computerIdleSleepAfterText } from "@fungi.computer/agar/computer-contracts";
 import {
@@ -979,7 +980,7 @@ export function OysterComputers({
           </Button>
         </div>
       ) : null}
-      <SectionHeading>New Computer</SectionHeading>
+      <SettingsSectionHead title="New Computer" />
       <SchemaForm
         model={create}
         layout="columns"

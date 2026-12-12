@@ -1,7 +1,7 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import {
   DataList,
-  DataListHeading,
   DataRow,
   FactRow,
 } from "@fungi.computer/caps/components/data-list";
@@ -296,7 +296,7 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
   return (
     <section className="tourtois-websites grid gap-md" aria-label="Discord">
       <header className="grid gap-xs">
-        <DataListHeading level={3}>Discord</DataListHeading>
+        <SettingsSectionHead title="Discord" />
         <p className="text-sm">
           Let people in your Discord server talk to one of your Agents. You
           bring your own Discord application; Fungi holds no Discord account.
@@ -663,7 +663,7 @@ function DiscordRow({
         <div className="tourtois-website-summary">
           <Sigil name="agent" size={28} />
           <div className="min-w-0 flex-1">
-            <DataListHeading level={3}>{agentName}</DataListHeading>
+            <SettingsSectionHead title={agentName} />
             <p className="tourtois-website-hosts text-sm">{places}</p>
           </div>
           <Status

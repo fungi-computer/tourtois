@@ -1,10 +1,8 @@
 import type { Story, StoryDefault } from "@ladle/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { Badge } from "@fungi.computer/caps/components/badge";
-import { Button } from "@fungi.computer/caps/components/button";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { Sigil } from "@fungi.computer/sigils";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
@@ -31,6 +29,7 @@ import {
 import type { KeysPort } from "../src/Keys.js";
 import type { VaultPort, VaultUse, VaultView } from "../src/Vault.js";
 import { OysterImageModels } from "../src/oyster-platform-controls.js";
+import { SettingsSectionHead } from "../src/settings-item.js";
 import type { ConnectionsPort, ConnectionsView } from "../src/Connections.js";
 import type { KeySummary } from "@fungi.computer/ear-tag/keys";
 import { createDesktopFixture } from "./fixtures.js";
@@ -40,6 +39,7 @@ import {
   workbenchAppAdvanced,
   workbenchAppPermissions,
 } from "./settings-permissions.fixture.js";
+import { DefaultAppsFixture, SellingFixture } from "./settings-host.fixture.js";
 import "./workbench.css";
 
 export default { title: "Desktop / System Settings" } satisfies StoryDefault;
@@ -178,6 +178,28 @@ export const AppAdvanced = settings(
   { category: "apps", appKey: inkcapKey, section: "advanced" },
   "full",
   appTabPorts,
+);
+// The Settings home lists every section this host offers, with its counts.
+const homePorts: SettingsSectionPorts = {
+  ...workbenchPorts,
+  defaults: DefaultAppsFixture,
+  selling: SellingFixture,
+  summary: { defaultAppCount: 4, computerCount: 2 },
+  team: {
+    openMembers: () => undefined,
+    close: { available: true, open: () => undefined },
+  },
+};
+export const SettingsHome = settings({ category: "home" }, "full", homePorts);
+export const DefaultApps = settings(
+  { category: "defaults" },
+  "full",
+  homePorts,
+);
+export const Selling = settings(
+  { category: "selling", appId: null },
+  "full",
+  homePorts,
 );
 export const Avatar = settings({ category: "avatar" });
 export const DesktopGills = settings({
@@ -807,6 +829,9 @@ function connectorsStory(
         remove: () => Promise.resolve(),
         tools: () => Promise.resolve(["list_issues", "create_issue"]),
         // The Hub's own section, laid out as the Hub lays it out.
+        hostAdd: options.hosted
+          ? { label: "App or repository", target: { kind: "new" } }
+          : undefined,
         hostSections: options.hosted ? HostedConnectors : undefined,
       };
     });
@@ -839,16 +864,10 @@ function connectorsStory(
 function HostedConnectors() {
   return (
     <section className="tourtois-connectors" aria-label="Connectors">
-      <div className="tourtois-connectors-head">
-        <SectionHeading>Apps and repositories</SectionHeading>
-        <Button variant="secondary" size="sm">
-          Add connector
-        </Button>
-      </div>
-      <p className="tourtois-settings-lede">
-        Apps and Git repositories your Agents can reach. Credentials stay with
-        the Team.
-      </p>
+      <SettingsSectionHead
+        title="Apps and repositories"
+        note="Apps and Git repositories your Agents can reach. Credentials stay with the Team."
+      />
       <DataList aria-label="Team Connectors">
         <DataRow className="p-0">
           <ActionRow
