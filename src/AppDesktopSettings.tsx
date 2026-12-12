@@ -1,4 +1,4 @@
-import { DataListHeading } from "@fungi.computer/caps/components/data-list";
+import { SettingsSectionHead } from "./settings-item.js";
 import { useEffect, useRef, useState } from "react";
 import type { WorkbenchDesktopSettings } from "@fungi.computer/nacre/workbench";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -189,7 +189,7 @@ export function AppDesktopSettings({
   return (
     <section className="tourtois-settings-stack" aria-label="Desktop widgets">
       <header className="grid gap-xs">
-        <DataListHeading level={3}>Desktop widgets</DataListHeading>
+        <SettingsSectionHead title="Desktop widgets" />
         {gills.length ? (
           <p className="tourtois-settings-lede">
             Add this App’s widgets to your personal desktop. Your Team default

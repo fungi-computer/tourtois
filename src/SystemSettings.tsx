@@ -1,3 +1,4 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
@@ -32,11 +33,7 @@ import {
   offeredSettings,
   type SettingsSectionPorts,
 } from "./settings-sections.js";
-import {
-  DataList,
-  DataRow,
-  DataListHeading,
-} from "@fungi.computer/caps/components/data-list";
+import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import {
   SettingsLeaveContext,
   type SettingsLeaveGuard,
@@ -506,7 +503,7 @@ export function SystemSettings({
                 </DataList>
                 {needsUpdate.length > 0 ? (
                   <>
-                    <DataListHeading level={3}>Needs update</DataListHeading>
+                    <SettingsSectionHead title="Needs update" />
                     {needsUpdate.some(
                       (app) => app.reinstallCommand !== undefined,
                     ) ? (

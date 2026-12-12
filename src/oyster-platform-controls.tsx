@@ -2,6 +2,7 @@
 // App Permissions frame Oyster's own grants page, never its implementation.
 // Connections, Keys and Computers retain their existing host-backed ports.
 // A host with its own Settings (the Hub) never calls this entrypoint.
+import { SettingsSectionHead } from "./settings-item.js";
 import "@fungi.computer/parakeet/styles.css";
 import "./shell.css";
 import { AppError } from "@fungi.computer/agar";
@@ -12,7 +13,6 @@ import {
   workbenchComputerDirectorySchema,
   workbenchDirectorySchema,
 } from "@fungi.computer/nacre/workbench-directory";
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
 import { FormFooter } from "@fungi.computer/caps/components/field";
 import { Prose } from "@fungi.computer/caps/components/prose";
@@ -701,7 +701,7 @@ const oysterWebsiteCopy: WebsiteChannelsCopy = {
 export function OysterImageModels() {
   return (
     <section className="tourtois-settings-stack" aria-label="Image models">
-      <SectionHeading>Image models</SectionHeading>
+      <SettingsSectionHead title="Image models" />
       <p className="tourtois-settings-lede">
         Flux images use Cloudflare Workers AI.
       </p>

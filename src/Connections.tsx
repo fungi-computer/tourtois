@@ -20,9 +20,15 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState, type ComponentType } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
 import type { ConnectorsTarget, Navigate } from "./settings-sections.js";
 import * as z from "zod";
-import { SettingsItem } from "./settings-item.js";
+import { SettingsItem, SettingsSectionHead } from "./settings-item.js";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
@@ -102,6 +108,11 @@ export type ConnectionsPort = Readonly<{
   tools(connectionId: string): Promise<readonly string[]>;
   /** Where the host edits a connection it has its own editor for, or null. */
   editor?(connection: ConnectionRecord): ConnectorsTarget | null;
+  /**
+   * The host's own kind of connector (an App or repository), offered beside a
+   * remote MCP server under the one Add connector key.
+   */
+  hostAdd?: Readonly<{ label: string; target: ConnectorsTarget }>;
   /** The host's own connector editors (Apps, Git, importing a spec), shown beside the list. */
   hostSections?: ComponentType<{
     target: ConnectorsTarget;
@@ -154,12 +165,9 @@ export function Connections({
     mutationFn: (connectionId: string) => port.remove(connectionId),
     onSuccess: refresh,
     onError: (cause) => {
-      toast.error(
-        failureMessage("The connection could not be removed", cause),
-        {
-          toasterId: WORKBENCH_NOTICES,
-        },
-      );
+      toast.error(failureMessage("The connector could not be removed", cause), {
+        toasterId: WORKBENCH_NOTICES,
+      });
     },
   });
   const agents = view.data?.agents ?? [];
@@ -171,27 +179,56 @@ export function Connections({
   return (
     <section
       className="tourtois-settings-content tourtois-connectors"
-      aria-label="Connections"
+      aria-label="Connectors"
     >
       <div className="tourtois-connectors-head">
-        <SectionHeading>Connections</SectionHeading>
+        <SectionHeading>Connectors</SectionHeading>
         {view.isSuccess && !adding ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            Add connection
-          </Button>
+          port.hostAdd ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="secondary" size="sm" />}
+              >
+                Add connector
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setAdding(true);
+                  }}
+                >
+                  Remote MCP server
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (port.hostAdd)
+                      onNavigate({
+                        category: "connectors",
+                        target: port.hostAdd.target,
+                      });
+                  }}
+                >
+                  {port.hostAdd.label}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              Add connector
+            </Button>
+          )
         ) : null}
       </div>
-      <p className="tourtois-settings-lede">
-        Connect a remote MCP server, then choose which Agents may use it. A
-        token is sealed by this host, never given to an Agent, and never shown
-        again.
-      </p>
+      <SettingsSectionHead
+        title="Remote MCP servers"
+        note="Connect a remote MCP server, then choose which Agents may use it. A token is sealed by this host, never given to an Agent, and never shown again."
+      />
       {view.data?.callbackUrl ? (
         <div className="tourtois-settings-fact">
           <DataList density="compact" aria-label="Sign-in redirect URL">
@@ -207,10 +244,10 @@ export function Connections({
           </p>
         </div>
       ) : null}
-      {view.isPending ? <p>Loading connections…</p> : null}
+      {view.isPending ? <p>Loading connectors…</p> : null}
       {view.isError ? (
         <div role="status" className="tourtois-settings-notice">
-          <p>Connections could not be loaded.</p>
+          <p>Connectors could not be loaded.</p>
           <Button
             size="sm"
             variant="outline"
@@ -223,9 +260,9 @@ export function Connections({
       {view.isSuccess ? (
         <>
           {connections.length === 0 ? (
-            <p>No connections yet.</p>
+            <p>No remote servers yet.</p>
           ) : (
-            <DataList aria-label="Connections">
+            <DataList aria-label="Remote MCP servers">
               {connections.map((connection) => (
                 <DataRow key={connection.connectionId}>
                   <SettingsItem
@@ -567,7 +604,7 @@ function AddWithToken({
           error:
             cause instanceof Error
               ? cause.message
-              : "The connection could not be made.",
+              : "The connector could not be added.",
         };
       }
     },
@@ -576,12 +613,12 @@ function AddWithToken({
     <SchemaForm
       model={model}
       layout="columns"
-      aria-label="Add connection"
+      aria-label="Add remote MCP server"
       disabled={add.isPending}
       footer={
         <FormFooter divider={false} error={model.error}>
           <Button type="submit">
-            {add.isPending ? "Connecting…" : "Add connection"}
+            {add.isPending ? "Connecting…" : "Add server"}
           </Button>
         </FormFooter>
       }
@@ -667,7 +704,7 @@ function AddWithSignIn({
           error:
             cause instanceof Error
               ? cause.message
-              : "The connection could not be made.",
+              : "The connector could not be added.",
         };
       }
     },
@@ -676,12 +713,12 @@ function AddWithSignIn({
     <SchemaForm
       model={model}
       layout="columns"
-      aria-label="Add connection"
+      aria-label="Add remote MCP server"
       disabled={add.isPending}
       footer={
         <FormFooter divider={false} error={model.error}>
           <Button type="submit">
-            {add.isPending ? "Connecting…" : "Add connection"}
+            {add.isPending ? "Connecting…" : "Add server"}
           </Button>
         </FormFooter>
       }

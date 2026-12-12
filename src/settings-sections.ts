@@ -32,7 +32,7 @@ export type TeamAdministrationPort = Readonly<{
 export type SettingsSectionPorts = Readonly<{
   /** The person's avatar, read and saved through the host's account. */
   avatar?: Readonly<{ read: MemberAvatarReader; save: MemberAvatarSave }>;
-  /** Connections settings: the host's connections, who may use them, and its own editors beside. */
+  /** Connectors settings: the host's connections, who may use them, and its own editors beside. */
   connections?: ConnectionsPort;
   /** Each Computer's outside access. */
   computers?: ComponentType;

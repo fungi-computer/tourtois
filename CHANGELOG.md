@@ -1,5 +1,23 @@
 # @fungi.computer/tourtois
 
+## 0.44.16
+
+### Patch Changes
+
+- Changes since 0.44.15:
+
+  - fix(tourtois): keep settings sub-sections as level-three headings
+  - fix(tourtois): space the Site row keys and match Default Apps casing
+  - fix(tourtois): one Connectors page, Site row menus and one sub-section
+    heading
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.22.6
+  - @fungi.computer/agar@0.41.1
+  - @fungi.computer/nacre@0.16.8
+  - @fungi.computer/parakeet@0.21.43
+  - @fungi.computer/session-wire@0.0.25
+
 ## 0.44.15
 
 ### Patch Changes

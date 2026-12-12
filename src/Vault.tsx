@@ -34,7 +34,7 @@ import {
 } from "react";
 import * as z from "zod";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
-import { SettingsItem } from "./settings-item.js";
+import { SettingsItem, SettingsSectionHead } from "./settings-item.js";
 
 const methods = [
   "GET",
@@ -364,18 +364,6 @@ function Choice({
   );
 }
 
-/** A section's title at the shared left edge, its explanation under it. */
-function SectionHead({ title, note }: { title: string; note: string }) {
-  return (
-    <header className="tourtois-vault-section-head">
-      <SectionHeading className="tourtois-vault-section-title">
-        {title}
-      </SectionHeading>
-      <p className="tourtois-vault-note">{note}</p>
-    </header>
-  );
-}
-
 /**
  * The add form under a list: closed behind its opener until asked for, and
  * always open while the list is empty. Opening moves focus to the first field.
@@ -636,7 +624,7 @@ function ModelKeys({
   };
   return (
     <section className="tourtois-settings-stack" aria-label="Model keys">
-      <SectionHead
+      <SettingsSectionHead
         title="Model keys"
         note="The provider keys your Agents chat on. Each is checked with its provider when you add it."
       />
@@ -1007,7 +995,7 @@ function AgentModels({
   const data = models.data;
   return (
     <section className="tourtois-settings-stack" aria-label="Agent models">
-      <SectionHead
+      <SettingsSectionHead
         title="Agent models"
         note="The model each Agent chats on, and the key it runs on."
       />
@@ -1278,7 +1266,7 @@ function Secrets({
   const [formKey, setFormKey] = useState(0);
   return (
     <section className="tourtois-settings-stack" aria-label="Secrets">
-      <SectionHead
+      <SettingsSectionHead
         title="Secrets"
         note="An API key or token bound to the exact sites that may receive it. It is added to a request on the way out, only for the Agents and Computers you choose."
       />
@@ -1344,7 +1332,7 @@ function ConnectionCredentials({
       className="tourtois-settings-stack"
       aria-label="Connection credentials"
     >
-      <SectionHead
+      <SettingsSectionHead
         title="Connection credentials"
         note="Values your Connections signed in with or were given. Rotate or revoke them here."
       />

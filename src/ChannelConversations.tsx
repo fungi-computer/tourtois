@@ -1,8 +1,5 @@
-import {
-  DataList,
-  DataListHeading,
-  DataRow,
-} from "@fungi.computer/caps/components/data-list";
+import { SettingsSectionHead } from "./settings-item.js";
+import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { channelWhen } from "./channel-time.js";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import type {
@@ -79,9 +76,7 @@ export function ChannelConversations({
   });
   return (
     <section className="grid gap-sm" aria-label="Conversations">
-      <DataListHeading level={3} className="tourtois-conversations-heading">
-        Conversations
-      </DataListHeading>
+      <SettingsSectionHead title="Conversations" />
       {shown ? null : (
         <KeycapButton
           density="compact"
@@ -159,9 +154,7 @@ export function ChannelConversations({
       ) : null}
       {undelivered.data !== undefined && undelivered.data.length > 0 ? (
         <section className="grid gap-xs" aria-label="Replies not delivered">
-          <DataListHeading level={3} className="tourtois-conversations-heading">
-            Not delivered
-          </DataListHeading>
+          <SettingsSectionHead title="Not delivered" />
           <DataList density="compact" aria-label="Replies not delivered">
             {undelivered.data.map((problem) => (
               <DataRow key={problem.id}>

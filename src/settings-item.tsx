@@ -42,3 +42,28 @@ export function SettingsItem({
     </div>
   );
 }
+
+/**
+ * A sub-section's title at the shared left edge, its explanation under it:
+ * the one heading style every Settings screen uses below its page title.
+ */
+export function SettingsSectionHead({
+  title,
+  note,
+  level = 3,
+}: {
+  title: ReactNode;
+  note?: ReactNode;
+  /** Sub-sections sit under the page's h2; a page with an h1 passes 2. */
+  level?: 2 | 3;
+}) {
+  const Heading = level === 2 ? "h2" : "h3";
+  return (
+    <header className="tourtois-vault-section-head">
+      <Heading className="caps-section-heading tourtois-vault-section-title">
+        {title}
+      </Heading>
+      {note ? <p className="tourtois-vault-note">{note}</p> : null}
+    </header>
+  );
+}

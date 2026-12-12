@@ -1,9 +1,6 @@
+import { SettingsSectionHead } from "./settings-item.js";
 import { appCallMethodLabel } from "@fungi.computer/nacre/app-directory";
-import {
-  DataList,
-  DataListHeading,
-  DataRow,
-} from "@fungi.computer/caps/components/data-list";
+import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import type { AppDeclaration } from "@fungi.computer/puffball/app";
 
 /** The declared deputy ceiling, shown identically on both hosts; this grants nothing. */
@@ -17,7 +14,7 @@ export function AppCallPermissions({
   if (!calls?.length) return null;
   return (
     <section aria-label="Calls to other Apps">
-      <DataListHeading level={3}>Other Apps</DataListHeading>
+      <SettingsSectionHead title="Other Apps" />
       <DataList density="compact">
         {calls.map((call) => (
           <DataRow key={call.appId}>

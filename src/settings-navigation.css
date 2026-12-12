@@ -159,10 +159,6 @@
   min-width: 0;
 }
 
-/* The Conversations and Not delivered labels sit on their rows' left edge. */
-.tourtois-conversations-heading {
-  padding-inline: 0;
-}
 /* On a phone the control that reads a transcript is a full touch target. */
 @media (max-width: 40rem) {
   .tourtois-conversation-row button {
@@ -223,9 +219,9 @@
   .tourtois-site-visibility {
     display: none;
   }
-  .tourtois-site-row {
-    gap: 0;
-  }
+}
+.tourtois-system-settings .tourtois-site-row {
+  gap: var(--spacing-xs);
 }
 
 /* Settings is a dense place. Caps controls keep their material and shape, one
@@ -244,10 +240,17 @@
   margin: 0;
 }
 
-/* Section labels and rows start on the page's own left edge: no indent. */
-.tourtois-system-settings .caps-data-list-heading {
-  padding-inline: 0;
+/* A Caps form section's title is the same sub-section heading as every other. */
+.tourtois-system-settings .caps-form-section-title {
+  font-size: var(--text-base);
+  font-weight: 650;
 }
+.tourtois-system-settings .caps-form-section-description {
+  max-width: 60ch;
+  font-size: var(--text-sm);
+}
+
+/* Rows start on the page's own left edge: no indent. */
 .tourtois-system-settings .list > .list-row {
   padding-inline: 0;
 }
@@ -328,4 +331,9 @@
     height: 2rem;
     min-height: 2rem;
   }
+}
+
+/* The Danger zone sits apart from the cards above it. */
+.tourtois-system-settings .tourtois-settings-danger {
+  margin-top: var(--spacing-md);
 }

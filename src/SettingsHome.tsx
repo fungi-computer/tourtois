@@ -1,4 +1,4 @@
-import { DataListHeading } from "@fungi.computer/caps/components/data-list";
+import { SettingsSectionHead } from "./settings-item.js";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { Sigil } from "@fungi.computer/sigils";
@@ -106,9 +106,9 @@ export function SettingsHome({
         {offers("defaults") ? (
           <DataRow className="p-0">
             <ActionRow
-              aria-label="Default apps"
+              aria-label="Default Apps"
               icon={<Sigil name="installApps" />}
-              label="Default apps"
+              label="Default Apps"
               description="Apps for everyday tasks."
               trailing={
                 summary.defaultAppCount === null ? null : (
@@ -214,10 +214,11 @@ export function SettingsHome({
         ) : null}
       </DataList>
       {close !== undefined ? (
-        <section className="grid gap-sm" aria-label="Danger zone">
-          <DataListHeading level={3} className="tourtois-settings-app-heading">
-            Danger zone
-          </DataListHeading>
+        <section
+          className="grid gap-sm tourtois-settings-danger"
+          aria-label="Danger zone"
+        >
+          <SettingsSectionHead title="Danger zone" />
           <DataList density="compact" aria-label="Team closure">
             <DataRow className="p-0">
               <ActionRow
