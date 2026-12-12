@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.44.13
+
+### Patch Changes
+
+- Changes since 0.44.12:
+
+  - fix(tourtois): tighten settings rows, empty states and phone headers
+
 ## 0.44.12
 
 ### Patch Changes

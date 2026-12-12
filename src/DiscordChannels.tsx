@@ -342,7 +342,9 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
               ))}
             </DataList>
           ) : adding ? null : (
-            <p className="text-sm">No Discord applications yet.</p>
+            <p className="tourtois-settings-empty">
+              No Discord applications yet.
+            </p>
           )}
           {adding ? (
             <AddDiscord

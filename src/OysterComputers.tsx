@@ -855,7 +855,11 @@ export function OysterComputers({
         </div>
       ) : null}
       {inventory.isSuccess && computers.length === 0 ? (
-        <p>No Computers on this page.</p>
+        <p className="tourtois-settings-empty">
+          {offset === 0
+            ? "No Computers yet. Create one below."
+            : "No Computers on this page."}
+        </p>
       ) : null}
       {computers.map((computer) => {
         const isDefault =
@@ -975,6 +979,7 @@ export function OysterComputers({
           </Button>
         </div>
       ) : null}
+      <SectionHeading>New Computer</SectionHeading>
       <SchemaForm
         model={create}
         layout="columns"

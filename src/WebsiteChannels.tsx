@@ -346,7 +346,7 @@ export function WebsiteChannels({
               ))}
             </DataList>
           ) : adding ? null : (
-            <p className="text-sm">No websites yet.</p>
+            <p className="tourtois-settings-empty">No websites yet.</p>
           )}
           {creatingAssistant && assistant !== undefined ? (
             assistant(
@@ -382,7 +382,12 @@ export function WebsiteChannels({
             </p>
           ) : (
             <div className="flex justify-end">
+              {/* Like Discord: the main action until a website exists, then
+                  the quiet way to add another. */}
               <Button
+                variant={
+                  directory.data.sites.length === 0 ? "primary" : "outline"
+                }
                 onClick={() => {
                   if (agents.length === 0) {
                     setCreatingAssistant(true);

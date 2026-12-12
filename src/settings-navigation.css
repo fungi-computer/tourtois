@@ -217,6 +217,7 @@
 }
 .tourtois-site-visibility {
   font-size: var(--text-xs);
+  color: var(--stipe-fg-muted);
 }
 @media (max-width: 640px) {
   .tourtois-site-visibility {
@@ -278,6 +279,12 @@
   height: 1.25rem;
 }
 
+/* A desktop widget's size picker keeps its width beside its add key. */
+.tourtois-gill-size {
+  flex: none;
+  width: 7rem;
+}
+
 /* A fact and its one-line hint sit together, on the page's left edge. */
 .tourtois-settings-fact {
   display: grid;
@@ -301,6 +308,11 @@
   }
   .tourtois-system-settings .tourtois-settings-app-header .caps-tabs-segmented {
     flex: 1;
+  }
+  /* An App with one section has no tabs; its empty header row goes too. */
+  .tourtois-system-settings
+    .tourtois-settings-app-header:not(:has(> [role="tablist"]:not([hidden]))) {
+    display: none;
   }
 }
 

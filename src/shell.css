@@ -330,7 +330,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-xs) var(--spacing-sm);
+  gap: var(--spacing-sm);
   min-width: 0;
 }
 .list-row > .tourtois-settings-item {
@@ -399,12 +399,13 @@
 .tourtois-settings-item-detail > p {
   margin: 0;
 }
+/* Keys sit centred on their line; when the line wraps on a phone, the
+   item's own row gap spaces them from the detail above. */
 .tourtois-settings-item-keys {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-xs) var(--spacing-sm);
-  margin-top: 0.5rem;
 }
 
 .tourtois-issued-key {

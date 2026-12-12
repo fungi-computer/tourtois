@@ -6,6 +6,7 @@ import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { Select } from "@fungi.computer/caps/components/select";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
+import { SettingsItem } from "./settings-item.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type {
   AppDirectoryEntry,
@@ -113,61 +114,60 @@ function GillOption({
     }
   };
   return (
-    <DataRow style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div>
-        <strong>{gill.title}</strong>
-        <p>
-          {saved === null && !unavailable && "Reading your desktop…"}
-          {saved === null && unavailable && "Your desktop is unavailable."}
-          {saved !== null && onDesktop && (
-            <span role="status">
-              On your desktop ·{" "}
-              {saved.map((value) => sizeLabels[value]).join(", ")}
-            </span>
-          )}
-          {saved !== null &&
-            !onDesktop &&
-            "Choose a size, then add this widget to your desktop."}
-        </p>
-      </div>
-      <div
-        className="flex flex-wrap items-center gap-2"
-        style={{ gridRow: 2, gridColumn: "1 / -1" }}
-      >
-        {!onDesktop ? (
-          <div style={{ width: "7rem", flex: "0 0 auto" }}>
-            <Select
-              aria-label={`Size for ${gill.title}`}
-              value={size}
+    <DataRow>
+      <SettingsItem
+        title={gill.title}
+        detail={
+          <p>
+            {saved === null && !unavailable && "Reading your desktop…"}
+            {saved === null && unavailable && "Your desktop is unavailable."}
+            {saved !== null && onDesktop && (
+              <span role="status">
+                On your desktop ·{" "}
+                {saved.map((value) => sizeLabels[value]).join(", ")}
+              </span>
+            )}
+            {saved !== null && !onDesktop && "Not on your desktop yet."}
+          </p>
+        }
+        actions={
+          <>
+            {!onDesktop ? (
+              <div className="tourtois-gill-size">
+                <Select
+                  aria-label={`Size for ${gill.title}`}
+                  value={size}
+                  disabled={pending || saved === null || !consentReady}
+                  onChange={(event) => {
+                    const next = sizes.find(
+                      (value) => value === event.currentTarget.value,
+                    );
+                    if (next) setSize(next);
+                  }}
+                >
+                  {sizes.map((value) => (
+                    <option key={value} value={value}>
+                      {sizeLabels[value]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              loading={pending}
               disabled={pending || saved === null || !consentReady}
-              onChange={(event) => {
-                const next = sizes.find(
-                  (value) => value === event.currentTarget.value,
-                );
-                if (next) setSize(next);
+              onClick={(event) => {
+                if (event.detail > 1) return;
+                void change();
               }}
             >
-              {sizes.map((value) => (
-                <option key={value} value={value}>
-                  {sizeLabels[value]}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : null}
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={pending}
-          disabled={pending || saved === null || !consentReady}
-          onClick={(event) => {
-            if (event.detail > 1) return;
-            void change();
-          }}
-        >
-          {onDesktop ? "Remove from desktop" : "Add to desktop"}
-        </Button>
-      </div>
+              {onDesktop ? "Remove from desktop" : "Add to desktop"}
+            </Button>
+          </>
+        }
+      />
     </DataRow>
   );
 }
@@ -187,14 +187,18 @@ export function AppDesktopSettings({
       ? app.gills.filter((gill) => gill.desktop)
       : [];
   return (
-    <section aria-label="Desktop widgets">
-      <DataListHeading level={3}>Desktop widgets</DataListHeading>
-      <p>
-        Add this App’s widgets to your personal desktop. Your Team default stays
-        unchanged.
-      </p>
+    <section className="tourtois-settings-stack" aria-label="Desktop widgets">
+      <header className="grid gap-xs">
+        <DataListHeading level={3}>Desktop widgets</DataListHeading>
+        {gills.length ? (
+          <p className="tourtois-settings-lede">
+            Add this App’s widgets to your personal desktop. Your Team default
+            stays unchanged.
+          </p>
+        ) : null}
+      </header>
       {gills.length ? (
-        <DataList aria-label="Available desktop widgets">
+        <DataList density="compact" aria-label="Available desktop widgets">
           {gills.map((gill) => (
             <GillOption
               key={gill.id}
@@ -206,7 +210,7 @@ export function AppDesktopSettings({
           ))}
         </DataList>
       ) : (
-        <p>
+        <p className="tourtois-settings-empty">
           {app.availability === "available"
             ? "This App offers no desktop widgets."
             : "This App is unavailable. Its widgets cannot be added."}

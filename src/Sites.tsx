@@ -90,7 +90,7 @@ export function Sites({ port }: { port: SitesPort }) {
       aria-label="Sites"
     >
       <SectionHeading>Sites</SectionHeading>
-      <p>
+      <p className="tourtois-settings-lede">
         Pages and services your Agents published. Private Sites are not
         available yet.
       </p>
@@ -106,7 +106,9 @@ export function Sites({ port }: { port: SitesPort }) {
         </Button>
       ) : null}
       {sites.data?.length === 0 ? (
-        <p>No Sites yet. Ask an Agent to publish a page or service.</p>
+        <p className="tourtois-settings-empty">
+          No Sites yet. Ask an Agent to publish a page or service.
+        </p>
       ) : null}
       <DataList density="compact" aria-label="Published Sites">
         {sites.data?.map((site) => (
