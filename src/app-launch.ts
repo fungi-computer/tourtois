@@ -168,7 +168,8 @@ export function createAppLaunchDescriptor(
     String(installation.authorityVersion),
   );
   href.searchParams.set("releaseId", installation.releaseId);
-  href.searchParams.set("surfaceRoute", installation.surface.stableRoute);
+  if (installation.surface.stableRoute !== null)
+    href.searchParams.set("surfaceRoute", installation.surface.stableRoute);
   return {
     windowId: "app:" + installation.surfaceId,
     surfaceId: installation.surfaceId,

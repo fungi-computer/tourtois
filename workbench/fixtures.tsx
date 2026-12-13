@@ -343,6 +343,7 @@ export function createDesktopFixture(
     | "trellis"
     | "workflows-missing-icon"
     | "unpublished-app"
+    | "private-app"
     | "ready"
     | "empty"
     | "unavailable"
@@ -684,7 +685,13 @@ export function createDesktopFixture(
                         }
                       : app,
                   )
-                : apps;
+                : scenario === "private-app"
+                  ? apps.map((app) =>
+                      app.appId === "prints"
+                        ? { ...app, surface: { stableRoute: null } }
+                        : app,
+                    )
+                  : apps;
         const directory: AppDirectory = {
           actorIsTeamOwner: true,
           apps:

@@ -163,6 +163,10 @@ const workspace = createDesktopFixture();
 export const Workspace: Story = () => <Desktop fixture={workspace} />;
 Workspace.msw = workspace.handlers;
 
+const privateApp = createDesktopFixture("private-app");
+export const PrivateApp: Story = () => <Desktop fixture={privateApp} />;
+PrivateApp.msw = privateApp.handlers;
+
 // Docs hero shot: Grove opens its own timeline conversation; the desktop
 // shows only its windows. Reproduce it in the default Tiled layout: open Grove, then Prints.
 const hero = createDesktopFixture("hero");

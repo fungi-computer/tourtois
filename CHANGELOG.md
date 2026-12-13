@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.44.28
+
+### Patch Changes
+
+- Changes since 0.44.27:
+
+  - fix(hub): open accepted private apps and honor journey decisions
+
+- Updated dependencies
+  - @fungi.computer/nacre@0.16.14
+
 ## 0.44.27
 
 ### Patch Changes
