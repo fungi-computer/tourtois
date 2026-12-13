@@ -51,7 +51,7 @@ import {
   type LayoutSnapshot,
   type SnapshotTile,
 } from "./layout-snapshot.js";
-import { FADE_MS, useShowAfter } from "@fungi.computer/caps/lib/show-after";
+import { FADE_MS } from "@fungi.computer/caps/lib/show-after";
 
 export type DesktopProps = {
   phone: boolean;
@@ -137,10 +137,10 @@ export function Desktop(props: DesktopProps) {
       owner.invalidate();
     readCatalog.current = catalog;
   }, [owner, catalog, appsLoading]);
-  // While the owner read is in flight the desktop is blank for a moment, then
-  // draws skeleton tiles where the real ones land; a quick read shows nothing.
+  // Continue the document's skeleton immediately through the owner read;
+  // delaying it would expose an empty desktop at the shell handoff.
   const pending = owner === null && error === null;
-  const skeletonShown = useShowAfter(pending);
+  const skeletonShown = pending;
   const [skeletonMounted, setSkeletonMounted] = useState(false);
   useEffect(() => {
     if (skeletonShown) {

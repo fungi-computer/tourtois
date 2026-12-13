@@ -3,7 +3,7 @@ import { tourtoisQueryKeys } from "./queries.js";
 import { TourtoisLayers } from "./layers.js";
 import { useQuery } from "@tanstack/react-query";
 import { MaosaicoRoot } from "@fungi.computer/maosaico";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ComputerOption } from "./app-launch.js";
 import { AppWorkbench } from "./AppWorkbench.js";
 import { tileGap } from "./tile-gap.js";
@@ -47,9 +47,12 @@ export type TeamTourtoisProps = Readonly<{
 function useWorkbenchBounds() {
   const ref = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
+    // The first desktop frame must already choose the correct breakpoint.
+    // Waiting for ResizeObserver paints a phone layout on a wide desktop.
+    setBounds({ width: element.clientWidth, height: element.clientHeight });
     const observer = new ResizeObserver(([entry]) => {
       setBounds({
         height: Math.max(0, entry?.contentRect.height ?? 0),

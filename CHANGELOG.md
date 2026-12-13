@@ -1,5 +1,17 @@
 # @fungi.computer/tourtois
 
+## 0.44.27
+
+### Patch Changes
+
+- Changes since 0.44.26:
+
+  - fix(hub): preserve canvas bounds before styles arrive
+  - fix(hub): paint the theme canvas before stylesheet loading
+  - fix(hub): keep desktop chrome stable through handoff
+  - fix(tourtois): stringify skeleton css dimensions
+  - fix(hub): paint the desktop skeleton before javascript
+
 ## 0.44.26
 
 ### Patch Changes

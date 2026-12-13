@@ -135,6 +135,8 @@
   }
 }
 .tourtois-frame-status {
+  flex: 0 1 24rem;
+  text-align: end;
   margin-inline-start: auto;
   min-width: 0;
   overflow: hidden;

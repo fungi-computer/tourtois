@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
 import type { LayoutSnapshot, SnapshotTile } from "./layout-snapshot.js";
 
@@ -111,8 +110,8 @@ function SkeletonTile({
   width,
 }: {
   tile: SnapshotTile;
-  left: number;
-  width: number;
+  left: string;
+  width: string;
 }) {
   return (
     <div
@@ -148,21 +147,6 @@ export function DesktopSkeleton({
   snapshot: LayoutSnapshot;
   leaving?: boolean;
 }) {
-  const stage = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const node = stage.current;
-    if (!node) return undefined;
-    setWidth(node.clientWidth);
-    const observer = new ResizeObserver(() => {
-      setWidth(node.clientWidth);
-    });
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  const column = (width - gap * (snapshot.columns - 1)) / snapshot.columns;
   const height = Math.max(
     0,
     ...snapshot.tiles.map((tile) => tile.y + tile.height),
@@ -175,21 +159,18 @@ export function DesktopSkeleton({
       data-desktop-skeleton
     >
       <div
-        ref={stage}
         className="tourtois-desktop-stage"
         style={{ height }}
         data-desktop-columns={snapshot.columns}
       >
-        {width > 0
-          ? snapshot.tiles.map((tile) => (
-              <SkeletonTile
-                key={tile.id}
-                tile={tile}
-                left={tile.col * (column + gap)}
-                width={tile.w * column + (tile.w - 1) * gap}
-              />
-            ))
-          : null}
+        {snapshot.tiles.map((tile) => (
+          <SkeletonTile
+            key={tile.id}
+            tile={tile}
+            left={`calc(${String((tile.col / snapshot.columns) * 100)}% + ${String((tile.col * gap) / snapshot.columns)}px)`}
+            width={`calc(${String((tile.w / snapshot.columns) * 100)}% - ${String(gap * (1 - tile.w / snapshot.columns))}px)`}
+          />
+        ))}
       </div>
     </div>
   );
