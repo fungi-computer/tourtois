@@ -1068,32 +1068,30 @@
   font-size: var(--text-xs);
   margin-block-start: var(--spacing-xs);
 }
-/* While an App opens, a 32px status row floats over the top of its still-empty
-   slot. It has no height in the flow, so it never pushes the App down when it
-   leaves, and it shows only after a second. */
-.tourtois-app-loading {
-  block-size: 0;
-  flex: 0 0 auto;
-  overflow: visible;
-  pointer-events: none;
+/* Loading overlays the body without moving the stable App mount or chrome. */
+.tourtois-app-content {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
   position: relative;
+}
+.tourtois-app-content[hidden] {
+  display: none;
+}
+.tourtois-app-loading {
+  display: grid;
+  inset: 0;
+  padding: var(--spacing-lg);
+  place-items: center;
+  pointer-events: none;
+  position: absolute;
   z-index: 1;
 }
-.tourtois-app-loading-row {
-  align-items: center;
-  block-size: 32px;
-  column-gap: var(--spacing-md);
-  display: flex;
-  font-size: var(--text-sm);
-  inset-inline: 0;
-  opacity: 0;
-  padding-inline: var(--spacing-lg);
-  position: absolute;
-  top: 0;
-  transition: opacity 150ms ease-out;
-}
-.tourtois-app-loading-row[data-shown] {
-  opacity: 1;
+.tourtois-app-loading .caps-loading-state {
+  flex-direction: column;
+  gap: var(--spacing-md);
+  text-align: center;
 }
 /* The App's frame stays invisible until it reports ready, then fades in. */
 .tourtois-pane-body {
@@ -1104,7 +1102,6 @@
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tourtois-app-loading-row,
   .tourtois-pane-body {
     transition: none;
   }

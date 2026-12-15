@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.44.40
+
+### Patch Changes
+
+- Changes since 0.44.39:
+
+  - fix(tourtois): center app opening states with the caps loader
+
 ## 0.44.39
 
 ### Patch Changes

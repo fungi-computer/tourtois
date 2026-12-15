@@ -649,15 +649,6 @@ export function AppPane({
             </>
           }
         />
-        {opening ? (
-          <OpeningRow
-            message={
-              projection.status === "getting-ready"
-                ? `Getting ${projection.launch.title} ready…`
-                : `Opening ${projection.launch.title}…`
-            }
-          />
-        ) : null}
         {projection.status === "error" ? (
           <div className="tourtois-window-status">
             <WindowFailure
@@ -676,12 +667,25 @@ export function AppPane({
         {/* The App's sandboxed frame lives in this body for the window's whole
           life: it moves, clips and stacks with the window. A click into it
           raises the window through the App's own focus report. */}
-        <WindowBody
-          ref={containerRef}
-          className="tourtois-pane-body"
-          data-app-opening={opening ? "" : undefined}
+        <div
+          className="tourtois-app-content"
           hidden={projection.status === "error"}
-        />
+        >
+          {opening ? (
+            <OpeningRow
+              message={
+                projection.status === "getting-ready"
+                  ? `Getting ${projection.launch.title} ready…`
+                  : `Opening ${projection.launch.title}…`
+              }
+            />
+          ) : null}
+          <WindowBody
+            ref={containerRef}
+            className="tourtois-pane-body"
+            data-app-opening={opening ? "" : undefined}
+          />
+        </div>
         <WindowStatusBar
           projection={projection}
           grip={resizeGrip(resizable, binding.resizeProps)}

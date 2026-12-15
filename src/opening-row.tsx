@@ -1,25 +1,18 @@
-import { Loader } from "@fungi.computer/caps/components/loader";
-import {
-  STATUS_DELAY_MS,
-  useShowAfter,
-} from "@fungi.computer/caps/lib/show-after";
+import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { STATUS_DELAY_MS } from "@fungi.computer/caps/lib/show-after";
 
-/**
- * Says what a window is waiting for, but only after a second, and floating
- * over the top of the still-empty App slot: it takes no room, so nothing in
- * the window moves when it appears or leaves.
- */
+/** A delayed Caps formation centered over the still-empty App body. */
 export function OpeningRow({ message }: { message: string }) {
-  const shown = useShowAfter(true, { delayMs: STATUS_DELAY_MS });
   return (
     <div className="tourtois-app-loading" aria-hidden="true">
-      <div
-        className="tourtois-app-loading-row"
-        data-shown={shown ? "" : undefined}
-      >
-        <Loader decorative variant="line" size="sm" />
-        <span>{message}</span>
-      </div>
+      <LoadingState
+        message={message}
+        framed={false}
+        size="lg"
+        variant="bloom"
+        delayMs={STATUS_DELAY_MS}
+        slowAfterMs={Infinity}
+      />
     </div>
   );
 }
