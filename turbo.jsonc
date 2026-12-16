@@ -2,6 +2,17 @@
   "$schema": "https://turborepo.com/schema.json",
   "extends": ["//"],
   "tasks": {
+    "test:merge": {
+      "dependsOn": ["build", "@botanical/repository#build:workbench"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.mjs,error-text.d.mts}",
+        "$TURBO_ROOT$/apps/grove/test/journey-{window,conversation}.mjs",
+        "$TURBO_ROOT$/tooling/deployment/journey/{session-probe.mjs,composer-send.mjs}",
+        "$TURBO_ROOT$/tooling/deployment/caught-error.mjs",
+      ],
+    },
+
     // Standalone Settings tests consume Nacre's maintained Computer wire
     // schemas; hash their actual producer build with the UI under test.
     "test:unit": {
@@ -10,6 +21,10 @@
     // Workbench fixtures import Shed and Workflows source, which read the
     // Lantern and workflows-wire builds.
     "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",
+      ],
       "dependsOn": [
         "build",
         "@fungi.computer/lantern#build",

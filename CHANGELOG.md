@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.44.49
+
+### Patch Changes
+
+- Changes since 0.44.48:
+
+  - fix(deployment): load app journey drivers through native node
+  - fix(deployment): qualify app-owned journey surfaces
+
 ## 0.44.48
 
 ### Patch Changes
