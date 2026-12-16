@@ -164,6 +164,7 @@ const modelKeyMessages = {
   invalid_key: "Choose a provider, name the key and paste it",
   key_removed: "That key was removed",
   key_source_mismatch: "That model does not belong to the key's provider",
+  model_retired: "This model was retired by its provider. Pick another model.",
   model_unavailable: "That provider has no such model",
   invalid_model_choice: "That model choice is not valid",
 } as const;
@@ -222,6 +223,13 @@ const oysterVaultWire = z.object({
   coverage: z.unknown(),
 });
 const agentModelsWire = z.object({
+  workersAiDefaultChoice: z.object({
+    keySource: z.literal("workers-ai"),
+    model: z.object({
+      providerId: z.string().min(1),
+      modelId: z.string().min(1),
+    }),
+  }),
   agents: z.unknown(),
   catalogs: z.unknown(),
   models: z.unknown(),
@@ -419,13 +427,8 @@ const vault: VaultPort = {
           "PUT",
           JSON.stringify(
             draft.keyId === null
-              ? {
-                  keySource: "workers-ai",
-                  model: {
-                    providerId: "cloudflare-workers-ai",
-                    modelId: "@cf/moonshotai/kimi-k2.6",
-                  },
-                }
+              ? agentModelsWire.parse(await json("/api/agent-models"))
+                  .workersAiDefaultChoice
               : {
                   keySource: "byok",
                   keyId: draft.keyId,

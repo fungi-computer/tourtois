@@ -72,7 +72,7 @@ export {
   type VaultSubject,
   type VaultUse,
   type VaultView,
-} from "./Vault.js";
+} from "./vault-contract.js";
 export {
   type KeyAppOption,
   type KeyGrantOption,

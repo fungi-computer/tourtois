@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.44.48
+
+### Patch Changes
+
+- Changes since 0.44.47:
+
+  - fix(oyster): report acquired models and keep vault settings lazy
+  - fix(oyster): preserve admitted model choices and explain retirement
+  - fix(oyster): recover agent runs from retired models
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.22.19
+  - @fungi.computer/nacre@0.16.26
+  - @fungi.computer/session-wire@0.0.43
+
 ## 0.44.47
 
 ### Patch Changes
