@@ -22,7 +22,8 @@ import { Alert } from "@fungi.computer/caps/components/alert";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { GripVertical, Trash2 } from "lucide-react";
+import { AppWindow, GripVertical, LayoutGrid, Trash2 } from "lucide-react";
+import { shellCommandKeys } from "../shell-commands.js";
 import { WORKBENCH_NOTICES } from "../app-toast.js";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { Badge } from "@fungi.computer/caps/components/badge";
@@ -660,9 +661,24 @@ function ArrangedDesktop({
       {visibleItems.length === 0 ? (
         <div className="tourtois-desktop-empty">
           <EmptyState
-            variant="hint"
-            title="Your dashboard is empty"
-            description="Add a widget from Layout."
+            variant="list"
+            title="No widgets on this desktop"
+            description="Widgets show what your Apps and Agents are doing."
+            actionList={[
+              {
+                label: "Add a widget",
+                icon: <LayoutGrid />,
+                onSelect: () => {
+                  onEditingChange(true);
+                },
+              },
+              {
+                label: "Open an App",
+                icon: <AppWindow />,
+                shortcut: shellCommandKeys("open-app"),
+                onSelect: props.onAllApps,
+              },
+            ]}
           />
         </div>
       ) : null}

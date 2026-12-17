@@ -1,3 +1,4 @@
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import {
@@ -858,11 +859,18 @@ export function OysterComputers({
         </div>
       ) : null}
       {inventory.isSuccess && computers.length === 0 ? (
-        <p className="tourtois-settings-empty">
-          {offset === 0
-            ? "No Computers yet. Create one below."
-            : "No Computers on this page."}
-        </p>
+        <EmptyState
+          variant="quiet"
+          headingLevel={3}
+          title={
+            offset === 0 ? "No Computers yet" : "No Computers on this page"
+          }
+          description={
+            offset === 0
+              ? "Create one below."
+              : "Go back to see the earlier Computers."
+          }
+        />
       ) : null}
       {computers.map((computer) => {
         const isDefault =

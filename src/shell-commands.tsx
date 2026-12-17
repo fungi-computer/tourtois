@@ -36,6 +36,32 @@ export function forwardHint(): string {
   return chordHint("Forward", forwardBinding);
 }
 
+const noop = () => undefined;
+
+/**
+ * The keys that run a shell command on this platform, read from its own
+ * declaration so a hint can never name a binding the shell does not have:
+ * `["Ctrl", "K", "O"]` for the leader chord, `["Ctrl", "K"]` for `mod+k`.
+ */
+export function shellCommandKeys(commandId: string): readonly string[] {
+  const binding = shellCommands({
+    openApp: noop,
+    showKeys: noop,
+    showCommandLine: noop,
+    focusStep: noop,
+    swapStep: noop,
+    toggleZoom: noop,
+  }).find((command) => command.id === commandId)?.projections?.bindings
+    ?.values[0];
+  const modifier = isMac() ? "⌘" : "Ctrl";
+  if (binding === undefined) return [];
+  if (binding.startsWith("<leader>"))
+    return [modifier, "K", binding.slice("<leader>".length).toUpperCase()];
+  if (binding.startsWith("mod+"))
+    return [modifier, binding.slice("mod+".length).toUpperCase()];
+  return [];
+}
+
 const emptySnapshot: WhistleSnapshot = Object.freeze({
   bindings: Object.freeze([]),
   palette: Object.freeze([]),

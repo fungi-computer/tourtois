@@ -1,5 +1,27 @@
 # @fungi.computer/tourtois
 
+## 0.46.0
+
+### Minor Changes
+
+- Changes since 0.45.0:
+
+  - fix(apps): register Inkcap from one command list and check every App's
+    commands
+  - fix(inkcap): declare go-to-file and fail the build when a command differs
+    from its declaration
+  - feat(tourtois): show the empty desktop as a list with real shortcuts
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.23.0
+  - @fungi.computer/nacre@0.16.31
+  - @fungi.computer/parakeet@0.23.0
+  - @fungi.computer/session-wire@0.0.48
+
 ## 0.45.0
 
 ### Minor Changes

@@ -1,3 +1,4 @@
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
@@ -271,7 +272,12 @@ export function Connections({
       {view.isSuccess ? (
         <>
           {connections.length === 0 ? (
-            <p>No remote servers yet.</p>
+            <EmptyState
+              variant="quiet"
+              headingLevel={3}
+              title="No remote servers yet"
+              description="Remote MCP servers you connect appear here."
+            />
           ) : (
             <DataList aria-label="Remote MCP servers">
               {connections.map((connection) => (

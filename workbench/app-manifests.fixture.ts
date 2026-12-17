@@ -55,6 +55,16 @@ export const inkcapApp = {
       projections: { menu: { order: 1 }, palette: { order: 2 } },
     },
     {
+      id: "go-to-file",
+      title: "Go to File\u2026",
+      category: "File",
+      description: "Find a file in this folder and open it",
+      projections: {
+        bindings: { values: ["mod+p"], order: 2 },
+        palette: { order: 4 },
+      },
+    },
+    {
       id: "save",
       title: "Save",
       category: "File",

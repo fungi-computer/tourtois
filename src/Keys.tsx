@@ -1,3 +1,4 @@
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { SettingsSectionHead } from "./settings-item.js";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -191,7 +192,12 @@ function KeysContent({
         </div>
       ) : null}
       {view.isSuccess && view.data.keys.length === 0 ? (
-        <p className="tourtois-settings-empty">No keys yet.</p>
+        <EmptyState
+          variant="quiet"
+          headingLevel={3}
+          title="No keys yet"
+          description="Keys you create appear here."
+        />
       ) : null}
       <DataList aria-label="Keys">
         {(view.data?.keys ?? []).map((key) => (

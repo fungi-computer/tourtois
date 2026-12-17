@@ -1,3 +1,4 @@
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { SettingsSectionHead } from "./settings-item.js";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { failureMessage } from "@fungi.computer/agar/errors";
@@ -531,11 +532,16 @@ export function SystemSettings({
                   </>
                 ) : null}
                 {appCount === 0 ? (
-                  <p>
-                    {desktopOnly
-                      ? "No Apps installed yet."
-                      : "No Apps in this Team yet."}
-                  </p>
+                  <EmptyState
+                    variant="quiet"
+                    headingLevel={3}
+                    title={
+                      desktopOnly
+                        ? "No Apps installed yet"
+                        : "No Apps in this Team yet"
+                    }
+                    description="Apps you install appear here."
+                  />
                 ) : null}
               </section>
             ) : null}

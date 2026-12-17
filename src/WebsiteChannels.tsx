@@ -1,3 +1,4 @@
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
@@ -346,7 +347,12 @@ export function WebsiteChannels({
               ))}
             </DataList>
           ) : adding ? null : (
-            <p className="tourtois-settings-empty">No websites yet.</p>
+            <EmptyState
+              variant="quiet"
+              headingLevel={3}
+              title="No websites yet"
+              description="Websites you connect appear here."
+            />
           )}
           {creatingAssistant && assistant !== undefined ? (
             assistant(

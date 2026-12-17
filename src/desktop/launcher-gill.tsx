@@ -195,10 +195,14 @@ export function LauncherGill({
         <>
           {items.length === 0 ? (
             <EmptyState
-              variant="hint"
+              variant="quiet"
               title="No Apps available"
               description="Open All Apps to find what you can use."
-              primaryAction={{ label: "Open All Apps", onSelect: onAllApps }}
+              actions={
+                <Button size="sm" variant="ghost" onClick={onAllApps}>
+                  Open All Apps
+                </Button>
+              }
             />
           ) : null}
           {items.length > 0 && shown.length === 0 && !editing ? (
@@ -206,12 +210,17 @@ export function LauncherGill({
               variant="quiet"
               title="Choose the Apps you want here"
               description="Your Apps are hidden from the launcher."
-              primaryAction={{
-                label: "Show Apps",
-                onSelect: () => {
-                  setEditing(true);
-                },
-              }}
+              actions={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(true);
+                  }}
+                >
+                  Show Apps
+                </Button>
+              }
             />
           ) : null}
           {items.length > 0 ||

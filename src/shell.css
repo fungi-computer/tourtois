@@ -1358,14 +1358,11 @@
     transition: none;
   }
 }
-/* The recovery card sits mid-desktop, bounded like any panel EmptyState. */
+/* The empty-desktop list fills the desktop, so it centres in it on both axes. */
 .tourtois-desktop-empty {
-  display: grid;
-  place-items: center;
-  min-height: 60%;
-}
-.tourtois-desktop-empty > .empty-state {
-  width: min(100%, 32rem);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 .tourtois-gill-sizes {
   display: inline-flex;
