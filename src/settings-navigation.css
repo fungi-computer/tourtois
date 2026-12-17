@@ -252,8 +252,9 @@
   font-size: var(--text-sm);
 }
 
-/* Rows start on the page's own left edge: no indent. */
-.tourtois-system-settings .list > .list-row {
+/* Rows start on the page's own left edge: no indent. This is a default with no
+   specificity, so it replaces the Caps inset but never a row's own. */
+:where(.tourtois-system-settings .list > .list-row) {
   padding-inline: 0;
 }
 

@@ -1,5 +1,17 @@
 # @fungi.computer/tourtois
 
+## 0.44.53
+
+### Patch Changes
+
+- Changes since 0.44.52:
+
+  - fix(tourtois): line up the App update rows in Settings
+
+- Updated dependencies
+  - @fungi.computer/caps@0.22.0
+  - @fungi.computer/parakeet@0.22.23
+
 ## 0.44.52
 
 ### Patch Changes
