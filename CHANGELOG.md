@@ -1,5 +1,22 @@
 # @fungi.computer/tourtois
 
+## 0.45.0
+
+### Minor Changes
+
+- Changes since 0.44.53:
+
+  - fix(tourtois): report appearance errors with their cause
+  - feat(tourtois): save personal shell appearance
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.1
+  - @fungi.computer/nacre@0.16.30
+  - @fungi.computer/parakeet@0.22.24
+  - @fungi.computer/session-wire@0.0.47
+
 ## 0.44.53
 
 ### Patch Changes
