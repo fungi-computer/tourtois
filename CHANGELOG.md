@@ -1,5 +1,19 @@
 # @fungi.computer/tourtois
 
+## 0.46.5
+
+### Patch Changes
+
+- Changes since 0.46.4:
+
+  - fix(tourtois): keep launcher columns steady while the desktop loads
+
+- @fungi.computer/agar@0.45.4
+  - @fungi.computer/puffball@0.26.2
+  - @fungi.computer/parakeet@0.23.4
+  - @fungi.computer/nacre@0.17.3
+  - @fungi.computer/session-wire@0.0.52
+
 ## 0.46.4
 
 ### Patch Changes

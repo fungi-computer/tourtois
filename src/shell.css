@@ -1275,6 +1275,14 @@
   padding: 16px;
   position: relative;
 }
+@media (max-width: 540px) {
+  /* Keep the same width from the document frame through the desktop's
+     first height measurement, even when it briefly needs a scrollbar. */
+  .tourtois-document-desktop,
+  .tourtois-desktop {
+    scrollbar-gutter: stable;
+  }
+}
 /* Skeleton tiles float over the desktop at the boxes the real tiles take, so
  * neither drawing them nor removing them moves anything. They fade in and out
  * on opacity alone. */
