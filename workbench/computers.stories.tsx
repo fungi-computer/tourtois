@@ -40,6 +40,7 @@ const first = computers[0];
 
 function computerStory(
   host:
+    | "frozen"
     | "standalone"
     | "hub"
     | "team-off"
@@ -84,7 +85,7 @@ function computerStory(
           awake.set(id, enabled);
           return Promise.resolve(enabled);
         },
-        ...(host === "standalone"
+        ...(host === "standalone" || host === "frozen"
           ? {
               selection: {
                 selected: () => Promise.resolve(selected),
@@ -114,6 +115,30 @@ function computerStory(
                 ),
             }),
       };
+      if (host === "frozen")
+        return {
+          ...shared,
+          state: (id: string) =>
+            Promise.resolve(
+              id === first.computerId
+                ? {
+                    state: "running" as const,
+                    unresponsive: true,
+                    runtimeId: "fixture",
+                  }
+                : { state: "sleeping" as const },
+            ),
+          stop: () => Promise.resolve(),
+          restart: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            throw await readComputerFailure(
+              Response.json(
+                { error: "computer_unresponsive" },
+                { status: 503 },
+              ),
+            );
+          },
+        };
       // A full host: Studio's start waits behind two others.
       return host === "pool-full"
         ? {
@@ -173,7 +198,9 @@ function computerStory(
                     }}
                   />
                   {/* Proof scaffolding for the Internet access readback; the queued story shows only the real settings. */}
-                  {host === "queued" || host === "pool-full" ? null : (
+                  {host === "queued" ||
+                  host === "pool-full" ||
+                  host === "frozen" ? null : (
                     <>
                       <button
                         type="button"
@@ -213,3 +240,5 @@ export const HubQueued = computerStory("queued");
 export const HubPoolFull = computerStory("pool-full");
 
 export const HubStartRefused = computerStory("start-refused");
+
+export const Frozen = computerStory("frozen");

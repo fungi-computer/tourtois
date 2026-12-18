@@ -408,9 +408,13 @@ export function AppWorkbench({
       focusRequest.current = { windowId: id };
       focus(id);
       requestAnimationFrame(() => {
-        // Focus the person moved into an open App dial since this request must
-        // stay there; landing in a window would dismiss the dial.
-        if (appDialContainer?.contains(document.activeElement)) return;
+        // An open Apps panel owns focus even before its search takes focus
+        // on the next frame; landing in a window would dismiss the panel.
+        if (
+          appDialOpenRef.current ||
+          appDialContainer?.contains(document.activeElement)
+        )
+          return;
         const pane = [
           ...(paneLayerRef.current?.querySelectorAll<HTMLElement>(
             "[data-window-id]",
@@ -542,9 +546,21 @@ export function AppWorkbench({
       if (activeId) goForward(activeId);
     },
   });
+  // The App's command focus catches up when the person closes Apps.
   useEffect(() => {
+    if (
+      appDialOpenRef.current ||
+      appDialContainer?.contains(document.activeElement)
+    )
+      return;
     appSurfaceHost?.focus?.(activeSurfaceId);
-  }, [appSurfaceHost, activeSurfaceId, activeWindow?.status]);
+  }, [
+    appSurfaceHost,
+    activeSurfaceId,
+    activeWindow?.status,
+    appDialContainer,
+    appDialOpen,
+  ]);
   const {
     query: appsQuery,
     apps: listedApps,

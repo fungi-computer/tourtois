@@ -27,6 +27,7 @@ const view = appPermissionPageSchema.parse({
   appCalls: [],
   artifactDigest: digest,
   canEdit: true,
+  update: null,
   resources: [],
   permissions: {
     authority: {
@@ -57,6 +58,7 @@ const view = appPermissionPageSchema.parse({
 const port: AppPermissionsPort = {
   read: () => Promise.resolve(view),
   submit: () => Promise.resolve("accepted"),
+  decide: () => Promise.resolve({ result: "accepted", reason: null }),
 };
 
 /** The real permission editor Hub and Oyster mount, over a fixed fixture. */

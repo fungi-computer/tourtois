@@ -5,6 +5,7 @@ import { ResultState } from "@fungi.computer/caps/blocks/result-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import {
+  AppStatusControl,
   AppStatusBar,
   AppStatusItem,
   StatusBarChip,
@@ -24,7 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
-import { WindowStatusItem } from "./status-bar.js";
 import {
   useLayer,
   useMaosaicoItem,
@@ -769,6 +769,7 @@ export function WindowStatusBar({
   grip?: ReactNode;
 }) {
   const popover = useLayer("popover");
+  const dismissOthers = useDismissOverlays();
   const phone = usePhone();
   const { computers, title } = projection.launch;
   const items = projection.statusItems;
@@ -797,12 +798,18 @@ export function WindowStatusBar({
     };
   };
   const render = (item: AppStatusItemData) => (
-    <WindowStatusItem
+    <AppStatusControl
       key={item.id}
       item={item}
       container={popover}
-      onAction={onAction}
-      anchorFor={anchorFor}
+      onMenuOpen={dismissOthers}
+      onUse={(key, optionId) => {
+        let action: AppStatusAction = { itemId: item.id };
+        if (optionId !== undefined) action = { ...action, optionId };
+        const anchor = key === null ? undefined : anchorFor(key);
+        if (anchor !== undefined) action = { ...action, anchor };
+        onAction(action);
+      }}
     />
   );
   const end = items.filter((item) => item.end === true);
