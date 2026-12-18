@@ -78,10 +78,7 @@ function Desktop({
         <style>
           {".tourtois-study[data-clean] .tourtois-desktop-tile { visibility: hidden; } " +
             // The layout's own 8px tile gutter, below the windows.
-            ".tourtois-study[data-clean] { box-sizing: border-box; padding-bottom: 8px; } " +
-            // In production Grove runs in its own iframe, where h-dvh is the window
-            // body; the workbench mounts it inline, so restore that containment.
-            ".tourtois-study[data-clean] [data-workbench-app] .inbox-app { height: 100%; }"}
+            ".tourtois-study[data-clean] { box-sizing: border-box; padding-bottom: 8px; }"}
         </style>
       ) : null}
       <QueryClientProvider client={client}>

@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.46.1
+
+### Patch Changes
+
+- Changes since 0.46.0:
+
+  - fix(grove): keep the message box above the window's foot
+
 ## 0.46.0
 
 ### Minor Changes
