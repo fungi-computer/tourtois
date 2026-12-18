@@ -6,7 +6,12 @@
     "moduleResolution": "Bundler",
     "exactOptionalPropertyTypes": false,
     "noUncheckedIndexedAccess": false,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@fungi.computer/hub-client": ["../../packages/hub-client/src/index.ts"],
+      "@fungi.computer/hub-client/*": ["../../packages/hub-client/src/*.ts"],
+      "@fungi.computer/billing": ["../../packages/billing/src/index.ts"]
+    }
   },
   "include": [
     "workbench/**/*.ts",

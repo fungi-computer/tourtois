@@ -1,5 +1,53 @@
 # @fungi.computer/tourtois
 
+## 0.46.2
+
+### Patch Changes
+
+- Changes since 0.46.1:
+
+  - fix(tourtois): space app updates above the permissions form
+  - fix(tourtois): preserve apps focus while windows restore
+  - fix(tourtois): keep public Tourtois off private hub-client and billing
+  - fix(hub): paint the Team entry page's frame styled before it posts
+  - fix(tourtois): offer restart again to people who can retry
+  - fix(tourtois): default the stop control to enabled when idle
+  - fix(hub): let owners restart unresponsive computers
+  - fix(inkcap): one tab line, menus that match, and a phone status bar that
+    keeps the save state
+  - fix(tourtois): offer restart when a computer stops responding
+  - fix(tourtois): declare hub client and billing for workbench typechecking
+  - fix(repository): signal process groups in packages and apps only through
+    guarded helpers
+  - fix(oyster): count only the questions an App puts to its owner
+  - fix(oyster): keep an App from shaping its own permission question
+  - fix(apps): accept only the access an update's card listed
+  - fix(oyster): show an App's status bar on its own page
+  - fix(apps): hold an update that asks for more access until a person accepts
+    it
+  - fix(repository): run and report every nightly proof step
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.2
+  - @fungi.computer/caps@0.23.1
+  - @fungi.computer/ear-tag@0.3.3
+  - @fungi.computer/gills@0.4.1
+  - @fungi.computer/maosaico@0.3.2
+  - @fungi.computer/nacre@0.17.0
+  - @fungi.computer/parakeet@0.23.1
+  - @fungi.computer/puffball@0.26.0
+  - @fungi.computer/session-wire@0.0.49
+  - @fungi.computer/sigils@0.3.4
+
 ## 0.46.1
 
 ### Patch Changes

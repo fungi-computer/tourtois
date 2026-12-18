@@ -1,6 +1,7 @@
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
+import { endsAppAccessRequest } from "@fungi.computer/nacre/shell-module";
 import type {
   AgentAccessOperation,
   AppPermissionOutcome,
@@ -103,7 +104,7 @@ export type AppAccessRequest = Readonly<{
   others?: AppPermissionRequest | undefined;
   /** A host refusal is visible and cannot be converted into an Allow. */
   refusal?: Readonly<{ code: string; message: string }>;
-  /** Save the grant through the owner's own authority; resolves false when it failed. */
+  /** Save the grant through the owner's own authority; rejects with why it failed. */
   allow: () => Promise<boolean>;
   settle: (outcome: AppPermissionOutcome) => void;
 }>;
@@ -189,7 +190,8 @@ export function AppAccessConsent({
                       settle(saved ? "granted" : "declined");
                     },
                     (cause: unknown) => {
-                      setSaving(false);
+                      if (endsAppAccessRequest(cause)) settle("declined");
+                      else setSaving(false);
                       toast.error(
                         failureMessage("Access could not be saved", cause),
                         { toasterId: WORKBENCH_NOTICES },

@@ -95,6 +95,7 @@ export type OysterComputersPort = Readonly<{
    * workspace files are kept; the next start brings them back.
    */
   stop?(computerId: string): Promise<void>;
+  restart?(computerId: string, runtimeId: string): Promise<void>;
   /** Hosts that can stop a Computer also read whether it is running. */
   state?(computerId: string): Promise<ComputerRunReading>;
   internetAccess(computerId: string): Promise<boolean>;
@@ -118,11 +119,15 @@ export type ComputerRunState =
 /** A failed start says why when its host knows; older hosts send no reason. */
 export type ComputerRunReading = Readonly<{
   state: ComputerRunState;
+  runtimeId?: string | undefined;
+  unresponsive?: boolean | undefined;
   reason?: string | undefined;
   /** For a queued start: its place in the host's queue, 1 being the next. */
   position?: number | undefined;
 }>;
-const computerRunStateSchema = z.looseObject({
+const computerRunStateSchema = z.object({
+  runtimeId: z.string().min(1).max(128).optional(),
+  unresponsive: z.boolean().optional(),
   state: z.enum(["running", "sleeping", "starting", "queued", "start_failed"]),
   reason: z.string().min(1).max(1_024).optional(),
   position: z.number().int().positive().optional(),
@@ -239,6 +244,20 @@ export function createOysterComputersPort(origin: URL): OysterComputersPort {
       );
       await response.json();
     },
+    restart: async (computerId, runtimeId) => {
+      const response = await read(
+        `/api/computers/${encodeURIComponent(computerId)}/start`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            operation: "restart",
+            runtimeId,
+            confirmUnsavedFileLoss: true,
+          }),
+        },
+      );
+      await response.json();
+    },
     stop: async (computerId) => {
       const response = await read(
         `/api/computers/${encodeURIComponent(computerId)}/stop`,
@@ -250,10 +269,7 @@ export function createOysterComputersPort(origin: URL): OysterComputersPort {
       const response = await read(
         `/api/computers/${encodeURIComponent(computerId)}/state`,
       );
-      const { state, reason, position } = computerRunStateSchema.parse(
-        await response.json(),
-      );
-      return { state, reason, position };
+      return computerRunStateSchema.parse(await response.json());
     },
     selection: {
       selected: async () => {
@@ -543,7 +559,9 @@ function ComputerRunStatus({
     );
   }, [failure, computer.name, computer.computerId]);
   if (run === undefined) return null;
-  const { label, tone } = stateDisplay[run.state];
+  const { label, tone } = run.unresponsive
+    ? { label: "Not answering", tone: "error" as const }
+    : stateDisplay[run.state];
   return (
     <Status
       size="compact"
@@ -581,9 +599,80 @@ function ComputerQueueNotice({
 }
 
 /**
- * Start when the Computer sleeps, Stop when it runs; neither while it is
- * changing. Hosts that cannot read state keep the one Start key.
+ * A frozen guest needs explicit confirmation before its runtime is discarded.
+ * Capture its ID when opening the dialog so a refresh cannot retarget it.
  */
+export function ComputerStopButton({
+  name,
+  restart,
+  busy,
+  disabled = false,
+  onConfirm,
+}: {
+  name: string;
+  restart: string | undefined;
+  busy: boolean;
+  disabled?: boolean;
+  onConfirm: (runtimeId?: string) => void;
+}) {
+  const [confirmation, setConfirmation] = useState<{
+    runtimeId?: string;
+  } | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const action = restart ? "Restart" : "Stop";
+  const subject = confirmation?.runtimeId ? "Restart" : "Stop";
+  return (
+    <>
+      <KeycapButton
+        density="compact"
+        label={busy && restart ? "Restarting…" : action}
+        icon={<Sigil name={restart ? "run" : "stop"} />}
+        aria-label={`${action} ${name}`}
+        disabled={disabled || busy}
+        onClick={() => {
+          setConfirmation(restart ? { runtimeId: restart } : {});
+        }}
+      />
+      <Dialog
+        open={confirmation !== null}
+        onOpenChange={(next) => {
+          if (!next) setConfirmation(null);
+        }}
+      >
+        <DialogContent forceBackdrop initialFocus={cancel}>
+          <DialogHeader>
+            <DialogTitle>
+              {subject} {name}?
+            </DialogTitle>
+            <DialogDescription>
+              {confirmation?.runtimeId
+                ? "Files that aren't saved yet will be lost."
+                : "Running commands end; files are kept."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose ref={cancel} render={<Button variant="ghost" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                if (!confirmation) return;
+                const id = confirmation.runtimeId;
+                setConfirmation(null);
+                onConfirm(id);
+              }}
+            >
+              {subject}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function ComputerLifecycleKeys({
   teamId,
   computer,
@@ -592,6 +681,7 @@ function ComputerLifecycleKeys({
   busy,
   onStart,
   onStop,
+  onRestart,
 }: {
   teamId: string;
   computer: TeamComputer;
@@ -599,65 +689,28 @@ function ComputerLifecycleKeys({
   disabled: boolean;
   busy: boolean;
   onStart: () => void;
-  onStop: () => Promise<void>;
+  onStop: () => void;
+  onRestart: (runtimeId: string) => void;
 }) {
   const run = useComputerRunState(teamId, computer, port);
-  const [confirming, setConfirming] = useState(false);
+  const runId = run.data?.runtimeId;
+  const restart =
+    port.restart && run.data?.unresponsive && runId ? runId : undefined;
   const canStop = port.stop !== undefined && port.state !== undefined;
-  if (canStop && run.data?.state === "running")
+  if (canStop && run.data?.state === "running") {
     return (
-      <>
-        <KeycapButton
-          density="compact"
-          label="Stop"
-          icon={<Sigil name="stop" />}
-          aria-label={`Stop ${computer.name}`}
-          disabled={disabled || busy}
-          onClick={() => {
-            setConfirming(true);
-          }}
-        />
-        <Dialog
-          open={confirming}
-          onOpenChange={(next, details) => {
-            if (busy) {
-              details.cancel();
-              return;
-            }
-            setConfirming(next);
-          }}
-        >
-          <DialogContent forceBackdrop>
-            <DialogHeader>
-              <DialogTitle>Stop {computer.name}?</DialogTitle>
-              <DialogDescription>
-                Running commands end; files are kept.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogClose render={<Button variant="ghost" />} disabled={busy}>
-                Cancel
-              </DialogClose>
-              <Button
-                variant="destructive"
-                loading={busy}
-                onClick={() => {
-                  void onStop().then(
-                    () => {
-                      setConfirming(false);
-                    },
-                    // The mutation's onError already shows the toast.
-                    () => undefined,
-                  );
-                }}
-              >
-                Stop
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </>
+      <ComputerStopButton
+        name={computer.name}
+        restart={restart}
+        busy={busy}
+        disabled={disabled}
+        onConfirm={(id) => {
+          if (id) onRestart(id);
+          else onStop();
+        }}
+      />
     );
+  }
   return (
     <KeycapButton
       density="compact"
@@ -677,6 +730,7 @@ function ComputerLifecycleKeys({
 
 type Action =
   | Readonly<{ kind: "create" } & ComputerCreateInput>
+  | Readonly<{ kind: "restart"; computerId: string; runtimeId: string }>
   | Readonly<{ kind: "start" | "stop" | "select"; computerId: string }>;
 
 /** Owner Settings over the host's existing inventory and optional default. */
@@ -724,6 +778,11 @@ export function OysterComputers({
         case "start":
           await port.start(input.computerId);
           return;
+        case "restart":
+          if (!port.restart)
+            throw new Error("This host cannot restart a Computer");
+          await port.restart(input.computerId, input.runtimeId);
+          return;
         case "stop":
           if (port.stop === undefined)
             throw new Error("This host cannot stop a Computer");
@@ -735,13 +794,32 @@ export function OysterComputers({
           await selection.select(input.computerId);
       }
     },
-    onError: (cause) => {
-      toast.error(
+    onError: (cause, input) => {
+      if (
+        input.kind === "restart" ||
+        input.kind === "stop" ||
+        input.kind === "start"
+      )
+        void client.invalidateQueries({
+          queryKey: tourtoisQueryKeys.oysterComputerState(
+            teamId,
+            input.computerId,
+          ),
+        });
+      let message =
         cause instanceof AppError
           ? describeComputerRefusal(cause).message
-          : cause.message,
-        { toasterId: WORKBENCH_NOTICES },
-      );
+          : cause.message;
+      if (
+        port.restart &&
+        cause instanceof AppError &&
+        cause.code === "COMPUTER_UNRESPONSIVE"
+      )
+        message =
+          input.kind === "restart"
+            ? "Restart failed because the Computer stopped responding. Try Restart again. Restarting loses unsaved files."
+            : "The Computer stopped responding. Use Restart. Restarting loses unsaved files.";
+      toast.error(message, { toasterId: WORKBENCH_NOTICES });
     },
     onSuccess: async (_result, input) => {
       if (input.kind === "create") {
@@ -756,9 +834,11 @@ export function OysterComputers({
         toast.success(
           input.kind === "start"
             ? `${name} started.`
-            : input.kind === "stop"
-              ? `${name} stopped. Your files are kept.`
-              : `${name} is now the default for new Apps.`,
+            : input.kind === "restart"
+              ? `Restart requested for ${name}.`
+              : input.kind === "stop"
+                ? `${name} stopped. Your files are kept.`
+                : `${name} is now the default for new Apps.`,
           { toasterId: WORKBENCH_NOTICES },
         );
         await client.invalidateQueries({
@@ -906,6 +986,7 @@ export function OysterComputers({
                     busy={
                       action.isPending &&
                       action.variables.kind !== "create" &&
+                      action.variables.kind !== "select" &&
                       action.variables.computerId === computer.computerId
                     }
                     onStart={() => {
@@ -914,12 +995,19 @@ export function OysterComputers({
                         computerId: computer.computerId,
                       });
                     }}
-                    onStop={() =>
-                      action.mutateAsync({
+                    onRestart={(runtimeId) => {
+                      action.mutate({
+                        kind: "restart",
+                        computerId: computer.computerId,
+                        runtimeId,
+                      });
+                    }}
+                    onStop={() => {
+                      action.mutate({
                         kind: "stop",
                         computerId: computer.computerId,
-                      })
-                    }
+                      });
+                    }}
                   />
                   {isDefault ? (
                     <Status

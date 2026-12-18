@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import {
   createDesktopNotices,
   type LiveNotice,
@@ -13,6 +13,7 @@ import type {
 } from "@fungi.computer/caps/blocks/notice";
 import { NoticeMenu } from "@fungi.computer/caps/blocks/notice-menu";
 import { NoticeToaster } from "@fungi.computer/caps/blocks/notice-toaster";
+import { useLayer } from "@fungi.computer/maosaico";
 
 const DESKTOP_ID = "desktop";
 
@@ -173,9 +174,50 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** The desktop's toasts: Apps' desktop-reach notices and the desktop's own. */
+/** A closed dialog can stay in the page, hidden. */
+const openDialog =
+  ':is([role="dialog"], [role="alertdialog"]):not([hidden], [data-closed])';
+
+/**
+ * Whether a host dialog is open over the desktop. The permission question and
+ * Settings may be drawn by the host's own bundle, but always in this layer.
+ */
+function useDialogOpen(): boolean {
+  const layer = useLayer("dialog");
+  const watch = useCallback(
+    (listener: () => void) => {
+      const observer = new MutationObserver(listener);
+      if (layer !== null)
+        observer.observe(layer, {
+          childList: true,
+          subtree: true,
+          attributeFilter: ["data-closed", "hidden"],
+        });
+      return () => {
+        observer.disconnect();
+      };
+    },
+    [layer],
+  );
+  return useSyncExternalStore(
+    watch,
+    () => layer?.querySelector(openDialog) != null,
+    () => false,
+  );
+}
+
+/**
+ * The desktop's toasts: Apps' desktop-reach notices and the desktop's own.
+ * Toasts draw above dialogs, so an App's notice waits while one is open: its
+ * words could cover a permission question, or answer it for the owner.
+ */
 export function DesktopNoticeToaster() {
-  const { live: toasts } = useSyncExternalStore(subscribe, feed, feed);
+  const { live: all } = useSyncExternalStore(subscribe, feed, feed);
+  const asking = useDialogOpen();
+  // Only an App's notice names a source; see `liveView`.
+  const toasts = asking
+    ? all.filter((notice) => notice.source === undefined)
+    : all;
   return <NoticeToaster live={toasts} onAction={act} onDismiss={dismiss} />;
 }
 

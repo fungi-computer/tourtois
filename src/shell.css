@@ -591,6 +591,9 @@
 .tourtois-settings-advanced:not([hidden]) {
   display: grid;
   align-content: start;
+}
+.tourtois-settings-permissions:not([hidden]),
+.tourtois-settings-advanced:not([hidden]) {
   gap: var(--spacing-xl);
 }
 

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   DesktopSkeleton,
   defaultLayoutSnapshot,
+  skeletonPlacementStyles,
 } from "./desktop/desktop-skeleton.js";
 import { DesktopFrameBar } from "./desktop-frame.js";
 
@@ -21,9 +22,20 @@ export function desktopFrameMarkup(): string {
 /**
  * Head styles for the first paint. Canvas fallbacks match Stipe's default
  * Latte/Mocha base-100 tokens; the active token takes over with the sheet.
- * Media queries resolve the browser's scheme before any script runs.
+ * Media queries resolve the browser's scheme before any script runs. The
+ * skeleton's tiles are placed here too, so its markup has no style attributes.
  */
-export const desktopFrameStyles = `html,body{height:100%;margin:0;background:var(--color-base-100,#eff1f5)}@media(prefers-color-scheme:dark){html,body{background:var(--color-base-100,#1e1e2e)}}.tourtois-document-desktop{position:relative;flex:1;min-height:0;overflow:hidden}.tourtois-document-desktop .tourtois-desktop-skeleton{animation:none}.tourtois-document-desktop [data-desktop-columns="1"]{display:none}@media(max-width:540px){.tourtois-document-desktop [data-desktop-columns="1"]{display:block}.tourtois-document-desktop [data-desktop-columns="4"]{display:none}}`;
+export const desktopFrameStyles = `html,body{height:100%;margin:0;background:var(--color-base-100,#eff1f5)}@media(prefers-color-scheme:dark){html,body{background:var(--color-base-100,#1e1e2e)}}.tourtois-document-desktop{position:relative;flex:1;min-height:0;overflow:hidden}.tourtois-document-desktop .tourtois-desktop-skeleton{animation:none}.tourtois-document-desktop [data-desktop-columns="1"]{display:none}@media(max-width:540px){.tourtois-document-desktop [data-desktop-columns="1"]{display:block}.tourtois-document-desktop [data-desktop-columns="4"]{display:none}}${[
+  false,
+  true,
+]
+  .map((phone) =>
+    skeletonPlacementStyles(
+      defaultLayoutSnapshot(phone),
+      ".tourtois-document-desktop",
+    ),
+  )
+  .join("")}`;
 
 /**
  * The existing L3 skeleton, rendered on the server at both responsive sizes.
@@ -41,6 +53,7 @@ export function desktopSkeletonMarkup(): string {
       renderToStaticMarkup(
         createElement(DesktopSkeleton, {
           snapshot: defaultLayoutSnapshot(phone),
+          placement: "sheet",
         }),
       ),
     )

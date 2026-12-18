@@ -104,20 +104,59 @@ export function defaultLayoutSnapshot(phone: boolean): LayoutSnapshot {
   };
 }
 
+/** Where one tile sits in its stage: the real grid's columns and gap. */
+function tilePlacement(tile: SnapshotTile, columns: number) {
+  return {
+    left: `calc(${String((tile.col / columns) * 100)}% + ${String((tile.col * gap) / columns)}px)`,
+    top: `${String(tile.y)}px`,
+    width: `calc(${String((tile.w / columns) * 100)}% - ${String(gap * (1 - tile.w / columns))}px)`,
+    height: `${String(tile.height)}px`,
+  };
+}
+
+/** How tall the stage is: its lowest tile's bottom edge. */
+function stageHeight(snapshot: LayoutSnapshot): string {
+  const height = Math.max(
+    0,
+    ...snapshot.tiles.map((tile) => tile.y + tile.height),
+  );
+  return `${String(height)}px`;
+}
+
+/**
+ * `snapshot`'s placement as CSS rules under `scope`, for a skeleton rendered
+ * with `placement="sheet"`: a static document then carries no style
+ * attributes, so its policy can refuse them.
+ */
+export function skeletonPlacementStyles(
+  snapshot: LayoutSnapshot,
+  scope: string,
+): string {
+  const stage = `${scope} [data-desktop-columns="${String(snapshot.columns)}"]`;
+  return [
+    `${stage}{height:${stageHeight(snapshot)}}`,
+    ...snapshot.tiles.map((tile) => {
+      const { left, top, width, height } = tilePlacement(
+        tile,
+        snapshot.columns,
+      );
+      return `${stage} [data-skeleton-tile="${tile.id}"]{left:${left};top:${top};width:${width};height:${height}}`;
+    }),
+  ].join("");
+}
+
 function SkeletonTile({
   tile,
-  left,
-  width,
+  placement,
 }: {
   tile: SnapshotTile;
-  left: string;
-  width: string;
+  placement: ReturnType<typeof tilePlacement> | undefined;
 }) {
   return (
     <div
       className="tourtois-desktop-tile"
       data-skeleton-tile={tile.id}
-      style={{ left, top: tile.y, width, height: tile.height }}
+      style={placement}
     >
       <div className="tourtois-gill-skeleton">
         <div className="tourtois-gill-skeleton-header">
@@ -138,19 +177,19 @@ function SkeletonTile({
 /**
  * Where the desktop's tiles will land, drawn over the desktop while the owner
  * layout read is in flight. It floats above the flow so nothing under it moves
- * when it leaves; `leaving` fades it out over the real tiles.
+ * when it leaves; `leaving` fades it out over the real tiles. `placement`
+ * "sheet" leaves positions to `skeletonPlacementStyles`.
  */
 export function DesktopSkeleton({
   snapshot,
   leaving = false,
+  placement = "inline",
 }: {
   snapshot: LayoutSnapshot;
   leaving?: boolean;
+  placement?: "inline" | "sheet";
 }) {
-  const height = Math.max(
-    0,
-    ...snapshot.tiles.map((tile) => tile.y + tile.height),
-  );
+  const inline = placement === "inline";
   return (
     <div
       aria-hidden="true"
@@ -160,15 +199,16 @@ export function DesktopSkeleton({
     >
       <div
         className="tourtois-desktop-stage"
-        style={{ height }}
+        style={inline ? { height: stageHeight(snapshot) } : undefined}
         data-desktop-columns={snapshot.columns}
       >
         {snapshot.tiles.map((tile) => (
           <SkeletonTile
             key={tile.id}
             tile={tile}
-            left={`calc(${String((tile.col / snapshot.columns) * 100)}% + ${String((tile.col * gap) / snapshot.columns)}px)`}
-            width={`calc(${String((tile.w / snapshot.columns) * 100)}% - ${String(gap * (1 - tile.w / snapshot.columns))}px)`}
+            placement={
+              inline ? tilePlacement(tile, snapshot.columns) : undefined
+            }
           />
         ))}
       </div>
