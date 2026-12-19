@@ -1009,7 +1009,7 @@ function ChooseAgentModel({
               form={model.form}
               name="modelId"
               label="Model"
-              description="Choose tools for work in Apps. Other models may not use tools. USD per million tokens: input / output; lowest rate first in each group."
+              description="Choose tools for work in Apps. Other models may not use tools. Newest releases first in each group. Prices show input and output in USD per million tokens."
             >
               {(choice) => (
                 <Select

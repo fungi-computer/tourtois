@@ -1,5 +1,28 @@
 # @fungi.computer/tourtois
 
+## 0.47.0
+
+### Minor Changes
+
+- Changes since 0.46.8:
+
+  - fix(tourtois): serve Grove's compiled workbench sheet through a Vite alias
+  - fix(tourtois): load Grove's workbench sheet after the shared ones
+  - fix(tourtois): draw Grove's navigation drawer with its own stylesheet in the
+    workbench
+  - feat(models): show connected providers and recent releases first
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.7
+  - @fungi.computer/caps@0.23.3
+  - @fungi.computer/parakeet@0.24.0
+  - @fungi.computer/nacre@0.17.6
+  - @fungi.computer/session-wire@0.0.56
+
 ## 0.46.8
 
 ### Patch Changes
