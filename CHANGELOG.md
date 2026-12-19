@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.47.7
+
+### Patch Changes
+
+- Changes since 0.47.6:
+
+  - fix(apps): preserve working windows during authority recovery
+  - fix(apps): refresh stale method selections before retrying
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.14
+  - @fungi.computer/nacre@0.17.13
+  - @fungi.computer/parakeet@0.24.7
+  - @fungi.computer/session-wire@0.0.63
+
 ## 0.47.6
 
 ### Patch Changes
