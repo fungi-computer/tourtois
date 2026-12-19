@@ -1,5 +1,22 @@
 # @fungi.computer/tourtois
 
+## 0.46.7
+
+### Patch Changes
+
+- Changes since 0.46.6:
+
+  - fix(apps): word a stated computer refusal in shed and tourtois
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.6
+  - @fungi.computer/caps@0.23.2
+  - @fungi.computer/parakeet@0.23.6
+  - @fungi.computer/nacre@0.17.5
+  - @fungi.computer/session-wire@0.0.54
+
 ## 0.46.6
 
 ### Patch Changes

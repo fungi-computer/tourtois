@@ -171,7 +171,8 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
     const message =
       "This Computer has no runtime. Use the workspace Computer supplied by oyster try, or attach a runtime.";
     throw new AppError(message, {
-      code: "HOST_FAILURE",
+      code: "COMPUTER_REFUSED",
+      reason: "computer_refused",
       retryable: false,
       detail: message,
     });
@@ -185,7 +186,8 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
     const refused = capacityRefusal.safeParse(await response.clone().json());
     if (refused.success)
       throw new AppError(refused.data.reason, {
-        code: "HOST_FAILURE",
+        code: "COMPUTER_REFUSED",
+        reason: "computer_refused",
         retryable: false,
         detail: refused.data.reason,
       });
