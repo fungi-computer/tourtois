@@ -1,3 +1,4 @@
+import { AppError } from "@fungi.computer/agar/errors";
 import type { AppWindowManager, AppLaunchDescriptor } from "./app-windows.js";
 import { sameOfferedComputers } from "./app-launch.js";
 
@@ -82,9 +83,9 @@ export async function reconcileAppWindowFromDirectory<
     return false;
   }
 
-  // A permission change must re-admit the current selection and replace its
-  // handles, while preserving the document waiting for the permission result.
-  // Promotions and explicit stale-selection recovery retain their own paths.
+  // Re-admit permission changes in place to preserve the document and its work.
+  // Only a conclusive stale/refused admission needs a new mount; transport
+  // and lease failures leave the working window available for another attempt.
   if (
     trigger.kind === "background-directory-update" &&
     next?.appId === current.launch.appId &&
@@ -95,11 +96,18 @@ export async function reconcileAppWindowFromDirectory<
   ) {
     try {
       await appWindows.reconfigure(current.windowId, next);
+      return false;
     } catch (cause) {
       console.error("App authority reconfiguration failed", cause);
-      onFailure("reconfigure", cause);
+      if (
+        !(cause instanceof AppError) ||
+        (cause.code !== "SELECTION_CHANGED" &&
+          cause.code !== "CAPABILITY_DENIED")
+      ) {
+        onFailure("reconfigure", cause);
+        return false;
+      }
     }
-    return false;
   }
 
   const generation = current.generation;

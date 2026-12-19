@@ -339,9 +339,14 @@ export function AppWorkbench({
     appWindows.read,
   );
   useEffect(() => {
-    for (const window of appProjection.windows)
-      if (window.status === "ready")
-        selectionRefreshes.current.delete(window.windowId);
+    // A reconfiguration or replacement becoming ready does not renew the
+    // recovery budget. Only closing the window retires its attempt counter.
+    const liveWindows = new Set(
+      appProjection.windows.map((window) => window.windowId),
+    );
+    for (const windowId of selectionRefreshes.current.keys())
+      if (!liveWindows.has(windowId))
+        selectionRefreshes.current.delete(windowId);
   }, [appProjection]);
   const [appStatus, setAppStatus] = useState<string | Error | null>(null);
   // Browser network state cannot establish host reachability (notably local
