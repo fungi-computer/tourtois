@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.47.1
+
+### Patch Changes
+
+- Changes since 0.47.0:
+
+  - fix(hub): state a hub app surface failure's reason and ref, never host
+    silence
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.8
+  - @fungi.computer/nacre@0.17.7
+  - @fungi.computer/parakeet@0.24.1
+  - @fungi.computer/session-wire@0.0.57
+
 ## 0.47.0
 
 ### Minor Changes
