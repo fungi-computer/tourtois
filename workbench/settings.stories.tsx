@@ -31,7 +31,10 @@ import type { KeysPort } from "../src/Keys.js";
 import type { VaultPort, VaultUse, VaultView } from "../src/Vault.js";
 import { OysterImageModels } from "../src/oyster-platform-controls.js";
 import { SettingsSectionHead } from "../src/settings-item.js";
-import type { ConnectionsPort, ConnectionsView } from "../src/Connections.js";
+import type {
+  ConnectionsPort,
+  ConnectionsView,
+} from "../src/connections-contract.js";
 import type { KeySummary } from "@fungi.computer/ear-tag/keys";
 import { createDesktopFixture } from "./fixtures.js";
 import { settingsApps, settingsIconApps } from "./settings-fixtures.js";

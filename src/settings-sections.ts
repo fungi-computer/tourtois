@@ -1,6 +1,6 @@
 import type { SitesPort } from "./Sites.js";
 import type { ComponentType } from "react";
-import type { ConnectionsPort } from "./Connections.js";
+import type { ConnectionsPort } from "./connections-contract.js";
 import type { KeysPort } from "./Keys.js";
 import type { VaultPort } from "./Vault.js";
 import type { MemberAvatarReader, MemberAvatarSave } from "./member-avatar.js";

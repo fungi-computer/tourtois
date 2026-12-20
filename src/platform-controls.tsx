@@ -54,7 +54,7 @@ export {
   type ConnectionDraft,
   type ConnectionsPort,
   type ConnectionsView,
-} from "./Connections.js";
+} from "./connections-contract.js";
 export {
   agentModelsViewSchema,
   vaultViewSchema,
