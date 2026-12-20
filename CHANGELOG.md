@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.48.5
+
+### Patch Changes
+
+- Changes since 0.48.4:
+
+  - fix(tourtois): decode child navigation with Agar's shared contract
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.4
+  - @fungi.computer/nacre@0.18.4
+  - @fungi.computer/parakeet@0.25.1
+  - @fungi.computer/session-wire@0.0.70
+  - @fungi.computer/puffball@0.26.8
+
 ## 0.48.4
 
 ### Patch Changes
