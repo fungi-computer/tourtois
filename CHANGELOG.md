@@ -1,5 +1,14 @@
 # @fungi.computer/tourtois
 
+## 0.48.4
+
+### Patch Changes
+
+- Changes since 0.48.3:
+
+  - fix(tourtois): declare app.storage on widgets.available so agents can list
+    widgets
+
 ## 0.48.3
 
 ### Patch Changes

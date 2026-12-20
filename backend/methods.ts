@@ -46,7 +46,7 @@ export const appBackend = defineAppBackend<LayoutContext>({
       description:
         "List available declared desktop widgets and the Tourtois launcher.",
       effect: "read",
-      requires: ["team.shell"],
+      requires,
       input: empty,
       output: desktopWidgetsSchema,
       handler: (_input, context) => widgetsAvailable(context),
