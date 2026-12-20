@@ -1,5 +1,15 @@
 # @fungi.computer/tourtois
 
+## 0.48.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.5
+  - @fungi.computer/nacre@0.18.5
+  - @fungi.computer/parakeet@0.25.2
+  - @fungi.computer/session-wire@0.0.71
+
 ## 0.48.5
 
 ### Patch Changes
