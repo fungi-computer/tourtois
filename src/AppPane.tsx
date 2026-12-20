@@ -14,6 +14,7 @@ import {
 import { Sigil } from "@fungi.computer/sigils";
 import {
   WindowActions,
+  WindowMenuItems,
   WindowBody,
   WindowFrame,
   WindowHeader,
@@ -36,7 +37,13 @@ import {
   type AppStatusAction,
   type AppStatusItem as AppStatusItemData,
 } from "@fungi.computer/agar";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { AppIcon } from "./app-icon.js";
 import { windowFailureCopy } from "./window-failure.js";
 import { useWindowMotion } from "./use-window-motion.js";
@@ -58,26 +65,43 @@ import {
 import { useDismissOverlays } from "./layers.js";
 import { launchComputerId, type AppDirectoryApp } from "./app-launch.js";
 
+const hasWindowViews = (navigation: AppNavigationState | null | undefined) =>
+  navigation?.views !== undefined;
+
 /**
  * The App's own path, commands and state, when it publishes them; an App
  * that publishes none keeps the title and subtitle in its header.
  */
-function headerContent(
+function useHeaderContent(
   navigation: AppNavigationState | null,
   popover: HTMLElement | null,
   activate: (activation: AppNavigationActivation) => void,
   phone: boolean,
 ): Partial<ComponentProps<typeof WindowHeader>> {
-  if (navigation?.crumbs === undefined || navigation.crumbs.length === 0)
-    return {};
-  let content: Partial<ComponentProps<typeof WindowHeader>> = {
+  const items = navigation?.views;
+  const views = useMemo(
+    () =>
+      items?.map((item) => ({
+        ...item,
+        icon:
+          item.icon === undefined ? undefined : (
+            <Sigil name={item.icon} size={14} />
+          ),
+      })),
+    [items],
+  );
+  if (navigation === null) return {};
+  const content: Partial<ComponentProps<typeof WindowHeader>> = {
     // Long App paths conventionally start with the App and Item, then view
     // and version. Keep the Item and current place; the menu retains the rest.
     crumbs:
-      phone && navigation.crumbs.length > 3
+      phone && navigation.crumbs !== undefined && navigation.crumbs.length > 3
         ? [...navigation.crumbs.slice(1, 2), ...navigation.crumbs.slice(-1)]
-        : navigation.crumbs,
+        : (navigation.crumbs ?? []),
     popover,
+    onView: (viewId) => {
+      activate({ kind: "view", viewId });
+    },
     onCrumb: (crumbId, siblingId) => {
       activate(
         siblingId === undefined
@@ -89,21 +113,20 @@ function headerContent(
       activate({ kind: "action", actionId });
     },
   };
+  if (views !== undefined) content.views = views;
+  if (navigation.view !== undefined) content.view = navigation.view;
   if (navigation.primary !== undefined)
-    content = {
-      ...content,
-      primary: phone
+    content.primary =
+      phone && !hasWindowViews(navigation)
         ? navigation.primary.slice(0, 1).map((command) => {
             const labelled = { ...command };
             delete labelled.icon;
             return labelled;
           })
-        : navigation.primary,
-    };
-  if (!phone && navigation.menu !== undefined)
-    content = { ...content, menu: navigation.menu };
-  if (navigation.status !== undefined)
-    content = { ...content, status: navigation.status };
+        : navigation.primary;
+  if ((!phone || hasWindowViews(navigation)) && navigation.menu !== undefined)
+    content.menu = navigation.menu;
+  if (navigation.status !== undefined) content.status = navigation.status;
   return content;
 }
 
@@ -139,15 +162,14 @@ export function FocusedWindowControls({
   const phone = usePhone();
   const popover = useLayer("popover");
   if (!app) return null;
-  // The bar has no room for both icons beside the bell on a phone: they share
-  // one menu there, each still one tap further.
-  if (phone)
-    return (
-      <div
-        className="tourtois-focused-controls"
-        role="group"
-        aria-label={`${projection.launch.title} settings`}
-      >
+  // The same group shares its two actions in one menu on a phone.
+  return (
+    <div
+      className="tourtois-focused-controls"
+      role="group"
+      aria-label={`${projection.launch.title} settings`}
+    >
+      {phone ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             render={
@@ -167,28 +189,24 @@ export function FocusedWindowControls({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    );
-  return (
-    <div
-      className="tourtois-focused-controls"
-      role="group"
-      aria-label={`${projection.launch.title} settings`}
-    >
-      <IconButton
-        size="responsive"
-        aria-label={`Permissions for ${projection.launch.title}`}
-        title="App permissions"
-        icon={<ShieldCheck />}
-        onClick={onOpenPermissions}
-      />
-      <IconButton
-        size="responsive"
-        aria-label={`Settings for ${projection.launch.title}`}
-        title="App settings"
-        icon={<Settings />}
-        onClick={onOpenSettings}
-      />
+      ) : (
+        <>
+          <IconButton
+            size="responsive"
+            aria-label={`Permissions for ${projection.launch.title}`}
+            title="App permissions"
+            icon={<ShieldCheck />}
+            onClick={onOpenPermissions}
+          />
+          <IconButton
+            size="responsive"
+            aria-label={`Settings for ${projection.launch.title}`}
+            title="App settings"
+            icon={<Settings />}
+            onClick={onOpenSettings}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -317,21 +335,19 @@ function AppWindowControls({
       />
       <DropdownMenuContent align="end" container={popover}>
         <PhonePathMenu crumbs={navigation?.crumbs} onAction={onAction} />
-        {[
-          ...(navigation?.primary?.slice(1) ?? []),
-          ...(navigation?.menu ?? []),
-        ].map((command) => (
-          <DropdownMenuItem
-            key={command.id}
-            disabled={command.disabled === true}
-            variant={command.tone === "destructive" ? "destructive" : "default"}
-            onSelect={() => {
-              onAction({ kind: "action", actionId: command.id });
-            }}
-          >
-            {command.label}
-          </DropdownMenuItem>
-        ))}
+        <WindowMenuItems
+          items={
+            hasWindowViews(navigation)
+              ? []
+              : [
+                  ...(navigation?.primary?.slice(1) ?? []),
+                  ...(navigation?.menu ?? []),
+                ]
+          }
+          onAction={(actionId) => {
+            onAction({ kind: "action", actionId });
+          }}
+        />
         {actions.onPromote ? (
           <DropdownMenuItem onSelect={actions.onPromote}>
             Make main window
@@ -377,12 +393,13 @@ export function historyProps(
   };
 }
 
-/** A window floats in a floating desktop, and by choice over a tiled one. */
+/** Floating placement follows the desktop mode and this window's choice. */
 const isFloating = (mode: "floating" | "tiled", floats: boolean) =>
   mode === "floating" || floats;
-/** Tiled windows keep a slim header; floating ones the regular one. */
-const windowDensity = (floating: boolean) =>
-  floating ? ("regular" as const) : ("compact" as const);
+const windowDensity = (floating: boolean): "regular" | "compact" =>
+  floating ? "regular" : "compact";
+const windowIsOpening = (status: AppWindowProjection["status"]) =>
+  status === "loading" || status === "getting-ready";
 
 export function AppPane({
   projection,
@@ -427,29 +444,25 @@ export function AppPane({
   /** Whether this window is on screen, as it changes and when it closes. */
   onScreen: (windowId: string, shown: boolean) => void;
 }) {
+  const { windowId, launch } = projection;
   const phone = usePhone();
   const containerRef = useRef<HTMLDivElement>(null);
   const popover = useLayer("popover");
   const [computerPickerOpen, setComputerPickerOpen] = useState(false);
   const dismissOthers = useDismissOverlays();
   useEffect(() => {
-    if (projection.launch.computers === undefined) return;
-    return manager.registerComputerChoice(projection.windowId, () => {
+    if (launch.computers === undefined) return;
+    return manager.registerComputerChoice(windowId, () => {
       setComputerPickerOpen(true);
     });
-  }, [
-    manager,
-    projection.windowId,
-    projection.generation,
-    projection.launch.computers,
-  ]);
+  }, [manager, windowId, projection.generation, launch.computers]);
   useEffect(() => {
     if (containerRef.current)
       containerRef.current.inert = projection.status !== "ready";
   }, [projection.status]);
   const binding = useMaosaicoItem(
     {
-      id: projection.windowId,
+      id: windowId,
       frame: seedFrame ?? cascade(index),
       minima: { width: 320, height: 360 },
     },
@@ -461,31 +474,35 @@ export function AppPane({
   const floating = isFloating(layout.mode, floats);
   const { x, y, width, height } = binding.frame;
   useEffect(() => {
-    if (floating) onFrame?.(projection.windowId, { x, y, width, height });
-  }, [floating, onFrame, projection.windowId, x, y, width, height]);
+    if (floating) onFrame?.(windowId, { x, y, width, height });
+  }, [floating, onFrame, windowId, x, y, width, height]);
   const element = useWindowMotion(binding, layout.interacting, layout.bounds);
-  const zoomed = layout.zoomedId === projection.windowId;
+  const zoomed = layout.zoomedId === windowId;
   const zoom = () => {
-    layout.zoom(zoomed ? null : projection.windowId);
-    focusWindow(projection.windowId);
+    layout.zoom(zoomed ? null : windowId);
+    focusWindow(windowId);
+  };
+  const runWindowOperation = (
+    operation: Promise<unknown>,
+    message = "App could not handle that action.",
+  ) => {
+    void operation.catch((cause: unknown) => {
+      console.error(message, cause);
+      onError(message);
+    });
+  };
+  const activateNavigation = (activation: AppNavigationActivation) => {
+    runWindowOperation(manager.activateNavigation(windowId, activation));
   };
   const close = () => {
-    void manager
-      .close(projection.windowId)
-      .then(() => {
+    runWindowOperation(
+      manager.close(windowId).then(() => {
         // The App may veto a close to protect unsaved work.
-        if (
-          !manager
-            .read()
-            .windows.some((item) => item.windowId === projection.windowId)
-        )
-          afterHide(projection.windowId);
-      })
-      .catch((cause: unknown) => {
-        console.error("App workbench operation failed", cause);
-
-        onError("App could not be closed.");
-      });
+        if (!manager.read().windows.some((item) => item.windowId === windowId))
+          afterHide(windowId);
+      }),
+      "App could not be closed.",
+    );
   };
   useEffect(() => {
     const parent = containerRef.current;
@@ -497,59 +514,63 @@ export function AppPane({
   }, [projection.container]);
 
   const hidden = isWindowHidden(projection.status, binding.visible);
-  const opening =
-    projection.status === "loading" || projection.status === "getting-ready";
+  const opening = windowIsOpening(projection.status);
   // A window the arrangement leaves out (a tile that does not fit, one behind
   // a zoomed window) starts its App when it is first shown, so the Apps on
   // screen load without competing with it. A minimized window has already
   // started: attaching it again changes nothing.
   useEffect(() => {
-    onScreen(projection.windowId, !hidden);
-    if (!hidden) manager.attach(projection.windowId);
-  }, [hidden, manager, onScreen, projection.container, projection.windowId]);
+    onScreen(windowId, !hidden);
+    if (!hidden) manager.attach(windowId);
+  }, [hidden, manager, onScreen, projection.container, windowId]);
   useEffect(
     () => () => {
-      onScreen(projection.windowId, false);
+      onScreen(windowId, false);
     },
-    [onScreen, projection.windowId],
+    [onScreen, windowId],
+  );
+  const [chromeFooter, setChromeFooter] = useState<HTMLSpanElement | null>(
+    null,
   );
   const resizable = canResizeByHand({ floating, zoomed, phone, hidden });
+  const content = useHeaderContent(
+    projection.navigation,
+    popover,
+    activateNavigation,
+    phone,
+  );
   return (
     <>
       <WindowFrame
         ref={element}
         className="tourtois-pane tourtois-app-pane"
-        aria-label={projection.launch.title}
+        aria-label={launch.title}
         active={binding.active}
         floating={floating && !zoomed}
-        data-window-id={projection.windowId}
+        data-window-id={windowId}
         data-floats={String(floats)}
-        data-app-id={projection.launch.appId}
-        data-installation-id={projection.launch.installationId ?? undefined}
-        data-surface-id={projection.launch.surfaceId}
-        data-release-id={projection.launch.releaseId}
+        data-app-id={launch.appId}
+        data-installation-id={launch.installationId ?? undefined}
+        data-surface-id={launch.surfaceId}
+        data-release-id={launch.releaseId}
         hidden={hidden}
-        onFocusCapture={() => {
-          binding.focus();
-        }}
+        onFocusCapture={binding.focus}
         onKeyDown={(event) => {
           keyboardResize(event, binding.resizeBy);
         }}
-        onPointerDownCapture={() => {
-          binding.focus();
-        }}
+        onPointerDownCapture={binding.focus}
         // The mouse back and forward buttons over this window's chrome are its
         // App's Back and Forward; inside the App, Agar maps them the same way.
         onMouseUp={(event) => {
           if (event.button === 3 && projection.navigation?.canGoBack === true) {
             event.preventDefault();
-            onBack(projection.windowId);
+            onBack(windowId);
           } else if (
             event.button === 4 &&
             projection.navigation?.canGoForward === true
           ) {
             event.preventDefault();
-            onForward(projection.windowId);
+            onForward(windowId);
           }
         }}
         style={binding.stackingStyle}
@@ -557,43 +578,28 @@ export function AppPane({
         {/* Tiled windows keep a slim bar so Back and the window controls
           always have a home; floating windows keep the regular bar. */}
         <WindowHeader
-          title={projection.launch.title}
+          overflowContainer={chromeFooter}
+          title={launch.title}
           data-phone-compact={phone || undefined}
           {...(projection.navigation?.title === undefined
             ? {}
             : { subtitle: projection.navigation.title })}
-          {...headerContent(
-            projection.navigation,
-            popover,
-            (activation) => {
-              void manager
-                .activateNavigation(projection.windowId, activation)
-                .catch((cause: unknown) => {
-                  console.error("App workbench operation failed", cause);
-                  onError("App could not handle that action.");
-                });
-            },
-            phone,
-          )}
+          {...content}
           density={windowDensity(floating)}
-          icon={<AppIcon roles={projection.launch.roles} icon={icon} />}
+          icon={<AppIcon roles={launch.roles} icon={icon} />}
           {...historyProps(
             projection.navigation,
-            projection.launch.title,
+            launch.title,
             () => {
-              onBack(projection.windowId);
+              onBack(windowId);
             },
             () => {
-              onForward(projection.windowId);
+              onForward(windowId);
             },
           )}
           handleProps={{
             ...binding.props,
-            ...titleTip(
-              projection.launch.title,
-              projection.navigation?.title,
-              resizable,
-            ),
+            ...titleTip(launch.title, projection.navigation?.title, resizable),
             onClick: binding.focus,
             onDoubleClick: zoom,
           }}
@@ -603,46 +609,35 @@ export function AppPane({
                 floats={floats}
                 hidden={phone || layout.mode === "floating"}
                 onChange={(next) => {
-                  onFloats(projection.windowId, next);
+                  onFloats(windowId, next);
                 }}
               />
               <AppWindowControls
                 phone={phone}
                 navigation={projection.navigation}
                 popover={popover}
-                onAction={(activation) => {
-                  void manager
-                    .activateNavigation(projection.windowId, activation)
-                    .catch((cause: unknown) => {
-                      console.error("App workbench operation failed", cause);
-                      onError("App could not handle that action.");
-                    });
-                }}
-                title={projection.launch.title}
+                onAction={activateNavigation}
+                title={launch.title}
                 maximized={zoomed}
                 {...(layout.mode === "tiled" &&
                 !floats &&
-                layout.order[0] !== projection.windowId
+                layout.order[0] !== windowId
                   ? {
                       onPromote: () => {
                         const main = layout.order[0];
-                        if (main) layout.swap(projection.windowId, main);
-                        focusWindow(projection.windowId);
+                        if (main) layout.swap(windowId, main);
+                        focusWindow(windowId);
                       },
                     }
                   : {})}
                 onToggleMaximize={zoom}
                 onMinimize={() => {
-                  void manager
-                    .minimize(projection.windowId)
-                    .then(() => {
-                      afterHide(projection.windowId);
-                    })
-                    .catch((cause: unknown) => {
-                      console.error("App workbench operation failed", cause);
-
-                      onError("App could not be minimized.");
-                    });
+                  runWindowOperation(
+                    manager.minimize(windowId).then(() => {
+                      afterHide(windowId);
+                    }),
+                    "App could not be minimized.",
+                  );
                 }}
                 onClose={close}
               />
@@ -654,12 +649,10 @@ export function AppPane({
             <WindowFailure
               projection={projection}
               onReopen={() => {
-                void manager
-                  .replace(projection.windowId, projection.launch)
-                  .catch((cause: unknown) => {
-                    console.error("App reopen failed", cause);
-                    onError("App could not be reopened.");
-                  });
+                runWindowOperation(
+                  manager.replace(windowId, launch),
+                  "App could not be reopened.",
+                );
               }}
             />
           </div>
@@ -675,8 +668,8 @@ export function AppPane({
             <OpeningRow
               message={
                 projection.status === "getting-ready"
-                  ? `Getting ${projection.launch.title} ready…`
-                  : `Opening ${projection.launch.title}…`
+                  ? `Getting ${launch.title} ready…`
+                  : `Opening ${launch.title}…`
               }
             />
           ) : null}
@@ -687,22 +680,21 @@ export function AppPane({
           />
         </div>
         <WindowStatusBar
+          chromeRef={setChromeFooter}
           projection={projection}
           grip={resizeGrip(resizable, binding.resizeProps)}
           onReload={
-            nextLaunch && nextLaunch.releaseId !== projection.launch.releaseId
+            nextLaunch && nextLaunch.releaseId !== launch.releaseId
               ? () => {
-                  void manager
-                    .replace(projection.windowId, nextLaunch)
-                    .catch((cause: unknown) => {
-                      console.error("App reload failed", cause);
-                      onError("App could not be reloaded.");
-                    });
+                  runWindowOperation(
+                    manager.replace(windowId, nextLaunch),
+                    "App could not be reloaded.",
+                  );
                 }
               : undefined
           }
           onChooseComputer={() => {
-            onChooseComputer(projection.launch.surfaceId);
+            onChooseComputer(launch.surfaceId);
           }}
           computerPickerOpen={computerPickerOpen}
           onComputerPickerOpenChange={(open) => {
@@ -710,16 +702,11 @@ export function AppPane({
             setComputerPickerOpen(open);
           }}
           onSelectComputer={(computerId) => {
-            onSelectComputer(projection.windowId, computerId);
+            onSelectComputer(windowId, computerId);
           }}
           surface={() => containerRef.current}
           onAction={(action) => {
-            void manager
-              .activateStatus(projection.windowId, action)
-              .catch((cause: unknown) => {
-                console.error("App workbench operation failed", cause);
-                onError("App could not handle that action.");
-              });
+            runWindowOperation(manager.activateStatus(windowId, action));
           }}
         />
       </WindowFrame>
@@ -744,6 +731,7 @@ export function AppPane({
  * over the App's save state. Desktop presentation stays unchanged.
  */
 export function WindowStatusBar({
+  chromeRef: footerRef,
   projection,
   onSelectComputer,
   onAction,
@@ -754,6 +742,8 @@ export function WindowStatusBar({
   onChooseComputer,
   grip,
 }: {
+  /** Overflow target for the App's published views. */
+  chromeRef?: ((node: HTMLSpanElement | null) => void) | undefined;
   projection: AppWindowProjection;
   onSelectComputer: (computerId: string) => void;
   onAction: (action: AppStatusAction) => void;
@@ -768,17 +758,24 @@ export function WindowStatusBar({
   /** The resize grip, offered while the window can be resized by hand. */
   grip?: ReactNode;
 }) {
+  const chromeRef = hasWindowViews(projection.navigation)
+    ? footerRef
+    : undefined;
   const popover = useLayer("popover");
   const dismissOthers = useDismissOverlays();
   const phone = usePhone();
   const { computers, title } = projection.launch;
   const items = projection.statusItems;
-  if (computers === undefined && items.length === 0 && !onReload) {
+  const opening = windowIsOpening(projection.status);
+  if (
+    computers === undefined &&
+    items.length === 0 &&
+    !onReload &&
+    chromeRef === undefined
+  ) {
     // While the App opens, an empty bar holds the footer's height so the
     // window does not jump when the readouts arrive. A window that can be
     // resized keeps an empty bar too, so its grip is always there.
-    const opening =
-      projection.status === "loading" || projection.status === "getting-ready";
     if (!opening && grip === undefined) return null;
     return (
       <AppStatusBar
@@ -846,10 +843,7 @@ export function WindowStatusBar({
         }))}
         value={launchComputerId(projection.launch.href)}
         emptyMessage="No Computers are granted to this App"
-        disabled={
-          projection.status === "loading" ||
-          projection.status === "getting-ready"
-        }
+        disabled={opening}
         onSelect={onSelectComputer}
       />
     );
@@ -861,13 +855,7 @@ export function WindowStatusBar({
       attachment={attachment}
       end={
         onReload ? (
-          <span
-            className={
-              phone
-                ? "flex min-w-0 items-center gap-xs"
-                : "flex min-w-0 flex-wrap items-center gap-xs"
-            }
-          >
+          <span className="flex min-w-0 items-center gap-xs">
             {appReadouts}
             <AppStatusItem>
               <span role="status">
@@ -886,6 +874,9 @@ export function WindowStatusBar({
       }
     >
       {start.length === 0 ? undefined : start.map(render)}
+      {chromeRef === undefined ? null : (
+        <span ref={chromeRef} className="caps-window-secondary" />
+      )}
     </AppStatusBar>
   );
 }

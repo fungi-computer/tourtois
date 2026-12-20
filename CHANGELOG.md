@@ -1,5 +1,35 @@
 # @fungi.computer/tourtois
 
+## 0.48.0
+
+### Minor Changes
+
+- Changes since 0.47.9:
+
+  - perf(tourtois): load Connections editor with Settings
+  - fix(oyster): keep settings and app frames in the shell theme
+  - perf(chrome): retain view measurements across parent renders
+  - fix(chrome): keep touch targets within compact bars
+  - fix(chrome): reserve footer overflow for published views
+  - fix(chrome): finish compact header props and proof fixtures
+  - perf(chrome): simplify measured state and shell callbacks
+  - perf(chrome): share window action rendering and identity reads
+  - fix(chrome): preserve measured overflow within shell budget
+  - feat(chrome): publish App views in one window bar
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.46.0
+  - @fungi.computer/caps@0.24.0
+  - @fungi.computer/nacre@0.18.0
+  - @fungi.computer/sigils@0.4.0
+  - @fungi.computer/parakeet@0.24.10
+  - @fungi.computer/session-wire@0.0.66
+
 ## 0.47.9
 
 ### Patch Changes
