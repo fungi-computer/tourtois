@@ -1,3 +1,4 @@
+import { describesAppError } from "@fungi.computer/agar/failure";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
   TourtoisAppMountEvents,
@@ -155,6 +156,45 @@ export function useAppWindowManager(
       }),
     [host, teamId],
   );
+  useEffect(() => {
+    const attempted = new Map<string, number>();
+    let stopped = false;
+    const changed = () => {
+      const windows = manager.read().windows;
+      const live = new Set(windows.map((window) => window.windowId));
+      for (const id of attempted.keys())
+        if (!live.has(id)) attempted.delete(id);
+      for (const window of windows) {
+        if (
+          window.status !== "error" ||
+          window.failedWhile !== "opening" ||
+          !(window.error instanceof Error) ||
+          !describesAppError(window.error) ||
+          !("code" in window.error) ||
+          window.error.code !== "SELECTION_CHANGED" ||
+          attempted.get(window.windowId) === window.generation
+        )
+          continue;
+        attempted.set(window.windowId, window.generation);
+        // Preparation can refuse before an App exists to request recovery.
+        // Use the shell's same bounded refresh after the failed mount settles.
+        void Promise.resolve()
+          .then(async () => {
+            if (!stopped)
+              await latest.current.onSelectionChanged(window.launch);
+          })
+          .catch((cause: unknown) => {
+            console.error("App opening selection refresh failed", cause);
+          });
+      }
+    };
+    const unsubscribe = manager.subscribe(changed);
+    changed();
+    return () => {
+      stopped = true;
+      unsubscribe();
+    };
+  }, [manager]);
   const setups = useRef(
     new Map<ReturnType<typeof createAppWindowManager>, number>(),
   );

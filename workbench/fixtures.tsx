@@ -352,6 +352,7 @@ export function createDesktopFixture(
     | "desktop-unreadable"
     | "desktop-refresh-fails"
     | "layer-notices"
+    | "stale-opening"
     | "mount-error"
     | "missing-session"
     | "fresh"
@@ -492,8 +493,8 @@ export function createDesktopFixture(
             scenario === "slow-layout",
           ),
     gills,
-    activateNewVersion: () => {
-      const app = apps.find((item) => item.appId === "inkcap");
+    activateNewVersion: (appId = "inkcap") => {
+      const app = apps.find((item) => item.appId === appId);
       if (!app) throw new Error("Inkcap fixture missing");
       app.releaseId = "workbench-release-next";
       app.authorityVersion += 1;
@@ -513,15 +514,29 @@ export function createDesktopFixture(
       trackerGrant = null;
       recentUpdateAvailable = false;
     },
-    host: () =>
-      createFixtureHost(
+    host: () => {
+      const host = createFixtureHost(
         scenario === "mount-error" || scenario === "surface-error",
         scenario === "missing-session",
         scenario === "computer-choice",
         scenario === "hero",
         scenario === "fresh-no-model" || scenario === "first-launch-no-model",
         firstLaunch,
-      ),
+      );
+      if (scenario !== "stale-opening") return host;
+      return {
+        ...host,
+        mount: (...args: Parameters<typeof host.mount>) => {
+          const selected = apps.find((app) => app.appId === args[1].appId);
+          if (selected?.releaseId !== args[1].releaseId)
+            throw new AppError(
+              "The App selection changed during this request",
+              { code: "SELECTION_CHANGED", retryable: false },
+            );
+          return host.mount(...args);
+        },
+      };
+    },
     handlers: [
       msw.http.get("/api/account", () =>
         msw.HttpResponse.json({

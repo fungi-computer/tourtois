@@ -44,6 +44,7 @@ function Desktop({
   demo = false,
   noticeProof = false,
   versionProof = false,
+  openingProof = false,
   clean = false,
   teamName = "Local workbench",
 }: {
@@ -53,6 +54,7 @@ function Desktop({
   demo?: boolean;
   noticeProof?: boolean;
   versionProof?: boolean;
+  openingProof?: boolean;
   /** Hide the study's home tiles so only the open windows show. */
   clean?: boolean;
   /** The Team name the top bar shows, as a signed-in member sees it. */
@@ -100,7 +102,15 @@ function Desktop({
               />
             }
             systemMenuItems={
-              versionProof ? (
+              openingProof ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    fixture.activateNewVersion("prints");
+                  }}
+                >
+                  Promote Prints quietly
+                </DropdownMenuItem>
+              ) : versionProof ? (
                 <DropdownMenuItem
                   onSelect={() => {
                     fixture.activateNewVersion();
@@ -553,3 +563,9 @@ export const WorkflowsMissingIcon: Story = () => (
   <Desktop fixture={workflowsMissingIcon} />
 );
 WorkflowsMissingIcon.msw = workflowsMissingIcon.handlers;
+
+const staleOpening = createDesktopFixture("stale-opening");
+export const StaleOpening: Story = () => (
+  <Desktop fixture={staleOpening} openingProof />
+);
+StaleOpening.msw = staleOpening.handlers;
