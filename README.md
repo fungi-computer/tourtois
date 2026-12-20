@@ -170,18 +170,21 @@ can supply. The agent tools are in [backend/methods.ts](backend/methods.ts), and
 
 #### Open windows and new versions
 
-The directory refreshes every 15 seconds while the desktop is visible, as well
-as on host change notifications. A changed active Release leaves the existing
-App mounted and offers **New version available — Reload** in its existing window
-footer. The footer already owns host status; the header remains the App's
-navigation and window controls.
+The directory refreshes every minute while the desktop is visible, every three
+seconds while starter Apps are installing, and on host change notifications. A
+changed active Release leaves the existing App mounted and offers **New version
+available — Reload** in its existing window footer. The footer already owns host
+status; the header remains the App's navigation and window controls.
 
 Reload uses Oyster's ordinary window replacement and asks the mounted App's
 close veto before disposing it. Refusal leaves the old window and the Reload
 offer intact. Acceptance mounts the active Release; closing and reopening also
-uses the active Release without a notice. This does not transfer unsaved memory
-or preserve obsolete backend authority. Permission changes and explicit
-selection-changed recovery retain their existing reconciliation behavior.
+uses the active Release without a notice. If a reopen races a Release update,
+the shell refreshes a refused stale launch through its existing bounded
+selection recovery before opening the current Release. This does not transfer
+unsaved memory or preserve obsolete backend authority. Permission changes and
+explicit selection-changed recovery retain their existing reconciliation
+behavior.
 
 With the Tourtois workbench running, `pnpm test:window-new-version` exercises
 the directory change, footer action and reopen at desktop and phone widths.

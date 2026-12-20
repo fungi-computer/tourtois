@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.48.2
+
+### Patch Changes
+
+- Changes since 0.48.1:
+
+  - fix(prints): keep connection bootstrap free of false empty states
+  - fix(apps): refresh desktop releases and stale opening selections
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.2
+  - @fungi.computer/nacre@0.18.2
+  - @fungi.computer/parakeet@0.24.12
+  - @fungi.computer/session-wire@0.0.68
+
 ## 0.48.1
 
 ### Patch Changes
