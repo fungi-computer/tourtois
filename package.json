@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/tourtois",
-  "version": "0.48.2",
+  "version": "0.48.3",
   "scripts": {
     "clean": "node --input-type=module --eval \"import { rm } from 'node:fs/promises'; await rm('dist', { recursive: true, force: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workbench.json && tsc -p backend/tsconfig.json && tsc -p test/workerd/tsconfig.json",
@@ -11,18 +11,18 @@
     "build:workbench": "pnpm run workbench:build"
   },
   "dependencies": {
-    "@fungi.computer/agar": "0.46.2",
-    "@fungi.computer/cairn": "0.1.1",
-    "@fungi.computer/caps": "0.24.0",
-    "@fungi.computer/ear-tag": "0.3.3",
-    "@fungi.computer/gills": "0.4.1",
-    "@fungi.computer/maosaico": "0.3.2",
-    "@fungi.computer/parakeet": "0.24.12",
-    "@fungi.computer/puffball": "0.26.6",
-    "@fungi.computer/sigils": "0.4.0",
-    "@fungi.computer/sprite": "0.2.4",
-    "@fungi.computer/sprite-zdog": "0.3.4",
-    "@fungi.computer/whistle": "0.4.1",
+    "@fungi.computer/agar": "0.46.3",
+    "@fungi.computer/cairn": "0.1.2",
+    "@fungi.computer/caps": "0.24.1",
+    "@fungi.computer/ear-tag": "0.3.4",
+    "@fungi.computer/gills": "0.4.2",
+    "@fungi.computer/maosaico": "0.3.3",
+    "@fungi.computer/parakeet": "0.25.0",
+    "@fungi.computer/puffball": "0.26.7",
+    "@fungi.computer/sigils": "0.4.1",
+    "@fungi.computer/sprite": "0.2.5",
+    "@fungi.computer/sprite-zdog": "0.3.5",
+    "@fungi.computer/whistle": "0.5.0",
     "@tanstack/history": "1.162.1",
     "@tanstack/react-form": "1.33.2",
     "@tanstack/react-query": "5.102.8",
@@ -33,13 +33,13 @@
     "lucide-react": "0.460.0",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/nacre": "0.18.2",
-    "@fungi.computer/session-wire": "0.0.68",
+    "@fungi.computer/nacre": "0.18.3",
+    "@fungi.computer/session-wire": "0.0.69",
     "hono": "^4.13.5",
     "unicorn-magic": "^0.3.0",
     "http-proxy-agent": "^9.1.0",
     "https-proxy-agent": "^9.1.0",
-    "@fungi.computer/capnweb": "0.12.0-fungi.1",
+    "@fungi.computer/capnweb": "0.12.0-fungi.2",
     "@octokit/webhooks-methods": "^6.0.0",
     "@smithy/node-http-handler": "^4.12.1",
     "@modelcontextprotocol/client": "^2.0.0",
@@ -47,10 +47,10 @@
     "@aws-sdk/client-bedrock-runtime": "^3.1127.0"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.87.22",
+    "@fungi.computer/oyster": "0.88.0",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/forage": "0.8.21",
-    "@fungi.computer/mycelium": "0.6.26",
+    "@fungi.computer/forage": "0.8.22",
+    "@fungi.computer/mycelium": "0.6.27",
     "@ladle/react": "5.1.1",
     "@types/react": "18.3.3",
     "@vitejs/plugin-react": "6.1.1",
@@ -66,7 +66,7 @@
     "jsdom": "29.0.1",
     "@types/node": "24.13.3",
     "@types/react-dom": "18.3.0",
-    "@fungi.computer/agar-browser": "0.3.45"
+    "@fungi.computer/agar-browser": "0.3.46"
   },
   "peerDependencies": {
     "react": "^18.3.1 || ^19.2.0"
