@@ -1,5 +1,17 @@
 # @fungi.computer/tourtois
 
+## 0.48.7
+
+### Patch Changes
+
+- Changes since 0.48.6:
+
+  - fix(caps): open the Apps dial without a panel spring
+
+- Updated dependencies
+  - @fungi.computer/caps@0.24.2
+  - @fungi.computer/parakeet@0.25.3
+
 ## 0.48.6
 
 ### Patch Changes
