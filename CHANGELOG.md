@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.48.12
+
+### Patch Changes
+
+- Changes since 0.48.11:
+
+  - fix(oyster): offer reachable agent models and default to gateway luna
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.25.7
+
 ## 0.48.11
 
 ### Patch Changes
