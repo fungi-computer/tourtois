@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.48.13
+
+### Patch Changes
+
+- Changes since 0.48.12:
+
+  - fix(tourtois): preserve side-button events on window titles
+  - fix(tourtois): focus the window context on title presses
+  - fix(caps): soften inactive window shadows in both color schemes
+  - fix(tourtois): keep window activation out of control focus
+
+- Updated dependencies
+  - @fungi.computer/caps@0.25.1
+  - @fungi.computer/parakeet@0.25.8
+
 ## 0.48.12
 
 ### Patch Changes
