@@ -225,6 +225,7 @@
 
 .tourtois-settings-nav {
   overflow: auto;
+  overscroll-behavior-x: none;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
@@ -262,6 +263,7 @@
   flex-direction: column;
   min-width: 0;
   overflow: auto;
+  overscroll-behavior-x: none;
   padding: var(--spacing-md);
 }
 .tourtois-settings-app-header {
@@ -1120,6 +1122,7 @@
   flex-direction: column;
   gap: var(--spacing-lg);
   overflow-y: auto;
+  overscroll-behavior-x: none;
 }
 .tourtois-team-git > h2,
 .tourtois-team-git > .tourtois-settings-lede {
@@ -1203,6 +1206,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior-x: none;
   padding: var(--spacing-xs);
 }
 .tourtois-permission-section-heading {
@@ -1272,6 +1276,7 @@
 .tourtois-desktop {
   height: 100%;
   overflow: auto;
+  overscroll-behavior-x: none;
   padding: 16px;
   position: relative;
 }
@@ -1418,6 +1423,7 @@
   min-height: 0;
   flex: 1;
   overflow: auto;
+  overscroll-behavior-x: none;
 }
 /* A lone empty state sits in the middle of a card that is taller than it. The
    content box keeps its natural height, so the card still measures to fit. */
