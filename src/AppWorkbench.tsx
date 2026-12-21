@@ -425,9 +425,10 @@ export function AppWorkbench({
             "[data-window-id]",
           ) ?? []),
         ].find((candidate) => candidate.dataset.windowId === id);
-        pane
-          ?.querySelector<HTMLButtonElement>("[data-caps-window-handle]")
-          ?.focus();
+        // Window activation establishes a Tab starting point; its title is
+        // a control only when the person deliberately navigates to it.
+        if (pane && !pane.contains(document.activeElement))
+          pane.focus({ preventScroll: true });
       });
     },
     [appDialContainer, focus, paneLayerRef],

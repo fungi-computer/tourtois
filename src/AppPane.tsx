@@ -545,6 +545,7 @@ export function AppPane({
         ref={element}
         className="tourtois-pane tourtois-app-pane"
         aria-label={launch.title}
+        tabIndex={-1}
         active={binding.active}
         floating={floating && !zoomed}
         data-window-id={windowId}
@@ -599,6 +600,13 @@ export function AppPane({
           )}
           handleProps={{
             ...binding.props,
+            onPointerDown: (event) => {
+              binding.props.onPointerDown?.(event);
+              // A title press activates the window context, including after Tab.
+              // Keep native pointer focus from parking on the drag handle.
+              if (event.button === 0) event.preventDefault();
+              element.current?.focus({ preventScroll: true });
+            },
             ...titleTip(launch.title, projection.navigation?.title, resizable),
             onClick: binding.focus,
             onDoubleClick: zoom,
