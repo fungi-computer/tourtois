@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.48.14
+
+### Patch Changes
+
+- Changes since 0.48.13:
+
+  - fix(apps): describe actions without raw command syntax
+  - fix(oyster): bind update retries to reviewed decisions
+  - fix(oyster): bound app updates and report progress in tourtois
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.25.2
+  - @fungi.computer/parakeet@0.25.9
+
 ## 0.48.13
 
 ### Patch Changes
