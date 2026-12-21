@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.48.11
+
+### Patch Changes
+
+- Changes since 0.48.10:
+
+  - fix(tourtois): contain horizontal overscroll
+
 ## 0.48.10
 
 ### Patch Changes

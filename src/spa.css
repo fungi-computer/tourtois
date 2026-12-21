@@ -3,6 +3,7 @@ body,
 #tourtois-root {
   height: 100%;
   margin: 0;
+  overscroll-behavior-x: none;
 }
 
 #tourtois-root {
