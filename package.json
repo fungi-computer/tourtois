@@ -47,7 +47,7 @@
     "@aws-sdk/client-bedrock-runtime": "^3.1127.0"
   },
   "devDependencies": {
-    "@fungi.computer/oyster": "0.88.12",
+    "@fungi.computer/oyster": "0.88.13",
     "@cloudflare/workers-types": "5.20260828.1",
     "@fungi.computer/forage": "0.8.25",
     "@fungi.computer/mycelium": "0.6.30",
