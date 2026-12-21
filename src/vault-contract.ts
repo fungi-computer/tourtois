@@ -161,7 +161,8 @@ export type VaultModelKeyDraft = Readonly<{
   baseUrl: string | undefined;
 }>;
 
-const agentChoiceSchema = z.strictObject({
+/** An Agent model and source reference supplied by its host. */
+export const agentChoiceSchema = z.strictObject({
   retirement: z
     .strictObject({
       code: z.literal("model_retired"),

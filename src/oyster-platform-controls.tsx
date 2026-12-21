@@ -1,3 +1,4 @@
+import { agentChoiceSchema } from "./vault-contract.js";
 // Standalone Oyster Settings chrome, loaded from the chosen shell Release.
 // App Permissions frame Oyster's own grants page, never its implementation.
 // Connections, Keys and Computers retain their existing host-backed ports.
@@ -223,13 +224,7 @@ const oysterVaultWire = z.object({
   coverage: z.unknown(),
 });
 const agentModelsWire = z.object({
-  workersAiDefaultChoice: z.object({
-    keySource: z.literal("workers-ai"),
-    model: z.object({
-      providerId: z.string().min(1),
-      modelId: z.string().min(1),
-    }),
-  }),
+  defaultChoice: agentChoiceSchema,
   agents: z.unknown(),
   catalogs: z.unknown(),
   models: z.unknown(),
@@ -428,7 +423,7 @@ const vault: VaultPort = {
           JSON.stringify(
             draft.keyId === null
               ? agentModelsWire.parse(await json("/api/agent-models"))
-                  .workersAiDefaultChoice
+                  .defaultChoice
               : {
                   keySource: "byok",
                   keyId: draft.keyId,
