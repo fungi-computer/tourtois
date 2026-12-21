@@ -797,7 +797,7 @@ function AgentModels({
       client.setQueryDefaults(receipt, { gcTime: Infinity });
       client.setQueryData(receipt, identity);
       notice.error(
-        `${agent.name}'s model ${retirement.modelId} ${retirement.reason === "retired" ? "was retired by its provider" : "is no longer available"}. Now using ${agent.choice.model.modelId}.`,
+        `${agent.name}'s previous model ${retirement.reason === "retired" ? "was retired by its provider" : "is no longer available"}. A replacement is selected. Review it in Agent models.`,
       );
     }
   }, [client, data, notice]);
@@ -856,7 +856,7 @@ function AgentModels({
                       ? "Unavailable"
                       : (name ??
                         (catalog === undefined
-                          ? agent.choice.model.modelId
+                          ? "Model selected"
                           : "Model unavailable for tools"))}
                   {disconnected || selectedKey === undefined
                     ? ""

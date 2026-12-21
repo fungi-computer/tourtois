@@ -694,7 +694,7 @@ function WebsiteRow({
                 <ol>
                   <li>
                     In WordPress, open Pages and edit the page where you want
-                    chat. Add a Custom HTML block: type /html and press Enter.
+                    chat. Add a Custom HTML block.
                   </li>
                   <li>
                     Open Edit HTML and choose the HTML tab. Paste the whole

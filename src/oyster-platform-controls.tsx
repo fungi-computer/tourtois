@@ -1,3 +1,5 @@
+import { failureNotice } from "@fungi.computer/agar/notices";
+import { reportDesktopNotice } from "./desktop-notices.js";
 import { agentChoiceSchema } from "./vault-contract.js";
 // Standalone Oyster Settings chrome, loaded from the chosen shell Release.
 // App Permissions frame Oyster's own grants page, never its implementation.
@@ -585,6 +587,48 @@ function createOysterKeysPort(
   };
 }
 
+const oysterUpdateNoticeSchema = z.strictObject({
+  type: z.literal("oyster.app-update"),
+  event: z.enum(["success", "failure"]),
+  installationId: z.string().min(1),
+  appName: z.string().min(1),
+  message: z.string().min(1),
+});
+function reportUpdateNotice(
+  update: z.output<typeof oysterUpdateNoticeSchema>,
+  frame: () => HTMLIFrameElement | null,
+  source: Window,
+  onRetry: () => void,
+) {
+  const installationId = update.installationId;
+  reportDesktopNotice(
+    update.event === "success"
+      ? {
+          key: `oyster-update:${installationId}`,
+          tone: "success",
+          title: `${update.appName} updated`,
+        }
+      : failureNotice(
+          `${update.appName} update failed`,
+          new Error(update.message),
+          {
+            key: `oyster-update:${installationId}`,
+            actions: [{ id: "retry", label: "Retry" }],
+          },
+        ),
+    (action) => {
+      if (action !== "retry") return;
+      if (frame()?.isConnected && frame()?.contentWindow === source)
+        source.postMessage(
+          { type: "oyster.update-retry" },
+          window.location.origin,
+        );
+      else onRetry();
+    },
+    update.event === "success",
+    "oyster",
+  );
+}
 const permissionFrameMessage = z.strictObject({
   type: z.literal("oyster.permissions"),
   event: z.enum(["accepted", "state"]),
@@ -594,9 +638,11 @@ const permissionFrameMessage = z.strictObject({
 function OysterPermissionsFrame({
   installationId,
   onAccepted,
+  onRetry,
 }: {
   installationId: string;
   onAccepted: Accepted;
+  onRetry: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const sizeObserver = useRef<ResizeObserver | null>(null);
@@ -618,6 +664,11 @@ function OysterPermissionsFrame({
         event.origin !== window.location.origin
       )
         return;
+      const update = oysterUpdateNoticeSchema.safeParse(event.data);
+      if (update.success && update.data.installationId === installationId) {
+        reportUpdateNotice(update.data, () => frame.current, source, onRetry);
+        return;
+      }
       const parsed = permissionFrameMessage.safeParse(event.data);
       if (!parsed.success) return;
       leave.current = parsed.data.state;
@@ -637,7 +688,7 @@ function OysterPermissionsFrame({
     return () => {
       window.removeEventListener("message", receive);
     };
-  }, [onAccepted]);
+  }, [onAccepted, installationId, onRetry]);
   return (
     <>
       <iframe
@@ -667,9 +718,11 @@ function OysterPermissionsFrame({
 function OysterAppPermissions({
   selectedKey,
   onAccepted,
+  onRetry,
 }: {
   selectedKey: string | null;
   onAccepted: Accepted;
+  onRetry: (installationId: string) => void;
 }) {
   if (!selectedKey?.startsWith("installation:")) return null;
   return (
@@ -677,6 +730,9 @@ function OysterAppPermissions({
       key={selectedKey}
       installationId={selectedKey.slice("installation:".length)}
       onAccepted={onAccepted}
+      onRetry={() => {
+        onRetry(selectedKey.slice("installation:".length));
+      }}
     />
   );
 }
@@ -752,6 +808,24 @@ export const mountPlatformControls: MountPlatformControls = (root, input) => {
       "channels",
     ],
   });
+  const appPermissions = (props: {
+    selectedKey: string | null;
+    onAccepted: Accepted;
+  }) => (
+    <OysterAppPermissions
+      {...props}
+      onRetry={(installationId) => {
+        controls.openSettings(
+          {
+            category: "apps",
+            appKey: `installation:${installationId}`,
+            section: "permissions",
+          },
+          { restoreFocus: false },
+        );
+      }}
+    />
+  );
   const computersPort = createOysterComputersPort(
     new URL(window.location.origin),
   );
@@ -811,7 +885,7 @@ export const mountPlatformControls: MountPlatformControls = (root, input) => {
           imageModels: OysterImageModels,
           vault: trackedVault,
           requestAppAccess,
-          appPermissions: OysterAppPermissions,
+          appPermissions,
         }}
       />
     </QueryClientProvider>,

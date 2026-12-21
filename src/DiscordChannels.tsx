@@ -300,8 +300,8 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
         <p className="text-sm">
           Let people in your Discord server talk to one of your Agents. You
           bring your own Discord application; Fungi holds no Discord account.
-          Members type <InlineCode>/ask</InlineCode>, and the Agent answers in
-          the channel.
+          Members choose Ask from Discord’s command menu, and the Agent answers
+          in the channel.
         </p>
       </header>
       {directory.isPending ? <p role="status">Loading Discord…</p> : null}
@@ -720,16 +720,16 @@ function DiscordRow({
                 </li>
                 <li>
                   <p>
-                    <strong>Add the command.</strong> This puts{" "}
-                    <InlineCode>/ask</InlineCode> in your server.
+                    <strong>Add the command.</strong> Make Ask available in your
+                    server’s command menu.
                   </p>
                   <span className="tourtois-website-fact">
                     <KeycapButton
                       density="compact"
                       label={
                         register.isPending
-                          ? "Adding /ask…"
-                          : "Add /ask to Discord"
+                          ? "Adding Ask…"
+                          : "Add Ask to Discord"
                       }
                       disabled={register.isPending}
                       onClick={() => {
@@ -755,9 +755,9 @@ function DiscordRow({
                 </li>
                 <li>
                   <p>
-                    <strong>Try it.</strong> Type <InlineCode>/ask</InlineCode>{" "}
-                    in a channel. {agentName} answers there, with a Reply button
-                    to carry on.
+                    <strong>Try it.</strong> Choose Ask from the command menu in
+                    a Discord channel. {agentName} answers there, with a Reply
+                    button to carry on.
                   </p>
                 </li>
               </ol>
