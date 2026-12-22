@@ -7,6 +7,7 @@ import type { SettingsLocation } from "./settings-routes.js";
 const state = z.enum(["ready", "missing", "unknown"]);
 /** The owner-direct `/api/setup` reply, decoded before any App sees it. */
 export const oysterSetupSchema = z.strictObject({
+  completion: z.enum(["pending", "unknown"]),
   models: state,
   media: state,
   git: state,
