@@ -5,7 +5,10 @@ import {
   readComputerFailure,
   describeComputerRefusal,
 } from "@fungi.computer/agar/computer";
-import { computerIdleSleepAfterText } from "@fungi.computer/agar/computer-contracts";
+import {
+  computerIdleSleepAfterText,
+  computerRestartConfirmationText,
+} from "@fungi.computer/agar/computer-contracts";
 import {
   computerCreateInputSchema,
   computerQueueNotice,
@@ -269,7 +272,7 @@ export function createOysterComputersPort(origin: URL): OysterComputersPort {
     },
     state: async (computerId) => {
       const response = await read(
-        `/api/computers/${encodeURIComponent(computerId)}/state`,
+        `/api/computers/${encodeURIComponent(computerId)}/state?reason=true`,
       );
       return computerRunStateSchema.parse(await response.json());
     },
@@ -539,6 +542,14 @@ function ComputerRunStatus({
 }) {
   const run = useComputerRunState(teamId, computer, port).data;
   const failure = run?.state === "start_failed" ? (run.reason ?? "") : null;
+  const recovered = run?.state === "running" ? run.reason : undefined;
+  useEffect(() => {
+    if (!recovered) return;
+    toast.warning(`${computer.name}: ${recovered}`, {
+      toasterId: WORKBENCH_NOTICES,
+      id: `computer-recovered:${computer.computerId}:${run?.runtimeId ?? recovered}`,
+    });
+  }, [recovered, computer.name, computer.computerId, run?.runtimeId]);
   const stopped = run?.state === "sleeping" ? run.reason : undefined;
   useEffect(() => {
     if (stopped === undefined) return;
@@ -648,7 +659,7 @@ export function ComputerStopButton({
             </DialogTitle>
             <DialogDescription>
               {confirmation?.runtimeId
-                ? "Files that aren't saved yet will be lost."
+                ? computerRestartConfirmationText
                 : "Running commands end; files are kept."}
             </DialogDescription>
           </DialogHeader>

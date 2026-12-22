@@ -1,5 +1,23 @@
 # @fungi.computer/tourtois
 
+## 0.48.22
+
+### Patch Changes
+
+- Changes since 0.48.21:
+
+  - fix(oyster): leave the shell out of the app catalog
+  - fix(computer): require confirmed restart to discard startup writes
+  - fix(computer): honor the reviewed crash recovery lifecycle
+  - fix(computer): restore wake after an exited runtime
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.48.1
+  - @fungi.computer/nacre@0.18.12
+  - @fungi.computer/parakeet@0.25.17
+  - @fungi.computer/session-wire@0.0.78
+
 ## 0.48.21
 
 ### Patch Changes
