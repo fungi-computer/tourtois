@@ -1,5 +1,6 @@
+import type { AppOpenRequest } from "@fungi.computer/agar";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
-import type { AppOpenInput } from "@fungi.computer/agar/apps";
+import type { AppOpenPresentation } from "@fungi.computer/agar/apps";
 import {
   sameWhistleCommand,
   type WhistleMenuProjection,
@@ -42,7 +43,7 @@ export function appForRole(
 export function launchForRoleIntent(
   apps: readonly AppDirectoryApp[],
   roles: AppDirectoryRoles,
-  input: AppOpenInput,
+  input: AppOpenPresentation,
   requestId: string,
   launchFor: (app: AppDirectoryApp) => AppLaunchDescriptor | null,
 ): AppLaunchDescriptor {
@@ -60,10 +61,10 @@ export function launchForRoleIntent(
     throw new Error("The requested App is not available in this Team.");
   const launch = launchFor(recipient);
   if (!launch) throw new Error("The chosen App is unavailable.");
-  return {
-    ...launch,
-    openRequest: { ...input.intent, requestId },
-  };
+  const openRequest: AppOpenRequest = { ...input.intent, requestId };
+  if (input.origin !== undefined)
+    Object.assign(openRequest, { origin: input.origin });
+  return { ...launch, openRequest };
 }
 
 /**

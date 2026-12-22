@@ -856,7 +856,7 @@ function AgentModels({
                       ? "Unavailable"
                       : (name ??
                         (catalog === undefined
-                          ? "Model selected"
+                          ? agent.choice.model.modelId
                           : "Model unavailable for tools"))}
                   {disconnected || selectedKey === undefined
                     ? ""

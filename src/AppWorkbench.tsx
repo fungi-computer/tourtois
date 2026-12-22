@@ -433,15 +433,17 @@ export function AppWorkbench({
     },
     [appDialContainer, focus, paneLayerRef],
   );
+  const [hiddenWindowId, setHiddenWindowId] = useState<string | null>(null);
   const afterHide = (id: string) => {
     if (layout.zoomedId === id) layout.zoom(null);
-    const next = appWindows
-      .read()
-      .windows.filter(
-        (item) => item.windowId !== id && item.status !== "minimized",
-      )
-      .at(-1);
-    if (next) focusWindow(next.windowId);
+    setHiddenWindowId(id);
+  };
+  // Maosaico owns recent-focus order. Once the hidden pane stops participating,
+  // move keyboard focus to its chosen window instead of the last-created App.
+  useLayoutEffect(() => {
+    if (hiddenWindowId === null || activeId === hiddenWindowId) return;
+    setHiddenWindowId(null);
+    if (activeId !== null) focusWindow(activeId);
     else
       requestAnimationFrame(() => {
         paneLayerRef.current
@@ -449,7 +451,7 @@ export function AppWorkbench({
           ?.querySelector<HTMLButtonElement>(".caps-app-bar-launcher-button")
           ?.focus();
       });
-  };
+  }, [activeId, hiddenWindowId, focusWindow, paneLayerRef]);
   const activeWindow = appProjection.windows.find(
     (item) => item.windowId === activeId && item.status !== "minimized",
   );
