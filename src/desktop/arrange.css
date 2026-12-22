@@ -86,10 +86,19 @@
   inline-size: 100%;
   block-size: 100%;
 }
+/* One line: the widget's name, then its App muted at the right. */
 .tourtois-widget-text {
-  display: grid;
+  display: flex;
   min-inline-size: 0;
   flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+}
+.tourtois-widget-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tourtois-widget-text small,
 .tourtois-widget-picker small {

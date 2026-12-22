@@ -1,5 +1,30 @@
 # @fungi.computer/tourtois
 
+## 0.48.24
+
+### Patch Changes
+
+- Changes since 0.48.23:
+
+  - fix(inkcap): reveal background locations without taking focus
+  - fix(caps): keep section spacing out of windows and navigation rails
+  - fix(oyster): open setup once and explain computer failures
+  - fix(inkcap): keep late editors from stealing keyboard focus
+  - fix(caps): keep a notice with a reason to 40px
+  - fix(agar): say an unknown failure in plain words
+  - fix(tourtois): list each widget on one line
+  - fix(caps): give a left-out status readout's room back
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.1
+  - @fungi.computer/caps@0.27.4
+  - @fungi.computer/puffball@0.26.12
+  - @fungi.computer/nacre@0.19.1
+  - @fungi.computer/parakeet@0.25.19
+  - @fungi.computer/session-wire@0.0.80
+
 ## 0.48.23
 
 ### Patch Changes
