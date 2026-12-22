@@ -735,8 +735,8 @@ export function AppPane({
  * hands the person's use back to the App. Release availability shares this
  * existing footer instead of competing with App navigation in the header.
  * Reload sits beside the App's far-end readouts. Phone chrome keeps one row:
- * a shorter notice takes precedence over Inkcap's low-value file count, never
- * over the App's save state. Desktop presentation stays unchanged.
+ * a shorter notice takes precedence over low-priority readouts such as Inkcap's
+ * file count and language, never over the App's save state. Desktop presentation stays unchanged.
  */
 export function WindowStatusBar({
   chromeRef: footerRef,
@@ -817,12 +817,12 @@ export function WindowStatusBar({
       }}
     />
   );
-  const end = items.filter((item) => item.end === true);
-  const start = items.filter(
-    (item) =>
-      item.end !== true &&
-      !(phone && item.kind === "text" && item.priority === "low"),
+  // A phone drops low-priority text from either end of the bar.
+  const shown = items.filter(
+    (item) => !(phone && item.kind === "text" && item.priority === "low"),
   );
+  const end = shown.filter((item) => item.end === true);
+  const start = shown.filter((item) => item.end !== true);
   const appReadouts = end.length === 0 ? undefined : end.map(render);
   // Zero Computers: a chip to grant one. One is not a choice, so the picker
   // appears from two.
@@ -863,7 +863,7 @@ export function WindowStatusBar({
       attachment={attachment}
       end={
         onReload ? (
-          <span className="flex min-w-0 items-center gap-xs">
+          <span className="flex min-w-0 items-center gap-md">
             {appReadouts}
             <AppStatusItem>
               <span role="status">

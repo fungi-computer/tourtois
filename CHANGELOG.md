@@ -1,5 +1,30 @@
 # @fungi.computer/tourtois
 
+## 0.48.23
+
+### Patch Changes
+
+- Changes since 0.48.22:
+
+  - fix(caps): give the status bar name the room there is
+  - fix(tourtois): name an agent's model in the vault without a provider catalog
+  - fix(tourtois): keep reload on screen in a phone window's status bar
+  - fix(tourtois): restore previous app after hiding a window
+  - fix(caps): preserve compact icon touch targets
+  - fix(agar): reserve app opening origin for host execution
+  - fix(nacre): scope agent opening to its selected app window
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.0
+  - @fungi.computer/caps@0.27.3
+  - @fungi.computer/nacre@0.19.0
+  - @fungi.computer/parakeet@0.25.18
+  - @fungi.computer/session-wire@0.0.79
+  - @fungi.computer/maosaico@0.3.3
+  - @fungi.computer/sigils@0.4.1
+
 ## 0.48.22
 
 ### Patch Changes
