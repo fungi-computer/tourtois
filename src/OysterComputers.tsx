@@ -15,6 +15,7 @@ import {
   computerSizeCatalog,
   computerSizeOrder,
   computerSizeResourcesText,
+  type ComputerCreditNeed,
 } from "@fungi.computer/agar/computer-contracts";
 import { optimisticMutation } from "@fungi.computer/agar/query";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
@@ -92,6 +93,8 @@ export type OysterComputersPort = Readonly<{
    * "$0.03 an hour". Hosts that do not bill omit it.
    */
   sizePrices?: Readonly<Record<ComputerSize, string>>;
+  /** Hosts that bill say when the Team cannot pay for a new Computer. */
+  creditNeeded?(): Promise<ComputerCreditNeed | null>;
   start(computerId: string): Promise<void>;
   /**
    * Hosts whose owner may stop a running Computer supply this. Durable
@@ -867,6 +870,19 @@ export function OysterComputers({
       onChanged();
     },
   });
+  const credit = useQuery({
+    queryKey: tourtoisQueryKeys.oysterCreditNeed(teamId),
+    enabled: port.creditNeeded !== undefined,
+    queryFn: () => port.creditNeeded?.() ?? Promise.resolve(null),
+  });
+  useEffect(() => {
+    if (credit.error)
+      toast.error(credit.error.message, {
+        id: "computer-credit-unknown",
+        toasterId: WORKBENCH_NOTICES,
+      });
+  }, [credit.error]);
+  const needsCredit = credit.data ?? null;
   const unavailable =
     inventory.isError ||
     (selection !== undefined && selected.isError) ||
@@ -1098,10 +1114,24 @@ export function OysterComputers({
         aria-label="Create Computer"
         disabled={unavailable}
         footer={
-          <FormFooter divider={false} error={create.error}>
-            <Button type="submit" disabled={unavailable}>
-              Create Computer
-            </Button>
+          <FormFooter
+            divider={false}
+            error={create.error}
+            status={needsCredit?.message}
+          >
+            {needsCredit ? (
+              <Button
+                onClick={() => {
+                  globalThis.location.assign(needsCredit.billingUrl);
+                }}
+              >
+                Add credit
+              </Button>
+            ) : (
+              <Button type="submit" disabled={unavailable}>
+                Create Computer
+              </Button>
+            )}
           </FormFooter>
         }
       />

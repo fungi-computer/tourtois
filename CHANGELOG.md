@@ -1,5 +1,37 @@
 # @fungi.computer/tourtois
 
+## 0.48.27
+
+### Patch Changes
+
+- Changes since 0.48.26:
+
+  - fix(caps): draw footer picker focus inside the control
+  - fix(caps): keep footer pickers readable in narrow windows
+  - fix(tourtois): retain windows across desktop saves
+  - fix(shed): put the main key above the quiet rows and follow the hub proof
+  - fix(shed): open on the terminal and offer New Computer where there is none
+  - fix(agar): show a conversation whose state this App does not know
+  - fix(caps): preserve disclosure accessibility state
+  - fix(hub): link model keys from desktop settings
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.4
+  - @fungi.computer/caps@0.27.7
+  - @fungi.computer/maosaico@0.3.4
+  - @fungi.computer/parakeet@0.26.1
+  - @fungi.computer/puffball@0.26.14
+  - @fungi.computer/session-wire@0.0.83
+  - @fungi.computer/sprite@0.2.6
+  - @fungi.computer/nacre@0.19.4
+  - @fungi.computer/sprite-zdog@0.3.6
+
 ## 0.48.26
 
 ### Patch Changes

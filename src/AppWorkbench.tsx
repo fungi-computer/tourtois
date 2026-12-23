@@ -1292,6 +1292,9 @@ export function AppWorkbench({
                   void selectWindowComputer(windowId, computerId);
                 }}
                 onChooseComputer={openAppPermissions}
+                onNewComputer={() => {
+                  setSettingsLocation({ category: "computers" });
+                }}
                 onScreen={reportOnScreen}
               />
             );
