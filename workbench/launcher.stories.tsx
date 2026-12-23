@@ -1,8 +1,12 @@
 import type { StoryDefault } from "@ladle/react";
 import { useState } from "react";
+import { Button } from "@fungi.computer/caps/components/button";
 import { Sigil } from "@fungi.computer/sigils";
 import type { AppGillDesktopSize } from "@fungi.computer/gills";
-import { LauncherGill } from "../src/desktop/launcher-gill.js";
+import {
+  LauncherGill,
+  LauncherPreferences,
+} from "../src/desktop/launcher-gill.js";
 
 export default { title: "Desktop/Launcher" } satisfies StoryDefault;
 function Launcher({ size }: { size: AppGillDesktopSize }) {
@@ -10,6 +14,7 @@ function Launcher({ size }: { size: AppGillDesktopSize }) {
     pinned: string[];
     hidden: string[];
   }>({ pinned: [], hidden: [] });
+  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const items = ["Inkcap", "Grove", "Prints", "Shed"].map((label) => ({
     id: label,
@@ -23,17 +28,8 @@ function Launcher({ size }: { size: AppGillDesktopSize }) {
     <>
       <LauncherGill
         preferences={preferences}
-        onPreference={(id, state) => {
-          setPreferences((current) => ({
-            pinned: [
-              ...current.pinned.filter((value) => value !== id),
-              ...(state === "Pinned" ? [id] : []),
-            ],
-            hidden: [
-              ...current.hidden.filter((value) => value !== id),
-              ...(state === "Hidden" ? [id] : []),
-            ],
-          }));
+        onEditLauncher={() => {
+          setEditing(true);
         }}
         items={items}
         size={size}
@@ -41,6 +37,34 @@ function Launcher({ size }: { size: AppGillDesktopSize }) {
           setSelected("All Apps dial");
         }}
       />
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setEditing(!editing);
+        }}
+      >
+        {editing ? "Done" : "Edit launcher"}
+      </Button>
+      {editing ? (
+        <LauncherPreferences
+          items={items}
+          preferences={preferences}
+          disabled={false}
+          onPreference={(id, state) => {
+            setPreferences((current) => ({
+              pinned: [
+                ...current.pinned.filter((value) => value !== id),
+                ...(state === "Pinned" ? [id] : []),
+              ],
+              hidden: [
+                ...current.hidden.filter((value) => value !== id),
+                ...(state === "Hidden" ? [id] : []),
+              ],
+            }));
+          }}
+        />
+      ) : null}
       {selected ? <p role="status">Host requested: {selected}</p> : null}
     </>
   );
@@ -58,7 +82,7 @@ export function Loading() {
   return (
     <LauncherGill
       preferences={{ pinned: [], hidden: [] }}
-      onPreference={() => undefined}
+      onEditLauncher={() => undefined}
       items={[]}
       loading
       loadingCount={5}
@@ -70,7 +94,7 @@ export function Unavailable() {
   return (
     <LauncherGill
       preferences={{ pinned: [], hidden: [] }}
-      onPreference={() => undefined}
+      onEditLauncher={() => undefined}
       items={[]}
       unavailable
       onRetry={() => undefined}
@@ -82,7 +106,7 @@ export function Empty() {
   return (
     <LauncherGill
       preferences={{ pinned: [], hidden: [] }}
-      onPreference={() => undefined}
+      onEditLauncher={() => undefined}
       items={[]}
       onAllApps={() => undefined}
     />
@@ -95,7 +119,7 @@ export function PreparingApps() {
     <div className="h-[36rem] max-w-3xl">
       <LauncherGill
         preferences={{ pinned: [], hidden: [] }}
-        onPreference={() => undefined}
+        onEditLauncher={() => undefined}
         items={[
           {
             id: "hello",

@@ -34,9 +34,36 @@ function detail(row: RowV1): ReactNode {
     row.detail
   );
 }
+function rowLabel(row: RowV1): ReactNode {
+  const tones = {
+    attention: "info",
+    running: "info",
+    error: "error",
+    settled: "success",
+    muted: "neutral",
+  } as const;
+  return (
+    <span className="flex min-w-0 items-center gap-sm">
+      <Status
+        glyph="dot"
+        size="compact"
+        aria-hidden="true"
+        className={row.status || row.tone ? "shrink-0" : "invisible shrink-0"}
+        tone={row.status?.tone ?? (row.tone ? tones[row.tone] : "neutral")}
+      />
+      {row.tone === "attention" ? (
+        <strong className="min-w-0 truncate font-semibold">{row.title}</strong>
+      ) : (
+        <span className="min-w-0 truncate font-normal">{row.title}</span>
+      )}
+    </span>
+  );
+}
 function rowStatus(row: RowV1): ReactNode {
   return row.status ? (
-    <Status size="compact" label={row.status.label} tone={row.status.tone} />
+    <span className="whitespace-nowrap text-xs text-(--stipe-fg-muted)">
+      {row.status.label}
+    </span>
   ) : null;
 }
 /** Three 32px row bars while the first read is in flight; they fade in only if it is slow. */
@@ -276,31 +303,39 @@ export function RowGill({
         />
       ) : null}
       {response?.state === "full" ? (
-        <DataList aria-label={`${response.title} rows`} density="compact">
-          {response.rows.map((row) => (
-            <DataRow key={row.id}>
-              {row.open ? (
-                <ActionRow
-                  density="compact"
-                  label={row.title}
-                  description={detail(row)}
-                  trailing={rowStatus(row)}
-                  aria-label={`Open: ${row.title}`}
-                  onClick={() => {
-                    if (row.open) onOpen(row.open);
-                  }}
-                />
-              ) : (
-                <>
-                  <div className="tourtois-gill-text-row">
-                    <span>{row.title}</span>
-                    {row.detail ? <small>{detail(row)}</small> : null}
-                  </div>
-                  {rowStatus(row)}
-                </>
-              )}
-            </DataRow>
-          ))}
+        <DataList aria-label={`${response.title} rows`}>
+          {response.rows.map((row) => {
+            const Row = row.open ? "li" : DataRow;
+            return (
+              <Row key={row.id} className="p-0">
+                {row.open ? (
+                  <ActionRow
+                    className="px-sm"
+                    density="compact"
+                    label={rowLabel(row)}
+                    description={detail(row)}
+                    trailing={rowStatus(row)}
+                    aria-label={`Open: ${row.title}`}
+                    onClick={() => {
+                      if (row.open) onOpen(row.open);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <div className="flex min-w-0 items-center justify-between gap-sm">
+                      {rowLabel(row)}
+                      {row.detail ? (
+                        <small className="truncate text-xs text-(--stipe-fg-muted)">
+                          {detail(row)}
+                        </small>
+                      ) : null}
+                    </div>
+                    {rowStatus(row)}
+                  </>
+                )}
+              </Row>
+            );
+          })}
         </DataList>
       ) : null}
       {pages.length > 1 ? (

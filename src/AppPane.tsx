@@ -130,6 +130,14 @@ function useHeaderContent(
   return content;
 }
 
+/** Below this a bar cannot hold every readout beside a pending update. */
+const narrowBarWidth = 480;
+
+function useNarrowBar(windowWidth: number | undefined) {
+  const phone = usePhone();
+  return phone || (windowWidth !== undefined && windowWidth < narrowBarWidth);
+}
+
 /** The shell's phone breakpoint also selects its compact command presentation. */
 function usePhone() {
   const [phone, setPhone] = useState(false);
@@ -411,6 +419,7 @@ export function AppPane({
   seedFrame,
   onFrame,
   floats,
+  phoneLayout,
   onFloats,
   focusWindow,
   afterHide,
@@ -432,6 +441,8 @@ export function AppPane({
   onFrame?: ((windowId: string, frame: WindowPlacement) => void) | undefined;
   /** This window floats over the tiles while the desktop is tiled. */
   floats: boolean;
+  /** The root selected one-window phone tiling, independent of compact chrome. */
+  phoneLayout: boolean;
   onFloats: (windowId: string, floats: boolean) => void;
   focusWindow: (id: string) => void;
   afterHide: (id: string) => void;
@@ -446,6 +457,9 @@ export function AppPane({
 }) {
   const { windowId, launch } = projection;
   const phone = usePhone();
+  // A phone shows one tile. Preserve the desktop float choice and frame,
+  // without floating over phone tiles or saving a phone frame over them.
+  const desktopFloats = floats && !phoneLayout;
   const containerRef = useRef<HTMLDivElement>(null);
   const popover = useLayer("popover");
   const [computerPickerOpen, setComputerPickerOpen] = useState(false);
@@ -466,12 +480,15 @@ export function AppPane({
       frame: seedFrame ?? cascade(index),
       minima: { width: 320, height: 360 },
     },
-    { participating: projection.status !== "minimized", floats },
+    {
+      participating: projection.status !== "minimized",
+      floats: desktopFloats,
+    },
   );
   const layout = useMaosaicoLayout();
   // The session keeps where each window floats, in a floating desktop or over
   // a tiled one; a tiled arrangement is not it.
-  const floating = isFloating(layout.mode, floats);
+  const floating = isFloating(layout.mode, desktopFloats);
   const { x, y, width, height } = binding.frame;
   useEffect(() => {
     if (floating) onFrame?.(windowId, { x, y, width, height });
@@ -691,6 +708,7 @@ export function AppPane({
           chromeRef={setChromeFooter}
           projection={projection}
           grip={resizeGrip(resizable, binding.resizeProps)}
+          windowWidth={width}
           onReload={
             nextLaunch && nextLaunch.releaseId !== launch.releaseId
               ? () => {
@@ -734,9 +752,10 @@ export function AppPane({
  * the App declared as data. The shell renders every item with Caps pieces and
  * hands the person's use back to the App. Release availability shares this
  * existing footer instead of competing with App navigation in the header.
- * Reload sits beside the App's far-end readouts. Phone chrome keeps one row:
- * a shorter notice takes precedence over low-priority readouts such as Inkcap's
- * file count and language, never over the App's save state. Desktop presentation stays unchanged.
+ * Reload sits beside the App's far-end readouts. A narrow bar, on a phone or in
+ * a small desktop window, keeps one row: a shorter notice takes precedence over
+ * low-priority readouts such as Inkcap's file count and language, never over
+ * the App's save state or Reload.
  */
 export function WindowStatusBar({
   chromeRef: footerRef,
@@ -749,6 +768,7 @@ export function WindowStatusBar({
   onReload,
   onChooseComputer,
   grip,
+  windowWidth,
 }: {
   /** Overflow target for the App's published views. */
   chromeRef?: ((node: HTMLSpanElement | null) => void) | undefined;
@@ -765,13 +785,15 @@ export function WindowStatusBar({
   onChooseComputer?: (() => void) | undefined;
   /** The resize grip, offered while the window can be resized by hand. */
   grip?: ReactNode;
+  /** The window's own width in pixels, which is the bar's. */
+  windowWidth?: number;
 }) {
   const chromeRef = hasWindowViews(projection.navigation)
     ? footerRef
     : undefined;
   const popover = useLayer("popover");
   const dismissOthers = useDismissOverlays();
-  const phone = usePhone();
+  const narrow = useNarrowBar(windowWidth);
   const { computers, title } = projection.launch;
   const items = projection.statusItems;
   const opening = windowIsOpening(projection.status);
@@ -817,9 +839,9 @@ export function WindowStatusBar({
       }}
     />
   );
-  // A phone drops low-priority text from either end of the bar.
+  // A narrow bar drops low-priority text from either end.
   const shown = items.filter(
-    (item) => !(phone && item.kind === "text" && item.priority === "low"),
+    (item) => !(narrow && item.kind === "text" && item.priority === "low"),
   );
   const end = shown.filter((item) => item.end === true);
   const start = shown.filter((item) => item.end !== true);
@@ -867,7 +889,7 @@ export function WindowStatusBar({
             {appReadouts}
             <AppStatusItem>
               <span role="status">
-                {phone ? "Update ready" : "New version available"}
+                {narrow ? "Update ready" : "New version available"}
               </span>
               <StatusBarChip
                 label="Reload"

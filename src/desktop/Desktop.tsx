@@ -21,6 +21,13 @@ import type { AppGridItem } from "@fungi.computer/caps/blocks/launcher-grid";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@fungi.computer/caps/components/dialog";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { AppWindow, GripVertical, LayoutGrid, Trash2 } from "lucide-react";
 import { shellCommandKeys } from "../shell-commands.js";
@@ -41,7 +48,7 @@ import {
 } from "../desktop-layout.js";
 import { ArrangeToolbar } from "./arrange-toolbar.js";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
-import { LauncherGill } from "./launcher-gill.js";
+import { LauncherGill, LauncherPreferences } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
@@ -80,9 +87,9 @@ export type DesktopProps = {
     | ((surfaceId: string) => readonly { computerId: string; name: string }[])
     | undefined;
   onOwner?: (owner: DesktopLayoutClient | null) => void;
-  /** Arrange mode is a Layout-menu command, so the Workbench owns it. */
-  editing: boolean;
-  onEditingChange: (editing: boolean) => void;
+  /** The Layout menu opens one editor at a time; the Workbench owns that choice. */
+  editor: "arrange" | "launcher" | null;
+  onEditorChange: (editor: "arrange" | "launcher" | null) => void;
   /** Names the stored tile boxes the next load draws its skeleton from. */
   snapshotScope?: string | undefined;
 };
@@ -246,7 +253,8 @@ function ArrangedDesktop({
   }, [refreshFailure, owner]);
   const catalog = snapshot.widgets;
   const visibleItems = availableDesktopLayout(snapshot.layout, catalog).items;
-  const { editing, onEditingChange } = props;
+  const { editor, onEditorChange } = props;
+  const editing = editor === "arrange";
   const [configuration, setConfiguration] = useState<{
     gill: DesktopGill;
     itemId?: string;
@@ -581,18 +589,51 @@ function ArrangedDesktop({
         size,
       });
   };
-  const finishArranging = () => {
+  const finishEditing = () => {
     if (saved)
       toast("Desktop saved", {
         id: "desktop-saved",
         toasterId: WORKBENCH_NOTICES,
       });
     setSaved(false);
-    onEditingChange(false);
+    onEditorChange(null);
   };
   const longPress = useRef<number | undefined>(undefined);
   return (
     <>
+      {editor === "launcher" ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !saving) finishEditing();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit launcher</DialogTitle>
+            </DialogHeader>
+            <LauncherPreferences
+              items={props.launcherItems}
+              preferences={snapshot.layout.launcher}
+              disabled={saving}
+              onPreference={(id, state) => {
+                void save("layout.launcher", { appId: id, state });
+              }}
+            />
+            <DialogFooter>
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={saving}
+                disabled={saving}
+                onClick={finishEditing}
+              >
+                {saving ? "Saving…" : "Done"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {editing ? (
         <ArrangeToolbar
           phone={props.phone}
@@ -608,7 +649,7 @@ function ArrangedDesktop({
           onSaveTeam={() => {
             void save("layout.set", { layout: snapshot.layout }, "team");
           }}
-          onDone={finishArranging}
+          onDone={finishEditing}
         />
       ) : null}
       {configuration ? (
@@ -669,7 +710,7 @@ function ArrangedDesktop({
                 label: "Add a widget",
                 icon: <LayoutGrid />,
                 onSelect: () => {
-                  onEditingChange(true);
+                  onEditorChange("arrange");
                 },
               },
               {
@@ -767,11 +808,11 @@ function ArrangedDesktop({
                 height: tileHeight(item.id),
               }}
               onPointerDown={(event) => {
-                // Touch has no menu to reach Arrange from: a long press enters it.
+                // A long press is another way to enter Arrange on touch.
                 if (editing || event.pointerType !== "touch") return;
                 window.clearTimeout(longPress.current);
                 longPress.current = window.setTimeout(() => {
-                  onEditingChange(true);
+                  onEditorChange("arrange");
                 }, 600);
               }}
               onPointerUp={() => {
@@ -805,8 +846,8 @@ function ArrangedDesktop({
                     onRetry={props.onRetryApps}
                     warnings={warnings}
                     preferences={snapshot.layout.launcher}
-                    onPreference={(id, state) => {
-                      void save("layout.launcher", { appId: id, state });
+                    onEditLauncher={() => {
+                      onEditorChange("launcher");
                     }}
                     editHandle={
                       editing ? <span aria-hidden="true" /> : undefined

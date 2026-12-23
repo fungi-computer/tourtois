@@ -73,7 +73,7 @@ export function GillFrame({
       const top = body.getBoundingClientRect().top;
       // A row is cut when the body ends inside its content; losing only its
       // bottom padding leaves the row whole.
-      const cut = [...body.querySelectorAll(".list-row")]
+      const cut = [...body.querySelectorAll(".list > li")]
         .map((row) => {
           const box = row.getBoundingClientRect();
           return {
@@ -104,13 +104,16 @@ export function GillFrame({
         appHeader ? (
           <span className="flex min-w-0 items-center gap-sm">
             <span className="tourtois-gill-frame-icon">{appHeader.icon}</span>
-            <span className="truncate">{appHeader.name}</span>
+            <span className="truncate">
+              {appHeader.name === title
+                ? title
+                : `${appHeader.name} ${title.charAt(0).toLowerCase()}${title.slice(1)}`}
+            </span>
           </span>
         ) : (
           title
         )
       }
-      description={appHeader ? title : undefined}
       data-gill-size={size}
       actions={editHandle}
     >

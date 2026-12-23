@@ -89,12 +89,17 @@ function usePersonDrivenFocus(): () => boolean {
     tabbed.current = false;
     if (!person) {
       const held = heldFocus.current;
-      const menuOpen =
+      const menuOpen = () =>
         document.querySelector(
           '[data-maosaico-layer="popover"] [data-open]',
         ) !== null;
-      if (menuOpen && held?.isConnected === true)
-        queueMicrotask(() => {
+      if (menuOpen())
+        setTimeout(() => {
+          // The browser is still handing the keyboard to the frame while this
+          // window blurs. Focus set before that ends only looks right in this
+          // document: the keys keep going to the App.
+          if (held?.isConnected !== true || !menuOpen()) return;
+          window.focus();
           held.focus({ preventScroll: true });
         });
     }

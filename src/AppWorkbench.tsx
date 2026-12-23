@@ -76,7 +76,7 @@ import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
 import type { SettingsLocation } from "./settings-routes.js";
 import { ShellCommandDialogs, useShellCommands } from "./shell-commands.js";
-import { Desktop } from "./desktop/Desktop.js";
+import { Desktop, type DesktopProps } from "./desktop/Desktop.js";
 import type { DesktopLayoutClient } from "./desktop-client.js";
 import { useAppOpenUrlHandoff } from "./useAppOpenUrlHandoff.js";
 import {
@@ -288,9 +288,18 @@ export function AppWorkbench({
   const [appDialOpen, setAppDialOpen] = useState(false);
   const appDialOpenRef = useRef(appDialOpen);
   appDialOpenRef.current = appDialOpen;
-  // The Layout menu's "Arrange desktop" command and the desktop's own
-  // controls share one state: this is their common ancestor.
-  const [desktopEditing, setDesktopEditing] = useState(false);
+  // Layout-menu editing and the desktop controls share this common ancestor.
+  const [desktopEditor, setDesktopEditor] =
+    useState<DesktopProps["editor"]>(null);
+  const enterDesktopEditor = (editor: NonNullable<DesktopProps["editor"]>) => {
+    arrangeDesktop(
+      hideVisibleWindows,
+      () => {
+        setDesktopEditor(editor);
+      },
+      setAppStatus,
+    );
+  };
   // The windows on screen. A window off screen starts its App when it is
   // shown, so the opening summary names only these.
   const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());
@@ -307,6 +316,11 @@ export function AppWorkbench({
   const noticeContainer = useLayer("toast");
   const layout = useMaosaicoLayout();
   const { activeId, focus, mode, order } = layout;
+  const latestLayout = useRef(layout);
+  useLayoutEffect(() => {
+    latestLayout.current = layout;
+  });
+  const revealVersion = useRef(0);
   const appSurfaceHost = useAppSurfaceHost();
   const selectionRefreshes = useRef(new Map<string, number>());
   const shellEvents: WindowEvents = {
@@ -332,6 +346,55 @@ export function AppWorkbench({
   };
   const queryClient = useQueryClient();
   const appWindows = useAppWindowManager(appSurfaceHost, teamId, shellEvents);
+  // Hidden windows wait for attachment. Reveal an explicitly requested window
+  // before awaiting its host, or a zoomed sibling prevents that host starting.
+  // Session restoration keeps the original manager and its lazy background work.
+  const requestedWindows = useMemo(() => {
+    async function reveal<Result>(
+      request: () => Promise<Result>,
+      windowId?: string,
+    ): Promise<Result> {
+      const previousZoom = latestLayout.current.zoomedId;
+      const version = ++revealVersion.current;
+      layout.zoom(null);
+      let failed = true;
+      try {
+        const result = await request();
+        // Mount failures are projected by the manager rather than rejected.
+        const failure = appWindows
+          .read()
+          .windows.find(
+            (window) =>
+              window.windowId === windowId && window.status === "error",
+          );
+        if (failure)
+          throw failure.error instanceof Error
+            ? failure.error
+            : new Error("The App did not report why it could not open.", {
+                cause: failure.error,
+              });
+        failed = false;
+        return result;
+      } finally {
+        const currentZoom = latestLayout.current.zoomedId;
+        if (
+          failed &&
+          previousZoom !== null &&
+          version === revealVersion.current &&
+          (currentZoom === null || currentZoom === previousZoom)
+        )
+          layout.zoom(previousZoom);
+      }
+    }
+    return {
+      ...appWindows,
+      open: (launch: AppLaunchDescriptor) =>
+        reveal(() => appWindows.open(launch), launch.windowId),
+      restore: (windowId: string) =>
+        reveal(() => appWindows.restore(windowId), windowId),
+      restoreHidden: () => reveal(() => appWindows.restoreHidden()),
+    };
+  }, [appWindows, layout.zoom]);
   const mountAppTile = useAppTileMount(appSurfaceHost, teamId, shellEvents);
   const appProjection = useSyncExternalStore(
     appWindows.subscribe,
@@ -527,7 +590,7 @@ export function AppWorkbench({
         afterHide("");
         await hiding;
       } else {
-        await appWindows.restoreHidden();
+        await requestedWindows.restoreHidden();
         const restored = appWindows
           .read()
           .windows.find((item) => item.status !== "minimized");
@@ -636,7 +699,7 @@ export function AppWorkbench({
     const editor = await resolveFileEditorWindow({
       apps: listedApps ?? [],
       roles: directoryRoles,
-      appWindows,
+      appWindows: requestedWindows,
       appSurfaceHost,
       computerId: input.computerId,
       computers,
@@ -653,7 +716,7 @@ export function AppWorkbench({
     const previousLaunch = launch;
     const nextLaunch = launchForComputer(launch, input.computerId);
     try {
-      await appWindows.restore(launch.windowId);
+      await requestedWindows.restore(launch.windowId);
       // File navigation carries the source Computer. Reconfigure Inkcap's
       // mounted host first so its open-file command receives the exact
       // target; the existing iframe and command contribution stay in place.
@@ -663,7 +726,6 @@ export function AppWorkbench({
         .windows.find((window) => window.windowId === launch.windowId);
       if (mounted?.launch.href !== nextLaunch.href)
         throw new Error("The editor could not use the source Computer.");
-      layout.zoom(null);
       focusWindow(launch.windowId);
       appSurfaceHost.focus?.(launch.surfaceId);
 
@@ -761,10 +823,9 @@ export function AppWorkbench({
       .read()
       .windows.some((item) => item.windowId === requested.windowId);
     if (existing) {
-      await appWindows.restore(requested.windowId);
+      await requestedWindows.restore(requested.windowId);
       await appWindows.reconfigure(requested.windowId, requested);
-    } else await appWindows.open(requested);
-    layout.zoom(null);
+    } else await requestedWindows.open(requested);
     focusWindow(requested.windowId);
   };
 
@@ -823,15 +884,14 @@ export function AppWorkbench({
   });
   /** An App that is already open comes forward instead of opening twice. */
   const bringForward = (windowId: string) => {
-    void appWindows
+    void requestedWindows
       .restore(windowId)
       .then(() => {
-        layout.zoom(null);
         focusWindow(windowId);
       })
       .catch((cause: unknown) => {
         console.error("App workbench operation failed", cause);
-        setAppStatus("App could not be restored.");
+        setAppStatus(failureMessage("App could not be restored", cause));
       });
   };
   const launchApp = (
@@ -855,21 +915,23 @@ export function AppWorkbench({
       .windows.find((item) => item.windowId === windowId);
     const opening =
       existing && launch.openRequest !== null
-        ? appWindows
+        ? requestedWindows
             .restore(windowId)
             .then(() => appWindows.reconfigure(windowId, launch))
-        : appWindows.open(launch);
+        : requestedWindows.open(launch);
     void opening
       .then(() => {
         performance.mark("fungi.app-open.tourtois-launch-ready");
-        layout.zoom(null);
         focusWindow(windowId);
       })
       .catch((cause: unknown) => {
         console.error("App workbench operation failed", cause);
 
         setAppStatus(
-          `${installation.displayName ?? "App"} could not be opened.`,
+          failureMessage(
+            `${installation.displayName ?? "App"} could not be opened`,
+            cause,
+          ),
         );
       });
   };
@@ -912,12 +974,9 @@ export function AppWorkbench({
   useDirectoryCommands({
     host: appSurfaceHost,
     directory,
-    manager: appWindows,
+    manager: requestedWindows,
     launchFor,
-    onFocus: (windowId) => {
-      layout.zoom(null);
-      focusWindow(windowId);
-    },
+    onFocus: focusWindow,
     onError: setAppStatus,
   });
   // A dashboard App opens as the Team's workspace, never as a window in it.
@@ -1008,17 +1067,7 @@ export function AppWorkbench({
               ),
               active: activeId === projection.windowId,
               onSelect: () => {
-                void appWindows
-                  .restore(projection.windowId)
-                  .then(() => {
-                    layout.zoom(null);
-                    focusWindow(projection.windowId);
-                  })
-                  .catch((cause: unknown) => {
-                    console.error("App workbench operation failed", cause);
-
-                    setAppStatus("App could not be restored.");
-                  });
+                bringForward(projection.windowId);
               },
               onClose: () => {
                 void appWindows
@@ -1074,13 +1123,13 @@ export function AppWorkbench({
             : undefined
         }
         onArrangeDesktop={() => {
-          arrangeDesktop(
-            hideVisibleWindows,
-            () => {
-              setDesktopEditing(true);
-            },
-            setAppStatus,
-          );
+          enterDesktopEditor("arrange");
+        }}
+        launcherEditor={{
+          available: appsQuery.isSuccess,
+          open: () => {
+            enterDesktopEditor("launcher");
+          },
         }}
         focusedControls={
           activeWindow ? (
@@ -1133,8 +1182,8 @@ export function AppWorkbench({
           <Desktop
             phone={phone}
             snapshotScope={teamId}
-            editing={desktopEditing}
-            onEditingChange={setDesktopEditing}
+            editor={desktopEditor}
+            onEditorChange={setDesktopEditor}
             onOwner={receiveDesktopOwner}
             launcherItems={launchableItems}
             onAllApps={() => {
@@ -1224,6 +1273,7 @@ export function AppWorkbench({
             return (
               <AppPane
                 key={projection.windowId}
+                phoneLayout={phone}
                 index={index}
                 seedFrame={windowSession.seedFrame(projection.windowId)}
                 onFrame={windowSession.reportFrame}

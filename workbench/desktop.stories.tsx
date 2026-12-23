@@ -232,6 +232,7 @@ export const UnattachedInkcap: Story = () => {
     width: window.innerWidth,
     height: window.innerHeight,
   });
+  const phoneLayout = bounds.width <= 540;
   useEffect(() => {
     const resized = () => {
       setBounds({ width: window.innerWidth, height: window.innerHeight });
@@ -254,14 +255,13 @@ export const UnattachedInkcap: Story = () => {
             <MaosaicoRoot
               bounds={bounds}
               tiling={
-                bounds.width <= 540
-                  ? { mainSize: bounds.width, gap: 8 }
-                  : undefined
+                phoneLayout ? { mainSize: bounds.width, gap: 8 } : undefined
               }
             >
               {error ? <p role="alert">{error}</p> : null}
               {snapshot.windows.map((projection, index) => (
                 <AppPane
+                  phoneLayout={phoneLayout}
                   key={projection.windowId}
                   projection={projection}
                   icon={fixture.icon}

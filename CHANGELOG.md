@@ -1,5 +1,37 @@
 # @fungi.computer/tourtois
 
+## 0.48.25
+
+### Patch Changes
+
+- Changes since 0.48.24:
+
+  - fix(tourtois): fit semantic list rows without partial entries
+  - fix(tourtois): use shipped styles and the current Apps heading
+  - fix(caps): keep select focus outlines above nearby controls
+  - fix(tourtois): tighten desktop rows and launcher editing
+  - fix(inkcap): type straight into a new draft or new file
+  - fix(tourtois): guard permission consent from carried keys
+  - fix(shed): bound shell readiness and refresh the first Computer
+  - fix(tourtois): give the keyboard back to an open menu
+  - fix(hub): bind native proof inspectors atomically
+  - fix(tourtois): keep reload inside a narrow window's status bar
+  - fix(tourtois): retain focus when an app fails to open
+  - fix(apps): recover computer setup and failed window opens
+  - fix(tourtois): tile floating windows on phones
+  - fix(tourtois): reveal requested windows before mounting
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.2
+  - @fungi.computer/caps@0.27.5
+  - @fungi.computer/parakeet@0.25.20
+  - @fungi.computer/puffball@0.26.13
+  - @fungi.computer/nacre@0.19.2
+  - @fungi.computer/session-wire@0.0.81
+
 ## 0.48.24
 
 ### Patch Changes

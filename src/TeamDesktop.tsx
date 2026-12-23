@@ -1,9 +1,9 @@
 import type { DesktopMethods } from "./desktop-api.js";
 import { tourtoisQueryKeys } from "./queries.js";
 import { TourtoisLayers } from "./layers.js";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MaosaicoRoot } from "@fungi.computer/maosaico";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ComputerOption } from "./app-launch.js";
 import { AppWorkbench } from "./AppWorkbench.js";
 import { tileGap } from "./tile-gap.js";
@@ -86,6 +86,22 @@ export function TeamTourtois({
   const { bounds, ref: paneLayerRef } = useWorkbenchBounds();
   const phone = bounds.width <= 540;
   const [tiled, setTiled] = useState(true);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const refresh = () => {
+      void queryClient.invalidateQueries({
+        queryKey: tourtoisQueryKeys.workbenchComputers(teamId),
+      });
+    };
+    const stopSettings = platform.subscribeChanges(refresh);
+    // The host already watches first-Home provisioning for setup. Share its
+    // notification instead of adding another polling clock to the desktop.
+    const stopSetup = platform.setup?.subscribe(refresh);
+    return () => {
+      stopSettings();
+      stopSetup?.();
+    };
+  }, [platform, queryClient, teamId]);
   const { data, isError, isLoading } = useQuery({
     queryKey: tourtoisQueryKeys.workbenchComputers(teamId),
     queryFn: ({ signal }) => computersReader(signal),
