@@ -1,6 +1,6 @@
 import type {
   SessionAgent,
-  SessionSummary,
+  LaterSessionSummaryRow,
 } from "@fungi.computer/session-wire";
 
 /**
@@ -10,7 +10,8 @@ import type {
 export async function latestSession(
   client: Pick<SessionAgent, "listSessions">,
 ): Promise<string | null> {
-  let latest: (SessionSummary & { sessionId: string }) | undefined;
+  let latest:
+    Exclude<LaterSessionSummaryRow, { state: "unavailable" }> | undefined;
   let after: string | undefined;
   do {
     const page = await client.listSessions(after);

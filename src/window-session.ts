@@ -366,15 +366,108 @@ async function setupStatus(
   }
 }
 
-/** Reads and writes the session through the member's storage layer. */
+class WindowSessionError extends Error {
+  constructor(
+    readonly code: "window_limit" | "invalid_stored_session",
+    message: string,
+    options: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "WindowSessionError";
+  }
+}
+
+type WindowSessionPart =
+  | WindowSession["windows"][number]
+  | WindowPlacement
+  | readonly string[]
+  | undefined;
+
+/** Apply this tab's edits while retaining windows changed only by another tab. */
+function mergeWindowSession(
+  base: WindowSession | null,
+  current: WindowSession,
+  remote: WindowSession,
+): WindowSession {
+  const previous = new Map(base?.windows.map((item) => [item.surfaceId, item]));
+  const incoming = new Map(
+    current.windows.map((item) => [item.surfaceId, item]),
+  );
+  const merged = new Map(remote.windows.map((item) => [item.surfaceId, item]));
+  // The maintained schema gives these values the same field order.
+  const same = (left: WindowSessionPart, right: WindowSessionPart) =>
+    JSON.stringify(left) === JSON.stringify(right);
+  for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
+    const before = previous.get(id),
+      next = incoming.get(id);
+    if (same(before, next)) continue;
+    if (next === undefined) merged.delete(id);
+    else {
+      const stored = merged.get(id);
+      merged.set(
+        id,
+        before && stored
+          ? {
+              surfaceId: id,
+              frame: same(before.frame, next.frame) ? stored.frame : next.frame,
+              floats:
+                before.floats === next.floats ? stored.floats : next.floats,
+              minimized:
+                before.minimized === next.minimized
+                  ? stored.minimized
+                  : next.minimized,
+            }
+          : next,
+      );
+    }
+  }
+  const common = (value: WindowSession) =>
+    value.windows
+      .map((item) => item.surfaceId)
+      .filter((id) => previous.has(id) && incoming.has(id) && merged.has(id));
+  const reordered = base !== null && !same(common(base), common(current));
+  const order = reordered
+    ? [...current.windows, ...remote.windows]
+    : [...merged.values()];
+  const windows = [...new Set(order.map((item) => item.surfaceId))].flatMap(
+    (id) => {
+      const item = merged.get(id);
+      return item ? [item] : [];
+    },
+  );
+  const active =
+    base?.active === current.active ? remote.active : current.active;
+  const parsed = windowSessionSchema.safeParse({
+    tiled: base?.tiled === current.tiled ? remote.tiled : current.tiled,
+    active:
+      active && merged.has(active) && !merged.get(active)?.minimized
+        ? active
+        : null,
+    windows,
+  });
+  if (!parsed.success)
+    throw new WindowSessionError(
+      "window_limit",
+      "Another tab opened more windows than can be saved together. Close a window and try again.",
+      { cause: parsed.error },
+    );
+  return parsed.data;
+}
+
+/** Reads, merges and writes through the member's existing storage layer. */
 export function createWindowSessionStore(storage: AppStorage) {
   let revision: number | null = null;
+  // Keep the tab's projection separate from the canonical merged value. Its
+  // next save must not undo remote windows that never appeared in this tab.
+  let local: WindowSession | null = null;
+  let canonical: WindowSession | null = null;
   let queue: Promise<void> = Promise.resolve();
   return {
     async load(): Promise<LoadedSession | null> {
       const resolved = await storage.read(windowSessionKey);
       revision = resolved.member?.revision ?? null;
       const parsed = windowSessionSchema.safeParse(resolved.member?.value);
+      local = canonical = parsed.success ? parsed.data : null;
       return parsed.success
         ? {
             session: parsed.data,
@@ -382,32 +475,52 @@ export function createWindowSessionStore(storage: AppStorage) {
           }
         : null;
     },
-    save(session: WindowSession): Promise<void> {
-      const attempt = async () => {
-        const result = await storage.write({
-          key: windowSessionKey,
-          scope: "member",
-          basedOn: revision,
-          value: z.json().parse(session),
-        });
-        revision = result.revision;
-      };
+    save(session: WindowSession, seed?: WindowSession): Promise<void> {
+      const parsedInput = windowSessionSchema.safeParse(session);
+      if (!parsedInput.success) return Promise.reject(parsedInput.error);
+      const parsedSeed =
+        seed === undefined ? null : windowSessionSchema.safeParse(seed);
+      if (parsedSeed !== null && !parsedSeed.success)
+        return Promise.reject(parsedSeed.error);
+      const initial = parsedSeed?.data ?? null;
+      const current = parsedInput.data;
       const write = async () => {
+        const attempt = async () => {
+          const value = canonical
+            ? mergeWindowSession(local ?? initial, current, canonical)
+            : current;
+          const result = await storage.write({
+            key: windowSessionKey,
+            scope: "member",
+            basedOn: revision,
+            value: z.json().parse(value),
+          });
+          revision = result.revision;
+          local = current;
+          canonical = value;
+        };
         try {
           await attempt();
         } catch (cause) {
-          // Another tab saved first. This tab's state is the current one, so
-          // take the stored revision and save over it once; anything else is a
-          // real failure.
           if (!(cause instanceof AppStorageError) || cause.code !== "conflict")
             throw cause;
           const resolved = await storage.read(windowSessionKey);
           revision = resolved.member?.revision ?? null;
+          const parsed = windowSessionSchema.safeParse(resolved.member?.value);
+          canonical = parsed.success ? parsed.data : null;
+          if (resolved.member && !parsed.success)
+            throw new WindowSessionError(
+              "invalid_stored_session",
+              "Open windows saved by another tab could not be read. Try saving again.",
+              { cause: parsed.error },
+            );
+          // A real reset removed the remote windows; only this tab's new edits
+          // may add them back. Initial absent/malformed data is still replaceable.
+          canonical ??= { tiled: true, active: null, windows: [] };
           await attempt();
         }
       };
-      // Each save waits for the previous one to settle, then runs; the caller
-      // of a failed save receives that failure.
+      // A refused save remains visible to its caller and never poisons the queue.
       const saving = queue.then(write, write);
       queue = saving;
       return saving;
@@ -468,6 +581,8 @@ export function useWindowSession<App extends RestorableApp>(
   const [loaded, setLoaded] = useState(false);
   // The stored windows, until their reopening has finished.
   const pendingStored = useRef<WindowSession | null>(null);
+  // Automatic setup placement is a baseline, not a user move over another tab.
+  const automaticSeed = useRef<WindowSession | null>(null);
   const started = useRef(false);
   // A first launch whose Grove is not installed yet.
   const [awaitingGrove, setAwaitingGrove] = useState(false);
@@ -513,6 +628,7 @@ export function useWindowSession<App extends RestorableApp>(
           onboarding,
         );
         pendingStored.current = stored;
+        if (read === null) automaticSeed.current = stored;
         setLoaded(true);
         if (!stored || !current.apps) return;
         // A first launch has no stored choice: it keeps the host's tiling.
@@ -599,6 +715,11 @@ export function useWindowSession<App extends RestorableApp>(
     const launch = grove && launchFor(grove);
     if (!launch || groveRequested.current) return;
     groveRequested.current = true;
+    automaticSeed.current = withGroveWindow(
+      null,
+      { surfaceId: inboxSurfaceId, bounds },
+      true,
+    );
     seeds.current.set(launch.windowId, centeredFrame(bounds));
     floatSeeds.current.set(launch.windowId, true);
     const requestedFocus = latest.current.focusRequest();
@@ -669,13 +790,15 @@ export function useWindowSession<App extends RestorableApp>(
     if (!loaded || interacting || saved.current === body) return;
     const timer = setTimeout(() => {
       saved.current = body;
-      void store.save(pending.current).catch((cause: unknown) => {
-        saved.current = null;
-        console.error("Open windows were not saved", cause);
-        latest.current.onError(
-          failureMessage("Your open windows could not be saved", cause),
-        );
-      });
+      void store
+        .save(pending.current, automaticSeed.current ?? undefined)
+        .catch((cause: unknown) => {
+          saved.current = null;
+          console.error("Open windows were not saved", cause);
+          latest.current.onError(
+            failureMessage("Your open windows could not be saved", cause),
+          );
+        });
     }, 400);
     return () => {
       clearTimeout(timer);

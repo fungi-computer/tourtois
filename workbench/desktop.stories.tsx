@@ -1,3 +1,5 @@
+import { msw } from "@ladle/react";
+import { memberStorageFixture } from "../test/window-session-storage.fixture.js";
 import type { AppSetup } from "@fungi.computer/agar";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { Story, StoryDefault } from "@ladle/react";
@@ -569,3 +571,33 @@ export const StaleOpening: Story = () => (
   <Desktop fixture={staleOpening} openingProof />
 );
 StaleOpening.msw = staleOpening.handlers;
+
+// One native SQLite member store, supplied only by the local two-tab proof.
+function concurrentSessionFixture() {
+  const query = new URLSearchParams(window.location.search);
+  const origin = query.get("windowStorageOrigin");
+  if (origin === null) return null;
+  const address = new URL(origin);
+  if (address.protocol !== "http:" || address.hostname !== "127.0.0.1")
+    throw new Error("The window-session proof requires a local SQLite Worker");
+  const fixture = createDesktopFixture("ready", {
+    storage: memberStorageFixture(
+      address.origin,
+      query.get("windowStorageCase") ?? "concurrent",
+    ),
+  });
+  return {
+    fixture,
+    handlers: [
+      msw.http.all(`${address.origin}/storage/*`, () => msw.passthrough()),
+      ...fixture.handlers,
+    ],
+  };
+}
+const concurrentSession = concurrentSessionFixture();
+export const ConcurrentSession: Story = () => {
+  if (!concurrentSession)
+    throw new Error("Run through the native window-session proof");
+  return <Desktop fixture={concurrentSession.fixture} clean />;
+};
+ConcurrentSession.msw = concurrentSession?.handlers ?? [];

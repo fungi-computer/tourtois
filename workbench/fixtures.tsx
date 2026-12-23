@@ -367,6 +367,7 @@ export function createDesktopFixture(
     | "empty-desktop"
     | "layers"
     | "hero" = "ready",
+  options: { storage?: AppStorage } = {},
 ) {
   // A fresh Team has its Apps but no conversations yet.
   const surfaced = scenario === "surface" || scenario === "surface-error";
@@ -466,11 +467,13 @@ export function createDesktopFixture(
     : scenario === "empty-desktop"
       ? { member: { value: emptyDesktopLayout, revision: 1 } }
       : {};
-  const storage = createDesktopStorageFixture(
-    sessionStorage.getItem("tourtois-fixture:persist") === "1"
-      ? { ...seeded, persist: sessionStorage }
-      : seeded,
-  );
+  const storage =
+    options.storage ??
+    createDesktopStorageFixture(
+      sessionStorage.getItem("tourtois-fixture:persist") === "1"
+        ? { ...seeded, persist: sessionStorage }
+        : seeded,
+    );
   return {
     storage,
     methods: unreadable

@@ -14,6 +14,8 @@ export const tourtoisQueryKeys = {
     [...tourtoisQueryKeys.oysterComputerStates(teamId), computerId] as const,
   oysterKeepAwake: (teamId: string, computerId: string) =>
     ["tourtois", "oyster-keep-awake", teamId, computerId] as const,
+  oysterCreditNeed: (teamId: string) =>
+    ["tourtois", "oyster-credit-need", teamId] as const,
   oysterEgressPolicy: (teamId: string) =>
     ["tourtois", "oyster-egress-policy", teamId] as const,
   discordChannels: (scope: string) =>

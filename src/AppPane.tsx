@@ -377,14 +377,22 @@ function AppWindowControls({
 
 /**
  * Back and Forward on every window, disabled while the App cannot move (or
- * has published no history), so every title keeps its place.
+ * has published no history), so every title keeps its place. A phone bar has
+ * no room for two dead keys: there they show only when one leads somewhere.
  */
 export function historyProps(
   navigation: AppNavigationState | null,
   title: string,
   onBack: () => void,
   onForward: () => void,
+  phone = false,
 ): Pick<ComponentProps<typeof WindowHeader>, "back" | "forward"> {
+  if (
+    phone &&
+    navigation?.canGoBack !== true &&
+    navigation?.canGoForward !== true
+  )
+    return {};
   return {
     back: {
       label: `Back in ${title}`,
@@ -427,6 +435,7 @@ export function AppPane({
   onForward,
   onSelectComputer,
   onChooseComputer,
+  onNewComputer,
   onScreen,
 }: {
   projection: AppWindowProjection;
@@ -452,6 +461,8 @@ export function AppPane({
   onSelectComputer: (windowId: string, computerId: string) => void;
   /** No Computer is granted: open the App's permissions to grant one. */
   onChooseComputer: (surfaceId: string) => void;
+  /** Absent: this host has no New Computer form to open. */
+  onNewComputer?: (() => void) | undefined;
   /** Whether this window is on screen, as it changes and when it closes. */
   onScreen: (windowId: string, shown: boolean) => void;
 }) {
@@ -489,7 +500,7 @@ export function AppPane({
   // The session keeps where each window floats, in a floating desktop or over
   // a tiled one; a tiled arrangement is not it.
   const floating = isFloating(layout.mode, desktopFloats);
-  const { x, y, width, height } = binding.frame;
+  const { x, y, width, height } = binding.preferredFrame;
   useEffect(() => {
     if (floating) onFrame?.(windowId, { x, y, width, height });
   }, [floating, onFrame, windowId, x, y, width, height]);
@@ -614,6 +625,7 @@ export function AppPane({
             () => {
               onForward(windowId);
             },
+            phone,
           )}
           handleProps={{
             ...binding.props,
@@ -722,6 +734,7 @@ export function AppPane({
           onChooseComputer={() => {
             onChooseComputer(launch.surfaceId);
           }}
+          onNewComputer={onNewComputer}
           computerPickerOpen={computerPickerOpen}
           onComputerPickerOpenChange={(open) => {
             if (open) dismissOthers();
@@ -746,6 +759,36 @@ export function AppPane({
   );
 }
 
+/** A window with no Computer: make one, or let the App use one the Team has. */
+function NoComputerPicker({
+  title,
+  onChooseComputer,
+  onNewComputer,
+}: {
+  title: string;
+  onChooseComputer: (() => void) | undefined;
+  onNewComputer: (() => void) | undefined;
+}) {
+  return (
+    <StatusBarPicker
+      noun="Computer"
+      pluralNoun="choices"
+      placeholder="Choose Computer"
+      accessibleLabel="Choose Computer"
+      icon={<Sigil name="computer" size={16} />}
+      options={[
+        ...(onNewComputer ? [{ id: "new", label: "New Computer" }] : []),
+        { id: "allow", label: `Allow ${title} to use a Computer` },
+      ]}
+      value={null}
+      onSelect={(choice) => {
+        if (choice === "new") onNewComputer?.();
+        else onChooseComputer?.();
+      }}
+    />
+  );
+}
+
 /**
  * One window's status bar, owned by the shell like its title bar: the
  * window's Computer first (only the person changes it, here), then the items
@@ -767,6 +810,7 @@ export function WindowStatusBar({
   onComputerPickerOpenChange,
   onReload,
   onChooseComputer,
+  onNewComputer,
   grip,
   windowWidth,
 }: {
@@ -781,8 +825,10 @@ export function WindowStatusBar({
   onComputerPickerOpenChange?: (open: boolean) => void;
   /** Uses the window manager's ordinary, veto-respecting replacement. */
   onReload?: (() => void) | undefined;
-  /** With no Computer granted, the chip that opens the App's permissions. */
+  /** With no Computer granted, opens the App's permissions to grant one. */
   onChooseComputer?: (() => void) | undefined;
+  /** Opens the host's New Computer form. */
+  onNewComputer?: (() => void) | undefined;
   /** The resize grip, offered while the window can be resized by hand. */
   grip?: ReactNode;
   /** The window's own width in pixels, which is the bar's. */
@@ -846,13 +892,16 @@ export function WindowStatusBar({
   const end = shown.filter((item) => item.end === true);
   const start = shown.filter((item) => item.end !== true);
   const appReadouts = end.length === 0 ? undefined : end.map(render);
-  // Zero Computers: a chip to grant one. One is not a choice, so the picker
-  // appears from two.
+  // One Computer is not a choice, so the picker of Computers appears from two.
   let attachment: ReactNode;
   if (computers === undefined || computers.length === 1) attachment = undefined;
   else if (computers.length === 0)
     attachment = (
-      <StatusBarChip label="Choose Computer" onClick={onChooseComputer} />
+      <NoComputerPicker
+        title={title}
+        onChooseComputer={onChooseComputer}
+        onNewComputer={onNewComputer}
+      />
     );
   else
     attachment = (

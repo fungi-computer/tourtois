@@ -135,6 +135,17 @@ export function SettingsHome({
             />
           </DataRow>
         ) : null}
+        {team?.openModelKeys ? (
+          <DataRow className="p-0">
+            <ActionRow
+              aria-label="Model keys"
+              icon={<Sigil name="restricted" />}
+              label="Model keys"
+              description="Manage model keys in the Team Vault."
+              onClick={team.openModelKeys}
+            />
+          </DataRow>
+        ) : null}
         {offers("connectors") ? (
           <DataRow className="p-0">
             <ActionRow

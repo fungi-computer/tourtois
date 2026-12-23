@@ -20,6 +20,8 @@ export type ConnectorsTarget = Extract<
 /** Team administration a host links to from the Settings home. */
 export type TeamAdministrationPort = Readonly<{
   openMembers: () => void;
+  /** Open the host-owned page that manages this Team's model keys. */
+  openModelKeys?: () => void;
   /** Present only when the signed-in member may close the Team. */
   close?: Readonly<{ available: boolean; open: () => void }>;
 }>;
