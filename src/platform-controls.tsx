@@ -73,16 +73,16 @@ export {
   type VaultUse,
   type VaultView,
 } from "./vault-contract.js";
-export {
-  type KeyAppOption,
-  type KeyGrantOption,
-  type KeyGrantPreviewProps,
-  type KeyTargetOption,
-  type KeyChange,
-  type KeyIssueDraft,
-  type KeyIssueResult,
-  type KeysPort,
-  type KeysView,
+export type {
+  KeyAppOption,
+  KeyGrantOption,
+  KeyGrantPreviewProps,
+  KeyTargetOption,
+  KeyChange,
+  KeyIssueDraft,
+  KeyIssueResult,
+  KeysPort,
+  KeysView,
 } from "./Keys.js";
 
 /**

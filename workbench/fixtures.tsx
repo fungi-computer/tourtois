@@ -925,10 +925,24 @@ function createFixtureHost(
         new URLSearchParams(globalThis.location.search).get("hold") ===
         "opening"
       )
-        await new Promise<never>((_resolve, reject) => {
-          signal.addEventListener("abort", () => {
-            reject(new DOMException("Aborted", "AbortError"));
-          });
+        await new Promise<void>((resolve, reject) => {
+          globalThis.addEventListener(
+            "tourtois:resume-opening",
+            () => {
+              resolve();
+            },
+            {
+              once: true,
+              signal,
+            },
+          );
+          signal.addEventListener(
+            "abort",
+            () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            },
+            { once: true },
+          );
         });
       if (
         failMount ||

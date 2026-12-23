@@ -1,5 +1,24 @@
 # @fungi.computer/tourtois
 
+## 0.48.26
+
+### Patch Changes
+
+- Changes since 0.48.25:
+
+  - fix(tourtois): keep late Grove opens from taking focus
+  - perf(tourtois): stop loading the Keys editor with the desktop
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.3
+  - @fungi.computer/caps@0.27.6
+  - @fungi.computer/parakeet@0.26.0
+  - @fungi.computer/session-wire@0.0.82
+  - @fungi.computer/nacre@0.19.3
+
 ## 0.48.25
 
 ### Patch Changes
