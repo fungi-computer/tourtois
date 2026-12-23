@@ -26,6 +26,7 @@ export function DesktopMenuBar({
   onLayoutChange,
   onRestoreLayout,
   onArrangeDesktop,
+  launcherEditor,
   onQuickChat,
   focusedControls,
   onOpenSettings,
@@ -42,6 +43,9 @@ export function DesktopMenuBar({
   onRestoreLayout?: (() => void) | undefined;
   /** Opens the desktop's own arrange mode, a Layout-menu command. */
   onArrangeDesktop?: (() => void) | undefined;
+  /** Edits the existing launcher preferences through the desktop owner. */
+  launcherEditor?:
+    Readonly<{ available: boolean; open: () => void }> | undefined;
   /** Quick chat: opens Grove's window, or brings it forward. */
   onQuickChat?: (() => void) | undefined;
   focusedControls?: ReactNode;
@@ -102,7 +106,10 @@ export function DesktopMenuBar({
       ) : null}
       <strong className="tourtois-focused-app">{title}</strong>
       <FocusedAppMenus key={`menus:${focusedId ?? "shell"}`} />
-      {onLayoutChange || onRestoreLayout || onArrangeDesktop ? (
+      {onLayoutChange ||
+      onRestoreLayout ||
+      onArrangeDesktop ||
+      launcherEditor ? (
         <DropdownMenu
           key={`window:${focusedId ?? "shell"}`}
           modal={false}
@@ -152,6 +159,11 @@ export function DesktopMenuBar({
             {onArrangeDesktop ? (
               <DropdownMenuItem onSelect={onArrangeDesktop}>
                 Arrange desktop
+              </DropdownMenuItem>
+            ) : null}
+            {launcherEditor?.available ? (
+              <DropdownMenuItem onSelect={launcherEditor.open}>
+                Edit launcher
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

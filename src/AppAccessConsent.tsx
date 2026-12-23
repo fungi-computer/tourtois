@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
 import { WindowFrame } from "@fungi.computer/caps/components/window";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const agentOperations: readonly AgentAccessOperation[] = [
   "agent.list",
@@ -116,7 +116,13 @@ export function AppAccessConsent({
   request: AppAccessRequest | null;
 }) {
   const [saving, setSaving] = useState(false);
-  const approve = useRef<HTMLButtonElement>(null);
+  const notNow = useRef<HTMLButtonElement>(null);
+  const keyboardReadyAt = useRef(Infinity);
+  const freshKeys = useRef(new Set<string>());
+  useEffect(() => {
+    keyboardReadyAt.current = performance.now() + 500;
+    freshKeys.current.clear();
+  }, [request]);
   const settle = (outcome: AppPermissionOutcome) => {
     setSaving(false);
     request?.settle(outcome);
@@ -132,7 +138,33 @@ export function AppAccessConsent({
         render={<WindowFrame floating />}
         keepMounted={false}
         className="tourtois-app-consent"
-        initialFocus={approve}
+        initialFocus={notNow}
+        onKeyDownCapture={(event) => {
+          if (
+            event.key !== "Enter" &&
+            event.key !== " " &&
+            event.key !== "Escape"
+          )
+            return;
+          if (event.repeat || performance.now() < keyboardReadyAt.current) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          freshKeys.current.add(event.key);
+        }}
+        onKeyUpCapture={(event) => {
+          if (
+            event.key !== "Enter" &&
+            event.key !== " " &&
+            event.key !== "Escape"
+          )
+            return;
+          if (!freshKeys.current.delete(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
       >
         <div className="tourtois-app-consent-body">
           <DialogTitle>
@@ -169,6 +201,7 @@ export function AppAccessConsent({
             </Button>
             <div className="tourtois-app-consent-decision">
               <Button
+                ref={notNow}
                 variant="ghost"
                 disabled={saving}
                 onClick={() => {
@@ -178,7 +211,6 @@ export function AppAccessConsent({
                 Not now
               </Button>
               <Button
-                ref={approve}
                 disabled={
                   saving || request === null || request.refusal !== undefined
                 }

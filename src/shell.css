@@ -1332,7 +1332,7 @@
 .tourtois-gill-skeleton-header {
   display: flex;
   align-items: center;
-  height: calc(var(--spacing-2xl) + 4px);
+  height: calc(var(--spacing-2xl) + var(--spacing-md));
   flex-shrink: 0;
 }
 .tourtois-skeleton-title {
@@ -1403,6 +1403,15 @@
   flex-direction: column;
   overflow: hidden;
 }
+/* Keep room for the standard edit controls before Arrange opens. */
+.tourtois-gill-frame .caps-section-card-heading-row {
+  min-height: var(--spacing-2xl);
+}
+.tourtois-gill-frame .caps-card-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
 .tourtois-gill-frame-icon {
   display: inline-flex;
   flex-shrink: 0;
@@ -1434,11 +1443,6 @@
 .tourtois-gill-body:has(> .tourtois-gill-content > .empty-state)
   > .tourtois-gill-content {
   margin-block: auto;
-}
-.tourtois-gill-text-row {
-  display: flex;
-  flex-direction: column;
-  padding: 8px;
 }
 
 /* A surface Gill's App fills its card and draws its own header and scrolling. */
@@ -1501,7 +1505,10 @@
    entering edit mode leaves the Gill content's viewport unchanged. */
 @media (pointer: coarse) {
   .tourtois-gill-frame .caps-section-card-heading-row {
-    min-height: 44px;
+    min-height: var(--caps-touch-target);
+  }
+  .tourtois-gill-skeleton-header {
+    height: calc(var(--caps-touch-target) + var(--spacing-md));
   }
   .tourtois-gill-frame .caps-card-title {
     white-space: nowrap;
@@ -1608,21 +1615,6 @@
 }
 
 /* Keep the launcher keys' existing material at a compact widget scale. */
-/* The install guide is a quiet footer row under the grid, not an App tile. */
-.tourtois-launcher-more {
-  display: flex;
-  justify-content: flex-end;
-  /* Keep the keyboard outline inside the Gill body's scroll boundary: the
-     button below pulls 0.75rem outward, so reserve that plus the outline. */
-  padding: var(--spacing-sm);
-  padding-inline-end: calc(0.75rem + var(--spacing-sm));
-  margin-block-start: var(--spacing-sm);
-}
-/* The ghost button's text, not its padding, lines up with Edit launcher. */
-.tourtois-launcher-more > .btn {
-  margin-inline-end: -0.75rem;
-}
-
 /* Trial starter Apps that failed or need a runtime stack under the grid. */
 .tourtois-install-notes {
   display: grid;
@@ -1650,14 +1642,12 @@
 @media (max-width: 640px) {
   /* Two dense rows of keys on a phone keep the Inbox in the first screen. */
   .tourtois-launcher-grid[data-size="lg"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: var(--spacing-xs);
   }
   .tourtois-launcher-grid[data-size="lg"] .caps-app-grid-icon {
     width: 3.5rem;
     height: 3.5rem;
-  }
-  .tourtois-launcher-more {
-    margin-block-start: 0;
   }
   .tourtois-gill-skeleton {
     padding-inline: var(--spacing-lg);

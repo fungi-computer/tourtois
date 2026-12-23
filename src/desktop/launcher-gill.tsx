@@ -8,7 +8,6 @@ import { Select } from "@fungi.computer/caps/components/select";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Sigil } from "@fungi.computer/sigils";
 import type { AppGillDesktopSize } from "@fungi.computer/gills";
-import { ExternalLink } from "lucide-react";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import { SetupNotice } from "@fungi.computer/caps/blocks/setup-notice";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
@@ -18,8 +17,6 @@ import { starterItem } from "./starter-item.js";
 import { GillFrame } from "./gill-frame.js";
 import { LauncherTilesSkeleton } from "./desktop-skeleton.js";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
-
-const installDocs = "https://docs.fungi.computer/oyster-quickstart/";
 
 /**
  * Icon tiles at their real size while the Apps read is in flight. The room is
@@ -48,7 +45,7 @@ export function LauncherGill({
   onRetry,
   warnings = [],
   preferences,
-  onPreference,
+  onEditLauncher,
   editHandle,
   onContentHeight,
   installing = [],
@@ -66,7 +63,7 @@ export function LauncherGill({
     pinned: readonly string[];
     hidden: readonly string[];
   }>;
-  onPreference: (id: string, state: "Pinned" | "Shown" | "Hidden") => void;
+  onEditLauncher: () => void;
   onContentHeight?: ((height: number) => void) | undefined;
   editHandle?: React.ReactNode;
   /** Starter Apps a trial is still setting up, or could not set up. */
@@ -76,17 +73,12 @@ export function LauncherGill({
   /** Icon tiles to draw while the Apps read is in flight. */
   loadingCount?: number | undefined;
 }) {
-  const [editing, setEditing] = useState(false);
-  const stateFor = (id: string) =>
-    preferences.hidden.includes(id)
-      ? "Hidden"
-      : preferences.pinned.includes(id)
-        ? "Pinned"
-        : "Shown";
-  const shown = items.filter((item) => stateFor(item.id) !== "Hidden");
+  const shown = items.filter(
+    (item) => preferenceFor(preferences, item.id) !== "Hidden",
+  );
   const ordered = [
-    ...shown.filter((item) => stateFor(item.id) === "Pinned"),
-    ...shown.filter((item) => stateFor(item.id) !== "Pinned"),
+    ...shown.filter((item) => preferenceFor(preferences, item.id) === "Pinned"),
+    ...shown.filter((item) => preferenceFor(preferences, item.id) !== "Pinned"),
   ];
   const needsRuntime = new Set(
     installing.flatMap((entry) => {
@@ -144,44 +136,16 @@ export function LauncherGill({
       onSelect: () => undefined,
     }));
   const ready = !loading && !unavailable;
-  const moreApps = (
-    <div className="tourtois-launcher-more">
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => {
-          window.open(installDocs, "_blank", "noopener,noreferrer");
-        }}
-      >
-        More Apps
-        <ExternalLink aria-hidden="true" size={14} />
-      </Button>
-    </div>
-  );
   return (
     <GillFrame
-      title="Launcher"
+      title="Apps"
       size={size}
       onContentHeight={onContentHeight}
-      editHandle={
-        editHandle ?? (
-          <Button
-            size="xs"
-            variant="outline"
-            aria-expanded={editing}
-            onClick={() => {
-              setEditing(!editing);
-            }}
-          >
-            {editing ? "Done" : "Edit launcher"}
-          </Button>
-        )
-      }
+      editHandle={editHandle}
     >
       {loading ? (
         <>
           <LauncherLoading count={loadingCount} />
-          {moreApps}
         </>
       ) : null}
       {unavailable ? (
@@ -205,19 +169,13 @@ export function LauncherGill({
               }
             />
           ) : null}
-          {items.length > 0 && shown.length === 0 && !editing ? (
+          {items.length > 0 && shown.length === 0 ? (
             <EmptyState
               variant="quiet"
               title="Choose the Apps you want here"
               description="Your Apps are hidden from the launcher."
               actions={
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditing(true);
-                  }}
-                >
+                <Button size="sm" variant="ghost" onClick={onEditLauncher}>
                   Show Apps
                 </Button>
               }
@@ -255,44 +213,6 @@ export function LauncherGill({
               ),
             )}
           </div>
-          {moreApps}
-          {editing ? (
-            <DataList aria-label="Launcher preferences">
-              {items.map((item) => (
-                <DataRow key={item.id}>
-                  <div className="tourtois-launcher-preference">
-                    <span
-                      aria-hidden="true"
-                      className="tourtois-launcher-preference-icon"
-                    >
-                      {item.icon ?? <Sigil name="installApps" />}
-                    </span>
-                    <div className="tourtois-launcher-preference-identity">
-                      <span>{item.label}</span>
-                    </div>
-                    <Select
-                      aria-label={`Launcher state for ${item.label}`}
-                      value={stateFor(item.id)}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        if (
-                          value !== "Pinned" &&
-                          value !== "Shown" &&
-                          value !== "Hidden"
-                        )
-                          return;
-                        onPreference(item.id, value);
-                      }}
-                    >
-                      <option value="Shown">Shown</option>
-                      <option value="Pinned">Pinned</option>
-                      <option value="Hidden">Hidden</option>
-                    </Select>
-                  </div>
-                </DataRow>
-              ))}
-            </DataList>
-          ) : null}
         </>
       ) : null}
     </GillFrame>
@@ -340,5 +260,83 @@ function InstallNote({
           }
         : {})}
     />
+  );
+}
+
+function preferenceFor(
+  preferences: Readonly<{
+    pinned: readonly string[];
+    hidden: readonly string[];
+  }>,
+  id: string,
+): "Hidden" | "Pinned" | "Shown" {
+  return preferences.hidden.includes(id)
+    ? "Hidden"
+    : preferences.pinned.includes(id)
+      ? "Pinned"
+      : "Shown";
+}
+
+/** The existing launcher preferences, controlled by the desktop's layout owner. */
+export function LauncherPreferences({
+  items,
+  preferences,
+  onPreference,
+  disabled,
+}: {
+  items: readonly AppBarItem[];
+  preferences: Readonly<{
+    pinned: readonly string[];
+    hidden: readonly string[];
+  }>;
+  onPreference: (id: string, state: "Pinned" | "Shown" | "Hidden") => void;
+  disabled: boolean;
+}) {
+  if (items.length === 0)
+    return (
+      <EmptyState
+        variant="quiet"
+        title="No Apps available"
+        description="Your Apps will appear here when they are ready."
+      />
+    );
+  return (
+    <DataList aria-label="Launcher preferences">
+      {items.map((item) => (
+        <DataRow key={item.id} className="p-0">
+          <div className="tourtois-launcher-preference">
+            <span
+              aria-hidden="true"
+              className="tourtois-launcher-preference-icon"
+            >
+              {item.icon ?? <Sigil name="installApps" />}
+            </span>
+            <div className="tourtois-launcher-preference-identity">
+              <span className="truncate">{item.label}</span>
+            </div>
+            <Select
+              aria-label={`Launcher state for ${item.label}`}
+              value={preferenceFor(preferences, item.id)}
+              disabled={disabled}
+              className="select-sm"
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (
+                  value !== "Pinned" &&
+                  value !== "Shown" &&
+                  value !== "Hidden"
+                )
+                  return;
+                onPreference(item.id, value);
+              }}
+            >
+              <option value="Shown">Shown</option>
+              <option value="Pinned">Pinned</option>
+              <option value="Hidden">Hidden</option>
+            </Select>
+          </div>
+        </DataRow>
+      ))}
+    </DataList>
   );
 }

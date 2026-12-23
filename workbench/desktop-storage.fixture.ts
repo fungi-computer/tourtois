@@ -24,16 +24,23 @@ export function createDesktopStorageFixture({
   const layers = new Map<string, { team: Layer; member: Layer }>([
     ["desktop", { team, member }],
   ]);
-  // A browser proof that reloads the page passes the tab's session storage;
-  // the real store outlives a reload, so this keeps the windows key across it.
-  const durable = "tourtois-fixture:windows";
-  const saved = persist?.getItem(durable) ?? null;
-  if (saved !== null)
-    layers.set("windows", {
-      team: null,
-      member: storedLayer.parse(JSON.parse(saved)),
-    });
-  let revision = Math.max(team?.revision ?? 0, member?.revision ?? 0);
+  // The host store outlives a page reload. Browser proofs use the tab's own
+  // storage for both desktop preferences and window placement.
+  for (const key of ["windows", "desktop"]) {
+    const saved = persist?.getItem(`tourtois-fixture:${key}`) ?? null;
+    if (saved !== null)
+      layers.set(key, {
+        team: layers.get(key)?.team ?? null,
+        member: storedLayer.nullable().parse(JSON.parse(saved)),
+      });
+  }
+  let revision = Math.max(
+    0,
+    ...[...layers.values()].flatMap((layer) => [
+      layer.team?.revision ?? 0,
+      layer.member?.revision ?? 0,
+    ]),
+  );
   const listeners = new Map<string, Set<(value: ResolvedAppStorage) => void>>();
   const layersOf = (key: string) => {
     const found = layers.get(key) ?? { team: null, member: null };
@@ -69,8 +76,11 @@ export function createDesktopStorageFixture({
       Promise.resolve().then(() => {
         admit(key, scope, basedOn);
         layersOf(key)[scope] = { value, revision: ++revision };
-        if (key === "windows" && scope === "member")
-          persist?.setItem(durable, JSON.stringify(layersOf(key).member));
+        if ((key === "windows" || key === "desktop") && scope === "member")
+          persist?.setItem(
+            `tourtois-fixture:${key}`,
+            JSON.stringify(layersOf(key).member),
+          );
         notify(key);
         return { revision };
       }),
@@ -78,6 +88,8 @@ export function createDesktopStorageFixture({
       Promise.resolve().then(() => {
         admit(key, scope, basedOn);
         layersOf(key)[scope] = null;
+        if ((key === "windows" || key === "desktop") && scope === "member")
+          persist?.setItem(`tourtois-fixture:${key}`, "null");
         notify(key);
         return { revision: ++revision };
       }),

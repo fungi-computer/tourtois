@@ -59,7 +59,7 @@ export function LauncherLoading() {
     <div style={{ width: 608 }}>
       <LauncherGill
         preferences={{ pinned: [], hidden: [] }}
-        onPreference={() => undefined}
+        onEditLauncher={() => undefined}
         items={[]}
         loading
         onAllApps={() => undefined}

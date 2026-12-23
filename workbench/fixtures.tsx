@@ -930,7 +930,11 @@ function createFixtureHost(
             reject(new DOMException("Aborted", "AbortError"));
           });
         });
-      if (failMount)
+      if (
+        failMount ||
+        new URLSearchParams(globalThis.location.search).get("fail") ===
+          "opening"
+      )
         throw new AppError("Fixture App could not be mounted", {
           code: "HOST_FAILURE",
           retryable: true,
