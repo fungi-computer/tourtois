@@ -593,15 +593,19 @@ export function useWindowSession<App extends RestorableApp>(
   }, [awaitingSetup, restored, setupPort]);
   useEffect(() => {
     if (!awaitingGrove || !restored || inboxSurfaceId === null) return;
+    // The person's window can arrive before the cancellation effect below.
+    if (manager.read().windows.length > 0) return;
     const grove = apps?.find((app) => app.surfaceId === inboxSurfaceId);
     const launch = grove && launchFor(grove);
     if (!launch || groveRequested.current) return;
     groveRequested.current = true;
     seeds.current.set(launch.windowId, centeredFrame(bounds));
     floatSeeds.current.set(launch.windowId, true);
+    const requestedFocus = latest.current.focusRequest();
     manager.open(launch).then(
       () => {
-        latest.current.focusWindow(launch.windowId);
+        if (latest.current.focusRequest() === requestedFocus)
+          latest.current.focusWindow(launch.windowId);
       },
       (cause: unknown) => {
         console.error("Grove could not be opened on the first launch", cause);
