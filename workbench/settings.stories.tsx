@@ -249,6 +249,7 @@ const channelsWebsitePort: WebsiteChannelsPort = {
   read: () =>
     Promise.resolve({
       embedOrigin: "https://my-oyster.example",
+      missing: { host: "cloudflare", chat: [], check: [] },
       agents: channelsFixtureAgents,
       sites: [channelsFixtureSite],
     }),

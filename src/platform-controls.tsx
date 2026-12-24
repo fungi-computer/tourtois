@@ -461,18 +461,20 @@ export function PlatformControlsView({
   const [settingsHeaderBottom, setSettingsHeaderBottom] = useState<
     number | null
   >(null);
-  const [consent, setConsent] = useState<AppAccessRequest | null>(null);
+  // Every App that asks gets its question: one at a time, in the order asked.
+  const [consents, setConsents] = useState<readonly AppAccessRequest[]>([]);
   useEffect(() => {
     const dialog: AppAccessDialog = {
       ask: (request) =>
         new Promise<AppPermissionOutcome>((resolve) => {
-          setConsent({
+          const question: AppAccessRequest = {
             ...request,
             settle: (settled) => {
-              setConsent(null);
+              setConsents((asked) => asked.filter((item) => item !== question));
               resolve(settled);
             },
-          });
+          };
+          setConsents((asked) => [...asked, question]);
         }),
       customize: (location) => {
         controls.openSettings(location);
@@ -514,7 +516,7 @@ export function PlatformControlsView({
           <Toaster id={WORKBENCH_NOTICES} closeButton />
         )
       ) : null}
-      <AppAccessConsent request={consent} />
+      <AppAccessConsent request={consents.at(0) ?? null} />
       <DeferredSystemSettings
         location={location}
         sections={controls.sections}

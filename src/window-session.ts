@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
-import { AppStorageError, type AppStorage } from "@fungi.computer/agar/storage";
+import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
 import type { AppLaunchDescriptor } from "./app-windows.js";
 
@@ -454,6 +454,15 @@ function mergeWindowSession(
   return parsed.data;
 }
 
+/**
+ * Another tab or device saved first. The Hub's desktop bundles its storage
+ * client apart from this shell, so its error is not this module's class: the
+ * code says it, not `instanceof`.
+ */
+function savedElsewhere(cause: unknown): boolean {
+  return cause instanceof Error && "code" in cause && cause.code === "conflict";
+}
+
 /** Reads, merges and writes through the member's existing storage layer. */
 export function createWindowSessionStore(storage: AppStorage) {
   let revision: number | null = null;
@@ -502,8 +511,7 @@ export function createWindowSessionStore(storage: AppStorage) {
         try {
           await attempt();
         } catch (cause) {
-          if (!(cause instanceof AppStorageError) || cause.code !== "conflict")
-            throw cause;
+          if (!savedElsewhere(cause)) throw cause;
           const resolved = await storage.read(windowSessionKey);
           revision = resolved.member?.revision ?? null;
           const parsed = windowSessionSchema.safeParse(resolved.member?.value);

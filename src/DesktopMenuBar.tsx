@@ -18,6 +18,7 @@ import { DesktopNoticeMenu } from "./desktop-notices.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
 export function DesktopMenuBar({
+  phone = false,
   teamName,
   focusedId,
   title,
@@ -34,6 +35,8 @@ export function DesktopMenuBar({
   systemMenuItems,
   onShowDesktop,
 }: {
+  /** A phone folds an open App's menus into that App's own key. */
+  phone?: boolean;
   teamName: string;
   focusedId: string | null;
   title: string;
@@ -105,70 +108,74 @@ export function DesktopMenuBar({
         />
       ) : null}
       <strong className="tourtois-focused-app">{title}</strong>
-      <FocusedAppMenus key={`menus:${focusedId ?? "shell"}`} />
-      {onLayoutChange ||
-      onRestoreLayout ||
-      onArrangeDesktop ||
-      launcherEditor ? (
-        <DropdownMenu
-          key={`window:${focusedId ?? "shell"}`}
-          modal={false}
-          open={layoutOpen}
-          onOpenChange={setLayoutOpen}
-        >
-          <DropdownMenuTrigger
-            data-layout-menu
-            render={<Button size="menubar" variant="ghost" />}
+      <div className="tourtois-menu-strip">
+        {phone ? null : (
+          <FocusedAppMenus key={`menus:${focusedId ?? "shell"}`} />
+        )}
+        {onLayoutChange ||
+        onRestoreLayout ||
+        onArrangeDesktop ||
+        launcherEditor ? (
+          <DropdownMenu
+            key={`window:${focusedId ?? "shell"}`}
+            modal={false}
+            open={layoutOpen}
+            onOpenChange={setLayoutOpen}
           >
-            Layout
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            container={popover}
-            finalFocus={(interaction) =>
-              interaction === "keyboard" && document.hasFocus()
-            }
-          >
-            {onLayoutChange ? (
-              <>
-                <DropdownMenuCheckboxItem
-                  checked={tiled}
-                  onCheckedChange={() => {
-                    onLayoutChange(true);
-                    setLayoutOpen(false);
-                  }}
-                >
-                  Tiled
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={!tiled}
-                  onCheckedChange={() => {
-                    onLayoutChange(false);
-                    setLayoutOpen(false);
-                  }}
-                >
-                  Floating
-                </DropdownMenuCheckboxItem>
-              </>
-            ) : null}
-            {onRestoreLayout ? (
-              <DropdownMenuItem onSelect={onRestoreLayout}>
-                Restore layout
-              </DropdownMenuItem>
-            ) : null}
-            {onArrangeDesktop ? (
-              <DropdownMenuItem onSelect={onArrangeDesktop}>
-                Arrange desktop
-              </DropdownMenuItem>
-            ) : null}
-            {launcherEditor?.available ? (
-              <DropdownMenuItem onSelect={launcherEditor.open}>
-                Edit launcher
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+            <DropdownMenuTrigger
+              data-layout-menu
+              render={<Button size="menubar" variant="ghost" />}
+            >
+              Layout
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              container={popover}
+              finalFocus={(interaction) =>
+                interaction === "keyboard" && document.hasFocus()
+              }
+            >
+              {onLayoutChange ? (
+                <>
+                  <DropdownMenuCheckboxItem
+                    checked={tiled}
+                    onCheckedChange={() => {
+                      onLayoutChange(true);
+                      setLayoutOpen(false);
+                    }}
+                  >
+                    Tiled
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={!tiled}
+                    onCheckedChange={() => {
+                      onLayoutChange(false);
+                      setLayoutOpen(false);
+                    }}
+                  >
+                    Floating
+                  </DropdownMenuCheckboxItem>
+                </>
+              ) : null}
+              {onRestoreLayout ? (
+                <DropdownMenuItem onSelect={onRestoreLayout}>
+                  Restore layout
+                </DropdownMenuItem>
+              ) : null}
+              {onArrangeDesktop ? (
+                <DropdownMenuItem onSelect={onArrangeDesktop}>
+                  Arrange desktop
+                </DropdownMenuItem>
+              ) : null}
+              {launcherEditor?.available ? (
+                <DropdownMenuItem onSelect={launcherEditor.open}>
+                  Edit launcher
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
       {onQuickChat ? (
         <button
           type="button"

@@ -617,21 +617,13 @@ export function AppWorkbench({
       if (activeId) goForward(activeId);
     },
   });
-  // The App's command focus catches up when the person closes Apps.
+  // The App's command focus catches up when the person closes Apps. Only the
+  // open panel holds it back: the menu that switches Apps on a phone shares
+  // the panel's layer, and its choice must bring that App's own commands.
   useEffect(() => {
-    if (
-      appDialOpenRef.current ||
-      appDialContainer?.contains(document.activeElement)
-    )
-      return;
+    if (appDialOpen) return;
     appSurfaceHost?.focus?.(activeSurfaceId);
-  }, [
-    appSurfaceHost,
-    activeSurfaceId,
-    activeWindow?.status,
-    appDialContainer,
-    appDialOpen,
-  ]);
+  }, [appSurfaceHost, activeSurfaceId, activeWindow?.status, appDialOpen]);
   const {
     query: appsQuery,
     apps: listedApps,
@@ -1037,6 +1029,7 @@ export function AppWorkbench({
   return (
     <div className="tourtois-workbench-layout">
       <DesktopMenuBar
+        phone={phone}
         onShowDesktop={phoneShowDesktop(
           phone,
           covered,
@@ -1324,7 +1317,7 @@ export function AppWorkbench({
               onValueChange={layout.resizeMain}
               style={{
                 left: layout.divider.position + tileGap / 2,
-                ...layout.stackingStyle,
+                ...layout.divider.stackingStyle,
               }}
             />
           ) : null}
