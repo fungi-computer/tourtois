@@ -28,6 +28,8 @@ import { WORKBENCH_NOTICES } from "./app-toast.js";
 /** The host supplies admitted Site projections and owns the transport. */
 export type SitesPort = Readonly<{
   scope: string;
+  /** Whether the viewer may change who sees a Site and replace its link. */
+  canManage: boolean;
   canDelete: boolean;
   list(): Promise<readonly SiteInfo[]>;
   change(request: SiteMutationRequest): Promise<void>;
@@ -139,63 +141,71 @@ export function Sites({ port }: { port: SitesPort }) {
                 void copy(site.url);
               }}
             />
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <KeycapButton
-                    density="compact"
-                    label="⋯"
-                    aria-label={`More actions for ${site.name}`}
-                  />
-                }
-              />
-              <DropdownMenuContent align="end">
-                {site.visibility === "unlisted" ? (
-                  <>
-                    <DropdownMenuItem
-                      aria-label={`Copy share link for ${site.name}`}
-                      onSelect={() => {
-                        void copy(site.shareUrl);
-                      }}
-                    >
-                      Share
-                    </DropdownMenuItem>
+            {port.canManage ||
+            port.canDelete ||
+            site.visibility === "unlisted" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <KeycapButton
+                      density="compact"
+                      label="⋯"
+                      aria-label={`More actions for ${site.name}`}
+                    />
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  {site.visibility === "unlisted" ? (
+                    <>
+                      <DropdownMenuItem
+                        aria-label={`Copy share link for ${site.name}`}
+                        onSelect={() => {
+                          void copy(site.shareUrl);
+                        }}
+                      >
+                        Share
+                      </DropdownMenuItem>
+                      {port.canManage ? (
+                        <DropdownMenuItem
+                          disabled={mutation.isPending}
+                          aria-label={`Rotate link for ${site.name}`}
+                          onSelect={() => {
+                            setConfirmation({ site, kind: "rotate" });
+                          }}
+                        >
+                          Rotate
+                        </DropdownMenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {port.canManage ? (
                     <DropdownMenuItem
                       disabled={mutation.isPending}
-                      aria-label={`Rotate link for ${site.name}`}
+                      aria-label={`Change visibility of ${site.name}`}
                       onSelect={() => {
-                        setConfirmation({ site, kind: "rotate" });
+                        if (site.visibility === "unlisted")
+                          setConfirmation({ site, kind: "public" });
+                        else change(site, "unlisted");
                       }}
                     >
-                      Rotate
+                      {site.visibility === "public" ? "Unlist" : "Publish"}
                     </DropdownMenuItem>
-                  </>
-                ) : null}
-                <DropdownMenuItem
-                  disabled={mutation.isPending}
-                  aria-label={`Change visibility of ${site.name}`}
-                  onSelect={() => {
-                    if (site.visibility === "unlisted")
-                      setConfirmation({ site, kind: "public" });
-                    else change(site, "unlisted");
-                  }}
-                >
-                  {site.visibility === "public" ? "Unlist" : "Publish"}
-                </DropdownMenuItem>
-                {port.canDelete ? (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={mutation.isPending}
-                    aria-label={`Delete ${site.name}`}
-                    onSelect={() => {
-                      setConfirmation({ site, kind: "delete" });
-                    }}
-                  >
-                    Delete
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  ) : null}
+                  {port.canDelete ? (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={mutation.isPending}
+                      aria-label={`Delete ${site.name}`}
+                      onSelect={() => {
+                        setConfirmation({ site, kind: "delete" });
+                      }}
+                    >
+                      Delete
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </DataRow>
         ))}
       </DataList>

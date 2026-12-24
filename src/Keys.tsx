@@ -234,6 +234,7 @@ function KeysContent({
                 key.revokedAt === null ? (
                   <>
                     {port.updateGrants !== undefined &&
+                    key.access?.grants !== false &&
                     key.grants.length > 0 ? (
                       <KeycapButton
                         density="compact"
@@ -246,20 +247,22 @@ function KeysContent({
                         }}
                       />
                     ) : null}
-                    <KeycapButton
-                      density="compact"
-                      tone="destructive"
-                      label="Revoke"
-                      aria-label={`Revoke ${key.name}`}
-                      disabled={busy || command !== null}
-                      onClick={() =>
-                        void mutate({
-                          kind: "revoke",
-                          keyId: key.keyId,
-                          requestId: mutationIds.request.generate(),
-                        })
-                      }
-                    />
+                    {key.access?.revoke !== false ? (
+                      <KeycapButton
+                        density="compact"
+                        tone="destructive"
+                        label="Revoke"
+                        aria-label={`Revoke ${key.name}`}
+                        disabled={busy || command !== null}
+                        onClick={() =>
+                          void mutate({
+                            kind: "revoke",
+                            keyId: key.keyId,
+                            requestId: mutationIds.request.generate(),
+                          })
+                        }
+                      />
+                    ) : null}
                   </>
                 ) : undefined
               }
