@@ -1,5 +1,5 @@
 import { tourtoisQueryKeys } from "./queries.js";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import {
   workbenchDirectorySchema,
@@ -8,12 +8,12 @@ import {
 
 const noRoles: WorkbenchDirectory["roles"] = {};
 
-/** Shell composition keeps an unread directory distinct from an empty one. */
-export function useAppDirectory(
+/** The one App directory read the whole shell shares. */
+export function appDirectoryQueryOptions(
   teamId: string,
   directoryReader: () => Promise<WorkbenchDirectory>,
 ) {
-  const query = useQuery({
+  return queryOptions({
     queryKey: tourtoisQueryKeys.appDirectory(teamId),
     queryFn: async () =>
       workbenchDirectorySchema.parse(await directoryReader()),
@@ -24,15 +24,25 @@ export function useAppDirectory(
     // Quiet open Apps need release availability too, not just after a request
     // is refused. Every directory read costs the host a Registry read, and
     // explicit mutations already invalidate this query, so the poll is a slow
-    // backstop. React Query pauses it while the page is hidden.
-    // While a trial installs its starter Apps the list changes, so poll quickly.
+    // backstop. React Query pauses it while the page is hidden, and coming
+    // back into view reads once.
+    // While starter Apps are getting ready the list changes, so poll quickly.
     refetchInterval: (current) =>
       current.state.data?.installing?.some(
         (entry) => entry.state === "installing",
       )
         ? 3_000
         : 60_000,
+    refetchOnWindowFocus: true,
   });
+}
+
+/** Shell composition keeps an unread directory distinct from an empty one. */
+export function useAppDirectory(
+  teamId: string,
+  directoryReader: () => Promise<WorkbenchDirectory>,
+) {
+  const query = useQuery(appDirectoryQueryOptions(teamId, directoryReader));
   return {
     query,
     apps: query.data?.apps,

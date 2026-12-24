@@ -624,7 +624,8 @@ function AddModelKey({
             options: {
               user: {
                 label: "Just me",
-                description: "Only you and your own Agents.",
+                description:
+                  "You and your own Agents. If someone else in the Team messages one of your Agents, it uses this key too.",
                 disabled: !scopes.includes("user"),
               },
               team: {

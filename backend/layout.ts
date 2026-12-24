@@ -15,16 +15,19 @@ import { defineIdFamily } from "@fungi.computer/cairn/id";
 import {
   desktopLayoutSchema,
   compactDesktopLayout,
-  initialDesktopLayout,
-  withoutRetiredChat,
   applyDesktopOps,
   validDesktopGillParams,
-  type DesktopGill,
   type DesktopArrange,
   type DesktopLayout,
   type DesktopArrangeResult,
 } from "../src/desktop-layout.js";
-import { tourtoisLaunchers } from "../src/desktop/own-launchers.js";
+import {
+  desktopCatalog,
+  desktopSnapshot,
+  isPlaced,
+  projectWidgets,
+  resolveDesktop,
+} from "../src/desktop-resolve.js";
 
 export type LayoutContext = Readonly<{
   env: {
@@ -37,88 +40,6 @@ const ids = defineIdFamily({
   version: 1,
   kinds: { gill: { prefix: "gill" } },
 });
-const launcher: DesktopGill = {
-  surfaceId: "tourtois",
-  gillId: "launcher",
-  title: "Launcher",
-  sizes: ["S", "M", "L"],
-  kind: "launcher",
-};
-async function catalog(context: LayoutContext) {
-  const apps = appCatalogResponseSchema.parse(
-    await context.env.APPS.catalog({}),
-  );
-  const widgets: DesktopGill[] = [
-    launcher,
-    ...apps.apps.flatMap((app) =>
-      app.gills.flatMap((gill) => {
-        if (gill.desktop === undefined) return [];
-        let widget: DesktopGill = {
-          surfaceId: app.surfaceId,
-          gillId: gill.id,
-          title: gill.title,
-          sizes: gill.desktop.sizes,
-          kind: gill.view === "surface" ? "surface" : "app",
-        };
-        if (gill.view === "rows" && gill.params !== undefined)
-          widget = { ...widget, params: gill.params };
-        return [widget];
-      }),
-    ),
-  ];
-  return {
-    apps,
-    widgets,
-    launcherIds: [
-      ...apps.apps.map((app) => `app:${app.surfaceId}`),
-      ...tourtoisLaunchers.map((item) => item.id),
-    ],
-  };
-}
-const sameParams = (
-  a: Readonly<Record<string, string>> | undefined,
-  b: Readonly<Record<string, string>> | undefined,
-) => {
-  const left = Object.entries(a ?? {}).sort(([x], [y]) => x.localeCompare(y));
-  const right = Object.entries(b ?? {}).sort(([x], [y]) => x.localeCompare(y));
-  return (
-    left.length === right.length &&
-    left.every(
-      ([key, value], index) =>
-        key === right[index]?.[0] && value === right[index][1],
-    )
-  );
-};
-/** Whether this exact widget (same App, gill and params) is already on the dashboard. */
-const isPlaced = (
-  layout: DesktopLayout,
-  surfaceId: string,
-  gillId: string,
-  params: Readonly<Record<string, string>> | undefined,
-) =>
-  layout.items.some(
-    (item) =>
-      item.surfaceId === surfaceId &&
-      item.gillId === gillId &&
-      sameParams(item.params, params),
-  );
-function projectWidgets(
-  widgets: readonly DesktopGill[],
-  layout: DesktopLayout,
-) {
-  return widgets.map(({ params, ...widget }) => {
-    const projection = {
-      ...widget,
-      sizes: [...widget.sizes],
-      // A widget with parameters can be placed again with other values.
-      placed:
-        params === undefined &&
-        isPlaced(layout, widget.surfaceId, widget.gillId, undefined),
-    };
-    if (params === undefined) return projection;
-    return { ...projection, params: params.map((param) => ({ ...param })) };
-  });
-}
 export async function widgetsAvailable(context: LayoutContext) {
   const { available, layout } = await resolve(context);
   return { widgets: projectWidgets(available.widgets, layout) };
@@ -132,48 +53,14 @@ async function read(context: LayoutContext): Promise<ResolvedAppStorage> {
   return result.value;
 }
 async function resolve(context: LayoutContext) {
-  const [value, available] = await Promise.all([
+  const [value, apps] = await Promise.all([
     read(context),
-    catalog(context),
+    context.env.APPS.catalog({}),
   ]);
-  const inboxSurfaceId = available.apps.roles.inbox?.surfaceId ?? null;
-  const fallback = initialDesktopLayout(available.widgets, inboxSurfaceId);
-  const saved = (stored: unknown): DesktopLayout | null => {
-    const parsed = desktopLayoutSchema.safeParse(stored);
-    return parsed.success
-      ? withoutRetiredChat(
-          compactDesktopLayout(parsed.data),
-          inboxSurfaceId,
-          fallback,
-        )
-      : null;
-  };
-  const stored = value.source === "none" ? null : saved(value.value);
-  const layout =
-    stored ??
-    (value.team === null ? null : saved(value.team.value)) ??
-    fallback;
-  return {
-    value,
-    available,
-    layout,
-    notice:
-      value.source !== "none" && stored === null
-        ? "Your saved desktop could not be read. The available default is shown."
-        : null,
-  };
+  return resolveDesktop(value, appCatalogResponseSchema.parse(apps));
 }
 export async function layoutGet(context: LayoutContext) {
-  const { value, available, layout, notice } = await resolve(context);
-  return {
-    layout,
-    widgets: projectWidgets(available.widgets, layout),
-    notice,
-    source: value.source,
-    memberRevision: value.member?.revision ?? null,
-    teamRevision: value.team?.revision ?? null,
-    canWriteTeam: value.canWriteTeam,
-  };
+  return desktopSnapshot(await resolve(context));
 }
 export type LayoutWrite = Pick<DesktopArrange, "scope" | "basedOn">;
 export async function layoutWrite(
@@ -276,7 +163,9 @@ export async function layoutCheckPlace(
     params?: Readonly<Record<string, string>> | undefined;
   }>,
 ): Promise<z.output<typeof placementCheckSchema>> {
-  const { widgets } = await catalog(context);
+  const { widgets } = desktopCatalog(
+    appCatalogResponseSchema.parse(await context.env.APPS.catalog({})),
+  );
   const widget = widgets.find(
     (entry) =>
       entry.surfaceId === input.surfaceId && entry.gillId === input.gillId,

@@ -119,7 +119,7 @@ export function LauncherGill({
     .map((entry) => ({
       id: `installing:${entry.installationId}`,
       label: entry.displayName,
-      icon: <Loader decorative variant="square" size="md" />,
+      icon: <Loader decorative variant="square" size="fill" />,
       muted: true,
       disabled: true,
       status: (
@@ -157,7 +157,7 @@ export function LauncherGill({
       ) : null}
       {ready ? (
         <>
-          {items.length === 0 ? (
+          {items.length === 0 && installing.length === 0 ? (
             <EmptyState
               variant="quiet"
               title="No Apps available"
@@ -301,7 +301,10 @@ export function LauncherPreferences({
       />
     );
   return (
-    <DataList aria-label="Launcher preferences">
+    <DataList
+      aria-label="Launcher preferences"
+      className="tourtois-launcher-preferences"
+    >
       {items.map((item) => (
         <DataRow key={item.id} className="p-0">
           <div className="tourtois-launcher-preference">

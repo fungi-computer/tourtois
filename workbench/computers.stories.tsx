@@ -8,6 +8,7 @@ import { defineIdFamily } from "@fungi.computer/cairn/id";
 import {
   OysterComputers,
   type OysterComputersPort,
+  type StopAgreement,
 } from "../src/OysterComputers.js";
 import { SystemSettings } from "../src/SystemSettings.js";
 import type { SettingsLocation } from "../src/settings-routes.js";
@@ -37,10 +38,22 @@ const computers = [
   },
 ];
 const first = computers[0];
+const tooLarge = {
+  paths: Array.from(
+    { length: 20 },
+    (_, index) =>
+      `/workspace/footage/2026-12-${String(index + 1).padStart(2, "0")}/camera-a-master.mov`,
+  ),
+  total: 23,
+};
 
 function computerStory(
   host:
     | "frozen"
+    | "frozen-unsaved"
+    | "frozen-loses-files"
+    | "unsaved-files"
+    | "failed-files"
     | "standalone"
     | "hub"
     | "team-off"
@@ -85,7 +98,10 @@ function computerStory(
           awake.set(id, enabled);
           return Promise.resolve(enabled);
         },
-        ...(host === "standalone" || host === "frozen"
+        ...(host === "standalone" ||
+        host === "frozen" ||
+        host === "frozen-unsaved" ||
+        host === "frozen-loses-files"
           ? {
               selection: {
                 selected: () => Promise.resolve(selected),
@@ -115,7 +131,81 @@ function computerStory(
                 ),
             }),
       };
-      if (host === "frozen")
+      if (host === "unsaved-files")
+        return {
+          ...shared,
+          state: (id: string) =>
+            Promise.resolve(
+              id === first.computerId
+                ? {
+                    state: "running" as const,
+                    runtimeId: "fixture",
+                    unsavedFiles: tooLarge,
+                  }
+                : {
+                    state: "sleeping" as const,
+                    reason:
+                      "Your files were saved, except: /workspace/disk.img.",
+                    unsavedFiles: { paths: ["/workspace/disk.img"], total: 1 },
+                  },
+            ),
+          stop: () => Promise.resolve({ kind: "stopped" as const }),
+        };
+      if (host === "failed-files") {
+        const unsavedFiles = {
+          paths: [
+            "/workspace/shop/data/orders.sqlite",
+            "/workspace/shop/data/orders.sqlite-wal",
+            "/workspace/shop/src/checkout/prices.ts",
+          ],
+          total: 3,
+          failed: 3,
+        };
+        return {
+          ...shared,
+          state: (id: string) =>
+            Promise.resolve(
+              id === first.computerId
+                ? {
+                    state: "running" as const,
+                    runtimeId: "fixture",
+                    unsavedFiles,
+                  }
+                : { state: "sleeping" as const },
+            ),
+          // A build keeps writing, so every save leaves another list behind.
+          stop: (_id: string, agreed?: StopAgreement) =>
+            Promise.resolve(
+              agreed?.losingOthers === true
+                ? { kind: "stopped" as const }
+                : {
+                    kind: "loses-files" as const,
+                    runtimeId: "fixture",
+                    unsavedFiles:
+                      agreed === undefined
+                        ? unsavedFiles
+                        : {
+                            paths: [
+                              "/workspace/shop/data/orders.sqlite",
+                              "/workspace/shop/data/orders.sqlite-wal",
+                              "/workspace/shop/dist/assets/index-b71f.js",
+                              "/workspace/shop/dist/assets/vendor-09ce.js",
+                            ],
+                            total: 4,
+                            failed: 4,
+                          },
+                    confirmation:
+                      agreed === undefined ? "list-one" : "list-two",
+                    repeated: agreed !== undefined,
+                  },
+            ),
+        };
+      }
+      if (
+        host === "frozen" ||
+        host === "frozen-unsaved" ||
+        host === "frozen-loses-files"
+      )
         return {
           ...shared,
           state: (id: string) =>
@@ -128,8 +218,20 @@ function computerStory(
                   }
                 : { state: "sleeping" as const },
             ),
-          stop: () => Promise.resolve(),
+          stop: () => Promise.resolve({ kind: "stopped" as const }),
           restart: async () => {
+            if (host === "frozen-unsaved")
+              return {
+                kind: "unsaved" as const,
+                lastSavedAt: Date.now() - 12 * 60_000,
+              };
+            if (host === "frozen-loses-files")
+              return {
+                kind: "loses-files" as const,
+                unsavedFiles: tooLarge,
+                confirmation: "fixture",
+                repeated: false,
+              };
             await new Promise((resolve) => setTimeout(resolve, 2000));
             throw await readComputerFailure(
               Response.json(
@@ -163,6 +265,7 @@ function computerStory(
                     ? { state: "queued" as const, position: 3 }
                     : { state: "sleeping" as const },
                 ),
+              stop: () => Promise.resolve({ kind: "stopped" as const }),
             }
           : shared;
     });
@@ -200,7 +303,10 @@ function computerStory(
                   {/* Proof scaffolding for the Internet access readback; the queued story shows only the real settings. */}
                   {host === "queued" ||
                   host === "pool-full" ||
-                  host === "frozen" ? null : (
+                  host === "frozen" ||
+                  host === "frozen-unsaved" ||
+                  host === "frozen-loses-files" ||
+                  host === "unsaved-files" ? null : (
                     <>
                       <button
                         type="button"
@@ -242,3 +348,11 @@ export const HubPoolFull = computerStory("pool-full");
 export const HubStartRefused = computerStory("start-refused");
 
 export const Frozen = computerStory("frozen");
+
+export const FrozenUnsaved = computerStory("frozen-unsaved");
+
+export const FrozenLosesFiles = computerStory("frozen-loses-files");
+
+export const UnsavedFiles = computerStory("unsaved-files");
+
+export const FailedFiles = computerStory("failed-files");

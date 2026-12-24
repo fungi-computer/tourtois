@@ -572,6 +572,14 @@ export const StaleOpening: Story = () => (
 );
 StaleOpening.msw = staleOpening.handlers;
 
+// The host's directory exposes metadata for the seven pending defaults; the
+// already running desktop lends them no launch or permission authority.
+const preparingDefaults = createDesktopFixture("default-apps-preparing");
+export const PreparingDefaults: Story = () => (
+  <Desktop fixture={preparingDefaults} teamName="New Team" />
+);
+PreparingDefaults.msw = preparingDefaults.handlers;
+
 // The local two-tab proof supplies one native SQLite member store; opened by
 // hand, the story keeps its windows in memory like any other desktop.
 function concurrentSessionFixture() {

@@ -1,3 +1,6 @@
+import shedManifest from "../../shed/package.json";
+import printsManifest from "../../prints/package.json";
+import groveManifest from "../../grove/package.json";
 import type { DesktopMethods } from "../src/desktop-api.js";
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
 import type { AppStorage } from "@fungi.computer/agar/storage";
@@ -186,16 +189,23 @@ function appDirectory(
   ]);
   const declarations = new Map([
     [
+      "shed",
+      Schema.decodeUnknownSync(appDeclarationSchema)(shedManifest.fungi.app)
+        .commands ?? [],
+    ],
+    [
       "inkcap",
       Schema.decodeUnknownSync(appDeclarationSchema)(inkcapApp).commands ?? [],
     ],
     [
       "prints",
-      Schema.decodeUnknownSync(appDeclarationSchema)(printsApp).commands ?? [],
+      Schema.decodeUnknownSync(appDeclarationSchema)(printsManifest.fungi.app)
+        .commands ?? [],
     ],
     [
       "grove",
-      Schema.decodeUnknownSync(appDeclarationSchema)(groveApp).commands ?? [],
+      Schema.decodeUnknownSync(appDeclarationSchema)(groveManifest.fungi.app)
+        .commands ?? [],
     ],
   ]);
   return [
@@ -346,6 +356,7 @@ export function createDesktopFixture(
     | "private-app"
     | "ready"
     | "empty"
+    | "default-apps-preparing"
     | "unavailable"
     | "slow"
     | "slow-layout"
@@ -379,6 +390,7 @@ export function createDesktopFixture(
     scenario === "first-launch-no-model" ||
     scenario === "empty-desktop";
   const noSessions =
+    scenario === "default-apps-preparing" ||
     scenario === "empty" ||
     scenario === "fresh" ||
     scenario === "fresh-no-model" ||
@@ -722,6 +734,23 @@ export function createDesktopFixture(
               : listed,
           roles: fixtureRoles(listed, chosenRoles),
         };
+        if (scenario === "default-apps-preparing") {
+          directory.apps = [];
+          directory.roles = {};
+          directory.installing = [
+            "Inkcap",
+            "Prints",
+            "Grove",
+            "Shed",
+            "Bazaar",
+            "Trellis",
+            "Bonsai",
+          ].map((displayName) => ({
+            installationId: `default:${displayName.toLowerCase()}`,
+            displayName,
+            state: "installing",
+          }));
+        }
         if (scenario === "needs-update")
           directory.needsUpdate = [
             {
@@ -1125,6 +1154,7 @@ function createFixtureHost(
       const groveConnection = grove?.connection
         ? {
             ...grove.connection,
+            commands: commandMount.commands,
             ui: { ...grove.connection.ui, ...status },
           }
         : null;
@@ -1163,7 +1193,11 @@ function createFixtureHost(
             </QueryClientProvider>
           ) : prints && queryClient ? (
             <QueryClientProvider client={queryClient}>
-              <MediaPane connection={{ app: prints }} />
+              <MediaPane
+                connection={{
+                  app: { ...prints, commands: commandMount.commands },
+                }}
+              />
             </QueryClientProvider>
           ) : shed ? (
             <ShedDataContext.Provider
@@ -1172,7 +1206,10 @@ function createFixtureHost(
                 processes: { items: [], loading: false, error: null },
               }}
             >
-              <ShedWorkspaceView app={shed.app} computerId="Workbench" />
+              <ShedWorkspaceView
+                app={{ ...shed.app, commands: commandMount.commands }}
+                computerId="Workbench"
+              />
             </ShedDataContext.Provider>
           ) : workflows ? (
             <WorkflowEditor store={workflows} active />

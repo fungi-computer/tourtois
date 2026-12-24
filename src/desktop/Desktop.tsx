@@ -4,7 +4,11 @@ import { failureNotice } from "@fungi.computer/agar/notices";
 import { clearDesktopNotice, reportDesktopNotice } from "../desktop-notices.js";
 import { GillParamPicker } from "./gill-param-picker.js";
 import type { DesktopGill } from "../desktop-layout.js";
-import type { DesktopMethods, DesktopMutation } from "../desktop-api.js";
+import type {
+  DesktopMethods,
+  DesktopMutation,
+  DesktopSnapshot,
+} from "../desktop-api.js";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import {
   useEffect,
@@ -69,6 +73,8 @@ export type DesktopProps = {
   onAppSettings: (app: WorkbenchDirectory["apps"][number]) => void;
   storage: AppStorage;
   methods: DesktopMethods;
+  /** The desktop when the host says that none was ever saved, or null. */
+  unsaved?: (() => Promise<DesktopSnapshot | null>) | undefined;
   transport: DesktopGillTransport;
   paused: boolean;
   /** Floating windows are open over the desktop, which may hide a tile. */
@@ -108,6 +114,7 @@ export function Desktop(props: DesktopProps) {
     void createDesktopLayoutClient({
       storage: props.storage,
       methods: props.methods,
+      unsaved: props.unsaved,
     })
       .then((next) => {
         if (retired) {
@@ -130,7 +137,7 @@ export function Desktop(props: DesktopProps) {
       props.onOwner?.(null);
       current?.close();
     };
-  }, [props.methods, props.storage, props.onOwner, retry]);
+  }, [props.methods, props.storage, props.unsaved, props.onOwner, retry]);
   // The backend resolves the desktop against its own App catalog. One owner
   // lives across directory polls; only a changed App set re-reads it. The
   // owner can arrive before the directory's first read, which is no change.
