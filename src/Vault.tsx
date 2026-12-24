@@ -24,7 +24,7 @@ import {
   useSchemaForm,
   type FieldRenderProps,
 } from "@fungi.computer/caps/form";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -423,7 +423,7 @@ function ModelKeys({
       <DataList density="compact" aria-label="Model keys">
         {view.modelKeys.length === 0 ? (
           <DataRow className="tourtois-settings-empty">
-            No model keys yet. Agents use the default model until you add one.
+            <NoModelKeys port={port.agentModels} />
           </DataRow>
         ) : null}
         {view.modelKeys.map((key) => {
@@ -771,6 +771,43 @@ function AddModelKey({
   );
 }
 
+/** One read of every Agent's model, shared by the sections that describe it. */
+const agentModelsQuery = (port: NonNullable<VaultPort["agentModels"]>) =>
+  queryOptions({
+    queryKey: [...vaultQueryKey, "agent-models"],
+    queryFn: () => port.read(),
+  });
+
+/** Without a key an Agent answers only where the host itself has a model. */
+function NoModelKeys({ port }: { port: VaultPort["agentModels"] }) {
+  // A host without this port always serves its own default model.
+  return port === undefined ? (
+    <>No model keys yet. Agents use the default model until you add one.</>
+  ) : (
+    <NoModelKeysHere port={port} />
+  );
+}
+
+function NoModelKeysHere({
+  port,
+}: {
+  port: NonNullable<VaultPort["agentModels"]>;
+}) {
+  const models = useQuery(agentModelsQuery(port)).data?.models;
+  if (models === "missing")
+    return (
+      <>
+        No model keys yet. No model is connected, so Agents can’t answer until
+        you add one.
+      </>
+    );
+  if (models === "ready")
+    return (
+      <>No model keys yet. Agents use the default model until you add one.</>
+    );
+  return <>No model keys yet.</>;
+}
+
 function AgentModels({
   port,
   view,
@@ -781,8 +818,8 @@ function AgentModels({
   notice: Notice;
 }) {
   const client = useQueryClient();
-  const queryKey = [...vaultQueryKey, "agent-models"] as const;
-  const models = useQuery({ queryKey, queryFn: () => port.read() });
+  const { queryKey } = agentModelsQuery(port);
+  const models = useQuery(agentModelsQuery(port));
   const keys = view.modelKeys;
   const data = models.data;
   useEffect(() => {

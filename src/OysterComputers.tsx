@@ -849,7 +849,7 @@ export function OysterComputers({
           )?.name ?? "The Computer";
         toast.success(
           input.kind === "start"
-            ? `${name} started.`
+            ? `Starting ${name}…`
             : input.kind === "restart"
               ? `Restart requested for ${name}.`
               : input.kind === "stop"

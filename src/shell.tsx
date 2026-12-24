@@ -1,3 +1,4 @@
+import { keepAboveKeyboard } from "./above-keyboard.js";
 import { tourtoisQueryKeys } from "./queries.js";
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -140,7 +141,9 @@ export const mountShell: MountShell = (root, shell) => {
       <ConnectedTourtois shell={shell} />
     </QueryClientProvider>,
   );
+  const stopFollowing = keepAboveKeyboard(root);
   return Promise.resolve(() => {
+    stopFollowing();
     reactRoot.unmount();
     queryClient.clear();
   });

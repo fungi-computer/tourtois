@@ -24,9 +24,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
 import {
+  MaosaicoRank,
   useLayer,
   useMaosaicoItem,
   useMaosaicoLayout,
@@ -38,12 +40,19 @@ import {
   type AppStatusItem as AppStatusItemData,
 } from "@fungi.computer/agar";
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
 } from "react";
+import {
+  AppCommandMessage,
+  AppCommandRows,
+  useAppCommands,
+} from "./app-menus.js";
+import { useAppSurfaceHost } from "./app-surface.js";
 import { AppIcon } from "./app-icon.js";
 import { windowFailureCopy } from "./window-failure.js";
 import { useWindowMotion } from "./use-window-motion.js";
@@ -138,21 +147,34 @@ function useNarrowBar(windowWidth: number | undefined) {
   return phone || (windowWidth !== undefined && windowWidth < narrowBarWidth);
 }
 
-/** The shell's phone breakpoint also selects its compact command presentation. */
-function usePhone() {
-  const [phone, setPhone] = useState(false);
+function useMedia(query: string) {
+  const [matches, setMatches] = useState(false);
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
+    const media = window.matchMedia(query);
     const update = () => {
-      setPhone(media.matches);
+      setMatches(media.matches);
     };
     update();
     media.addEventListener("change", update);
     return () => {
       media.removeEventListener("change", update);
     };
-  }, []);
-  return phone;
+  }, [query]);
+  return matches;
+}
+
+/** The shell's phone breakpoint also selects its compact command presentation. */
+const usePhone = () => useMedia("(max-width: 640px)");
+
+/**
+ * Whether a window's title bar folds its keys into one menu: on a phone, and
+ * in a narrow tile on a tablet or a phone on its side, where seven touch-sized
+ * keys push the window's own Close off the screen.
+ */
+function useCompactHeader(windowWidth: number) {
+  const phone = usePhone();
+  const touch = useMedia("(pointer: coarse)");
+  return phone || (touch && windowWidth < narrowBarWidth);
 }
 
 /** The focused window's App-level settings; its Computer lives in its status bar. */
@@ -169,8 +191,10 @@ export function FocusedWindowControls({
 }) {
   const phone = usePhone();
   const popover = useLayer("popover");
+  const commands = useAppCommands(useAppSurfaceHost());
   if (!app) return null;
-  // The same group shares its two actions in one menu on a phone.
+  // A phone's bar has room for one key: the App's own commands join its two
+  // settings in one menu, so nothing pushes the bell off the screen.
   return (
     <div
       className="tourtois-focused-controls"
@@ -178,25 +202,40 @@ export function FocusedWindowControls({
       aria-label={`${projection.launch.title} settings`}
     >
       {phone ? (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger
-            render={
-              <IconButton
-                size="responsive"
-                icon={<Ellipsis />}
-                aria-label={`Settings and permissions for ${projection.launch.title}`}
-              />
-            }
-          />
-          <DropdownMenuContent align="end" container={popover}>
-            <DropdownMenuItem onSelect={onOpenPermissions}>
-              App permissions
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onOpenSettings}>
-              App settings
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              render={
+                <IconButton
+                  size="responsive"
+                  icon={<Ellipsis />}
+                  aria-label={`Actions and settings for ${projection.launch.title}`}
+                />
+              }
+            />
+            <DropdownMenuContent align="end" container={popover}>
+              {commands.categories.map(([category, rows]) => (
+                <Fragment key={category}>
+                  <AppCommandRows
+                    commands={rows}
+                    pending={commands.pending}
+                    run={commands.run}
+                  />
+                  <DropdownMenuSeparator />
+                </Fragment>
+              ))}
+              <DropdownMenuItem onSelect={onOpenPermissions}>
+                App permissions
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onOpenSettings}>
+                App settings
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <MaosaicoRank layer="toast" className="tourtois-command-message">
+            <AppCommandMessage message={commands.message} />
+          </MaosaicoRank>
+        </>
       ) : (
         <>
           <IconButton
@@ -497,6 +536,7 @@ export function AppPane({
     },
   );
   const layout = useMaosaicoLayout();
+  const compact = useCompactHeader(binding.frame.width);
   // The session keeps where each window floats, in a floating desktop or over
   // a tiled one; a tiled arrangement is not it.
   const floating = isFloating(layout.mode, desktopFloats);
@@ -565,7 +605,7 @@ export function AppPane({
     projection.navigation,
     popover,
     activateNavigation,
-    phone,
+    compact,
   );
   return (
     <>
@@ -609,7 +649,7 @@ export function AppPane({
         <WindowHeader
           overflowContainer={chromeFooter}
           title={launch.title}
-          data-phone-compact={phone || undefined}
+          data-phone-compact={compact || undefined}
           {...(projection.navigation?.title === undefined
             ? {}
             : { subtitle: projection.navigation.title })}
@@ -625,7 +665,7 @@ export function AppPane({
             () => {
               onForward(windowId);
             },
-            phone,
+            compact,
           )}
           handleProps={{
             ...binding.props,
@@ -644,13 +684,13 @@ export function AppPane({
             <>
               <FloatToggle
                 floats={floats}
-                hidden={phone || layout.mode === "floating"}
+                hidden={compact || layout.mode === "floating"}
                 onChange={(next) => {
                   onFloats(windowId, next);
                 }}
               />
               <AppWindowControls
-                phone={phone}
+                phone={compact}
                 navigation={projection.navigation}
                 popover={popover}
                 onAction={activateNavigation}

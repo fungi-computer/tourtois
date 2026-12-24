@@ -54,9 +54,18 @@ export type WebsiteAgent = Readonly<{ agentId: string; name: string }>;
 export type WebsiteDirectory = Readonly<{
   /** The host's own address, where the launcher and visitor API are served. */
   embedOrigin: string;
+  /** Host settings still to add, by name: for every website, and for those that require a security check. */
+  missing: Readonly<{
+    /** How the host runs, which decides where a setting is added. */
+    host: "trial" | "cloudflare" | "server";
+    chat: readonly string[];
+    check: readonly string[];
+  }>;
   agents: readonly WebsiteAgent[];
   sites: readonly WebsiteSite[];
 }>;
+
+type WebsiteHostKind = WebsiteDirectory["missing"]["host"];
 
 /** What an owner may change about one website. */
 export type WebsiteChange = Readonly<{
@@ -165,6 +174,11 @@ export function websiteEmbedSnippet(embedOrigin: string, siteKey: string) {
 
 const directoryWire = z.object({
   embedOrigin: z.url(),
+  missing: z.object({
+    host: z.enum(["trial", "cloudflare", "server"]),
+    chat: z.array(z.string()),
+    check: z.array(z.string()),
+  }),
   agents: z.array(z.object({ agentId: z.string(), name: z.string() })),
   websites: z.array(websiteSiteSchema),
 });
@@ -215,6 +229,7 @@ export function createOysterWebsiteChannelsPort(
       );
       return {
         embedOrigin: wire.embedOrigin,
+        missing: wire.missing,
         agents: wire.agents,
         sites: wire.websites,
       };
@@ -334,6 +349,13 @@ export function WebsiteChannels({
                   site={site}
                   notice={siteNotice?.(site)}
                   embedOrigin={directory.data.embedOrigin}
+                  hostKind={directory.data.missing.host}
+                  missing={[
+                    ...directory.data.missing.chat,
+                    ...(site.selector.turnstile === true
+                      ? directory.data.missing.check
+                      : []),
+                  ]}
                   open={openSite === site.bindingId}
                   justCreated={createdSite === site.bindingId}
                   onOpenChange={(open) => {
@@ -411,6 +433,83 @@ export function WebsiteChannels({
       ) : null}
       {children}
     </section>
+  );
+}
+
+/** The commands that add each setting where this host reads it. */
+function settingCommands(host: WebsiteHostKind, names: readonly string[]) {
+  const fromCloudflare = (name: string) => name.startsWith("TURNSTILE_");
+  switch (host) {
+    case "cloudflare":
+      return names.map((name) =>
+        fromCloudflare(name)
+          ? `npx wrangler secret put ${name}`
+          : `openssl rand -hex 32 | npx wrangler secret put ${name}`,
+      );
+    case "trial":
+      return [
+        // A .dev.vars file hides .env and .env.local, so never create one here.
+        "settings=.env.local; if [ -f .dev.vars ]; then settings=.dev.vars; fi",
+        // The leading line break keeps a last line that has none.
+        ...names.map(
+          (name) =>
+            `printf '\\n${name}=%s\\n' "${fromCloudflare(name) ? "PASTE-THE-VALUE-HERE" : "$(openssl rand -hex 32)"}" >> "$settings"`,
+        ),
+      ];
+    case "server":
+      return names.map(
+        (name) =>
+          `echo "${name}=${fromCloudflare(name) ? "PASTE-THE-VALUE-HERE" : "$(openssl rand -hex 32)"}"`,
+      );
+  }
+}
+
+const settingPlace = {
+  cloudflare: "Run this in your Oyster project folder:",
+  trial: "Run this in your Oyster project folder, then restart Oyster:",
+  server: (
+    <>
+      Run this, add the lines it prints where your server keeps{" "}
+      <InlineCode>OYSTER_OWNER_KEY</InlineCode>, then restart Oyster:
+    </>
+  ),
+} satisfies Readonly<Record<WebsiteHostKind, ReactNode>>;
+
+/** Which host settings keep the chat closed, and the commands that set them. */
+function MissingSettings({
+  host,
+  names,
+}: {
+  host: WebsiteHostKind;
+  names: readonly string[];
+}) {
+  const commands = settingCommands(host, names).join("\n");
+  return (
+    <div role="status" className="grid gap-sm">
+      <p className="text-sm">
+        Visitors can’t chat yet. This Oyster is missing{" "}
+        {names.map((name, index) => (
+          <span key={name}>
+            {index === 0 ? "" : index === names.length - 1 ? " and " : ", "}
+            <InlineCode>{name}</InlineCode>
+          </span>
+        ))}
+        . {settingPlace[host]}
+      </p>
+      <CopyField
+        layout="block"
+        title="Terminal"
+        label="Copy commands"
+        tokens={[{ kind: "text", text: commands }]}
+        aria-label="Commands that set the missing settings"
+      />
+      {names.some((name) => name.startsWith("TURNSTILE_")) ? (
+        <p className="text-sm">
+          Get the two Turnstile values from Cloudflare’s dashboard, under
+          Turnstile, or turn off the security check for this website.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -576,6 +675,8 @@ function WebsiteRow({
   site,
   notice,
   embedOrigin,
+  hostKind,
+  missing,
   agentName,
   open,
   justCreated,
@@ -586,6 +687,9 @@ function WebsiteRow({
   site: WebsiteSite;
   notice: ReactNode;
   embedOrigin: string;
+  hostKind: WebsiteHostKind;
+  /** Host settings this website needs before a visitor can chat. */
+  missing: readonly string[];
   agentName: string;
   open: boolean;
   justCreated: boolean;
@@ -617,6 +721,7 @@ function WebsiteRow({
   const { origins, siteKey, turnstile } = site.selector;
   const snippet = websiteEmbedSnippet(embedOrigin, siteKey);
   const active = site.lifecycle === "active";
+  const closed = active && missing.length > 0;
   const hosts = origins.map(siteHost).join(", ");
   return (
     <DataRow>
@@ -629,9 +734,9 @@ function WebsiteRow({
           </div>
           <Status
             appearance="chip"
-            label={active ? "Active" : "Paused"}
+            label={closed ? "Not ready" : active ? "Active" : "Paused"}
             size="compact"
-            tone={active ? "success" : "neutral"}
+            tone={closed ? "warning" : active ? "success" : "neutral"}
           />
           <Button
             variant="outline"
@@ -646,6 +751,7 @@ function WebsiteRow({
             {open ? "Close" : "Set up"}
           </Button>
         </div>
+        {closed ? <MissingSettings host={hostKind} names={missing} /> : null}
         {open ? (
           <div
             className="tourtois-connector-row-details tourtois-website-guide"
@@ -750,7 +856,13 @@ function WebsiteRow({
               </FactRow>
               <FactRow
                 icon={<Sigil name="chat" />}
-                label={active ? "Chat is live" : "Chat is paused"}
+                label={
+                  closed
+                    ? "Chat is not ready"
+                    : active
+                      ? "Chat is live"
+                      : "Chat is paused"
+                }
               >
                 <span className="tourtois-website-fact">
                   <span className="text-sm">

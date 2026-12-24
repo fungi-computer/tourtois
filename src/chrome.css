@@ -19,6 +19,21 @@
       color-mix(in oklab, var(--color-base-content) 14%, var(--color-base-200));
   font-size: 12px;
 }
+/* The App's menus and Layout give way first: on a full bar they scroll
+   sideways, so the controls after them, the bell above all, stay on screen. */
+.tourtois-menu-strip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  height: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.tourtois-menu-strip > * {
+  flex-shrink: 0;
+}
 /* The phone switcher's marks size themselves: Tailwind never scans this
    package, so utility classes here would leave the SVG at zero width. */
 .tourtois-switcher-icon,
@@ -149,8 +164,33 @@
   .tourtois-desktop-menu {
     gap: 0;
   }
+  /* What an App command reported drops under the bar instead of widening it. */
+  .tourtois-focused-controls {
+    position: relative;
+  }
+  .tourtois-command-message {
+    position: absolute;
+    top: 100%;
+    right: 0;
+  }
+  .tourtois-system-command-status {
+    display: block;
+    width: max-content;
+    max-width: 60vw;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-field);
+    background: var(--color-base-300);
+  }
   /* The App surface identifies itself without a clipped repeat in the bar. */
   .tourtois-focused-app {
+    display: none;
+  }
+}
+
+/* Beside an open App's own key there is no room left for the whole word
+   Layout. It is back on the desktop, one press on Show desktop away. */
+@media (max-width: 380px) {
+  .tourtois-desktop-menu:has(.tourtois-focused-controls) .tourtois-menu-strip {
     display: none;
   }
 }

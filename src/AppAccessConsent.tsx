@@ -115,16 +115,26 @@ export function AppAccessConsent({
 }: {
   request: AppAccessRequest | null;
 }) {
-  const [saving, setSaving] = useState(false);
+  // Belongs to one request: the next App's question starts unanswered.
+  const [savingFor, setSavingFor] = useState<AppAccessRequest | null>(null);
+  const saving = request !== null && savingFor === request;
   const notNow = useRef<HTMLButtonElement>(null);
   const keyboardReadyAt = useRef(Infinity);
   const freshKeys = useRef(new Set<string>());
+  // A second click meant for one App must not approve the one after it.
+  const pointerReadyAt = useRef(0);
+  const shown = useRef(false);
   useEffect(() => {
+    if (shown.current && request !== null) {
+      pointerReadyAt.current = performance.now() + 500;
+      notNow.current?.focus();
+    }
+    shown.current = request !== null;
     keyboardReadyAt.current = performance.now() + 500;
     freshKeys.current.clear();
   }, [request]);
   const settle = (outcome: AppPermissionOutcome) => {
-    setSaving(false);
+    setSavingFor(null);
     request?.settle(outcome);
   };
   return (
@@ -216,14 +226,15 @@ export function AppAccessConsent({
                 }
                 onClick={() => {
                   if (request === null || request.refusal !== undefined) return;
-                  setSaving(true);
+                  if (performance.now() < pointerReadyAt.current) return;
+                  setSavingFor(request);
                   void request.allow().then(
                     (saved) => {
                       settle(saved ? "granted" : "declined");
                     },
                     (cause: unknown) => {
                       if (endsAppAccessRequest(cause)) settle("declined");
-                      else setSaving(false);
+                      else setSavingFor(null);
                       toast.error(
                         failureMessage("Access could not be saved", cause),
                         { toasterId: WORKBENCH_NOTICES },

@@ -29,14 +29,13 @@ function outcomeMessage(outcome: WhistleExecutionOutcome): string | null {
   return "This App action is no longer available.";
 }
 
-/** Render the focused App's Whistle commands in the desktop's system bar. */
-export function AppMenus({
-  host,
-  container: popover,
-}: Readonly<{
-  host: Pick<AppSurfaceCommandHost, "subscribe" | "menu" | "execute"> | null;
-  container: HTMLElement | null;
-}>): React.JSX.Element | null {
+export type AppCommandHost = Pick<
+  AppSurfaceCommandHost,
+  "subscribe" | "menu" | "execute"
+> | null;
+
+/** The focused App's menu commands by category, and one running at a time. */
+export function useAppCommands(host: AppCommandHost) {
   const menu = useSyncExternalStore(
     host?.subscribe ?? noSubscription,
     host?.menu ?? (() => emptyMenu),
@@ -67,7 +66,89 @@ export function AppMenus({
       invocation.current = null;
     };
   }, []);
+  const run = (command: WhistleMenuProjection) => {
+    if (!host) return;
+    const controller = new AbortController();
+    invocation.current = controller;
+    setPending(command.commandId);
+    setMessage(null);
+    void host
+      .execute(command.command, {
+        origin: "menu",
+        signal: controller.signal,
+      })
+      .then((outcome) => {
+        if (invocation.current === controller)
+          setMessage(outcomeMessage(outcome));
+      })
+      .catch((cause: unknown) => {
+        console.error("App command failed", cause);
 
+        if (invocation.current === controller && !controller.signal.aborted)
+          setMessage("This App action failed.");
+      })
+      .finally(() => {
+        if (invocation.current !== controller) return;
+        invocation.current = null;
+        setPending(null);
+      });
+  };
+  return { categories, message, pending, run };
+}
+
+/** One menu row for each of an App's commands. */
+export function AppCommandRows({
+  commands,
+  pending,
+  run,
+}: Readonly<{
+  commands: readonly WhistleMenuProjection[];
+  pending: string | null;
+  run: (command: WhistleMenuProjection) => void;
+}>): React.JSX.Element {
+  return (
+    <>
+      {commands.map((command) => {
+        const unavailable = command.availability.status === "unavailable";
+        return (
+          <DropdownMenuItem
+            key={command.commandId}
+            disabled={pending !== null || unavailable}
+            title={
+              unavailable ? command.availability.reason : command.description
+            }
+            onSelect={() => {
+              run(command);
+            }}
+          >
+            {command.title}
+          </DropdownMenuItem>
+        );
+      })}
+    </>
+  );
+}
+
+/** What an App said about the last command that did not simply work. */
+export function AppCommandMessage({
+  message,
+}: Readonly<{ message: string | null }>): React.JSX.Element | null {
+  return message ? (
+    <span className="tourtois-system-command-status" role="status">
+      {message}
+    </span>
+  ) : null;
+}
+
+/** Render the focused App's Whistle commands in the desktop's system bar. */
+export function AppMenus({
+  host,
+  container: popover,
+}: Readonly<{
+  host: AppCommandHost;
+  container: HTMLElement | null;
+}>): React.JSX.Element | null {
+  const { categories, message, pending, run } = useAppCommands(host);
   if (!host || categories.length === 0) return null;
   return (
     <>
@@ -83,59 +164,11 @@ export function AppMenus({
             finalFocus={false}
             container={popover}
           >
-            {commands.map((command) => {
-              const unavailable = command.availability.status === "unavailable";
-              return (
-                <DropdownMenuItem
-                  key={command.commandId}
-                  disabled={pending !== null || unavailable}
-                  title={
-                    unavailable
-                      ? command.availability.reason
-                      : command.description
-                  }
-                  onSelect={() => {
-                    const controller = new AbortController();
-                    invocation.current = controller;
-                    setPending(command.commandId);
-                    setMessage(null);
-                    void host
-                      .execute(command.command, {
-                        origin: "menu",
-                        signal: controller.signal,
-                      })
-                      .then((outcome) => {
-                        if (invocation.current === controller)
-                          setMessage(outcomeMessage(outcome));
-                      })
-                      .catch((cause: unknown) => {
-                        console.error("App command failed", cause);
-
-                        if (
-                          invocation.current === controller &&
-                          !controller.signal.aborted
-                        )
-                          setMessage("This App action failed.");
-                      })
-                      .finally(() => {
-                        if (invocation.current !== controller) return;
-                        invocation.current = null;
-                        setPending(null);
-                      });
-                  }}
-                >
-                  {command.title}
-                </DropdownMenuItem>
-              );
-            })}
+            <AppCommandRows commands={commands} pending={pending} run={run} />
           </DropdownMenuContent>
         </DropdownMenu>
       ))}
-      {message ? (
-        <span className="tourtois-system-command-status" role="status">
-          {message}
-        </span>
-      ) : null}
+      <AppCommandMessage message={message} />
     </>
   );
 }
