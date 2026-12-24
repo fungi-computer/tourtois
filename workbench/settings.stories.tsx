@@ -985,6 +985,7 @@ export const Sites = settings({ category: "sites" }, "full", {
   ...workbenchPorts,
   sites: {
     scope: "workbench-sites",
+    canManage: true,
     canDelete: true,
     list: () =>
       Promise.resolve(

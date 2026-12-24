@@ -572,11 +572,15 @@ export const StaleOpening: Story = () => (
 );
 StaleOpening.msw = staleOpening.handlers;
 
-// One native SQLite member store, supplied only by the local two-tab proof.
+// The local two-tab proof supplies one native SQLite member store; opened by
+// hand, the story keeps its windows in memory like any other desktop.
 function concurrentSessionFixture() {
   const query = new URLSearchParams(window.location.search);
   const origin = query.get("windowStorageOrigin");
-  if (origin === null) return null;
+  if (origin === null) {
+    const fixture = createDesktopFixture("ready");
+    return { fixture, handlers: fixture.handlers };
+  }
   const address = new URL(origin);
   if (address.protocol !== "http:" || address.hostname !== "127.0.0.1")
     throw new Error("The window-session proof requires a local SQLite Worker");
@@ -595,9 +599,7 @@ function concurrentSessionFixture() {
   };
 }
 const concurrentSession = concurrentSessionFixture();
-export const ConcurrentSession: Story = () => {
-  if (!concurrentSession)
-    throw new Error("Run through the native window-session proof");
-  return <Desktop fixture={concurrentSession.fixture} clean />;
-};
-ConcurrentSession.msw = concurrentSession?.handlers ?? [];
+export const ConcurrentSession: Story = () => (
+  <Desktop fixture={concurrentSession.fixture} clean />
+);
+ConcurrentSession.msw = concurrentSession.handlers;

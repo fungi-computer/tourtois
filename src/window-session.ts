@@ -463,6 +463,9 @@ function savedElsewhere(cause: unknown): boolean {
   return cause instanceof Error && "code" in cause && cause.code === "conflict";
 }
 
+/** How often one save reads and merges again because another tab was first. */
+const conflictRetries = 5;
+
 /** Reads, merges and writes through the member's existing storage layer. */
 export function createWindowSessionStore(storage: AppStorage) {
   let revision: number | null = null;
@@ -508,10 +511,14 @@ export function createWindowSessionStore(storage: AppStorage) {
           local = current;
           canonical = value;
         };
-        try {
-          await attempt();
-        } catch (cause) {
-          if (!savedElsewhere(cause)) throw cause;
+        for (let refused = 0; ; refused += 1) {
+          try {
+            await attempt();
+            return;
+          } catch (cause) {
+            if (!savedElsewhere(cause) || refused === conflictRetries)
+              throw cause;
+          }
           const resolved = await storage.read(windowSessionKey);
           revision = resolved.member?.revision ?? null;
           const parsed = windowSessionSchema.safeParse(resolved.member?.value);
@@ -525,7 +532,6 @@ export function createWindowSessionStore(storage: AppStorage) {
           // A real reset removed the remote windows; only this tab's new edits
           // may add them back. Initial absent/malformed data is still replaceable.
           canonical ??= { tiled: true, active: null, windows: [] };
-          await attempt();
         }
       };
       // A refused save remains visible to its caller and never poisons the queue.
@@ -541,6 +547,10 @@ export type RestorableApp = Readonly<{
   surfaceId: string;
   roles: readonly string[];
 }>;
+
+/** Changes settle this long before a save; a failed save waits longer each time. */
+const saveDelay = (failures: number): number =>
+  failures === 0 ? 400 : Math.min(5_000 * 2 ** (failures - 1), 60_000);
 
 export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
   Readonly<{
@@ -782,8 +792,6 @@ export function useWindowSession<App extends RestorableApp>(
   const stored = restored ? null : pendingStored.current;
   const toSave = stored ? sessionWhileRestoring(session, stored) : session;
   const body = JSON.stringify(toSave);
-  const pending = useRef(toSave);
-  pending.current = toSave;
   const saved = useRef<string | null>(null);
   const hasWindows = toSave.windows.length > 0;
   useEffect(() => {
@@ -791,35 +799,56 @@ export function useWindowSession<App extends RestorableApp>(
     // The person opened something meanwhile: setup no longer waits on them.
     if (awaitingSetup && hasWindows) setAwaitingSetup(false);
   }, [awaitingGrove, awaitingSetup, hasWindows]);
-  useEffect(() => {
-    // A first launch still waiting for Grove has nothing to save yet, and
-    // must not spend the member's first launch on an empty session.
-    if ((awaitingGrove || awaitingSetup) && !hasWindows) return;
-    if (!loaded || interacting || saved.current === body) return;
-    const timer = setTimeout(() => {
-      saved.current = body;
-      void store
-        .save(pending.current, automaticSeed.current ?? undefined)
-        .catch((cause: unknown) => {
-          saved.current = null;
-          console.error("Open windows were not saved", cause);
+  // A first launch still waiting for Grove has nothing to save yet, and must
+  // not spend the member's first launch on an empty session.
+  const savable = loaded && (hasWindows || !(awaitingGrove || awaitingSetup));
+  const [failures, setFailures] = useState(0);
+  const save = () => {
+    if (!savable || saved.current === body) return;
+    saved.current = body;
+    store.save(toSave, automaticSeed.current ?? undefined).then(
+      () => {
+        setFailures(0);
+      },
+      (cause: unknown) => {
+        saved.current = null;
+        console.error("Open windows were not saved", cause);
+        // The next attempt follows by itself; say it once, not at every one.
+        if (failures === 0)
           latest.current.onError(
             failureMessage("Your open windows could not be saved", cause),
           );
-        });
-    }, 400);
+        setFailures(failures + 1);
+      },
+    );
+  };
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    if (!savable || interacting || saved.current === body) return;
+    const timer = setTimeout(() => {
+      saveNow.current();
+    }, saveDelay(failures));
     return () => {
       clearTimeout(timer);
     };
-  }, [
-    body,
-    interacting,
-    loaded,
-    store,
-    awaitingGrove,
-    awaitingSetup,
-    hasWindows,
-  ]);
+  }, [body, interacting, savable, failures]);
+  useEffect(() => {
+    // A closing or reloading tab runs no more timers. Capture runs before the
+    // host's own `pagehide` listener takes this desktop down.
+    const leaving = () => {
+      saveNow.current();
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") saveNow.current();
+    };
+    window.addEventListener("pagehide", leaving, { capture: true });
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", leaving, { capture: true });
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
   /** Where the next open of this window floats: the frame and floating are seeded. */
   const placeFloating = useCallback(
     (windowId: string, frame: WindowPlacement) => {

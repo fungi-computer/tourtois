@@ -1,5 +1,28 @@
 # @fungi.computer/tourtois
 
+## 0.48.29
+
+### Patch Changes
+
+- Changes since 0.48.28:
+
+  - fix(tourtois): keep the last window change when tabs compete or close
+  - fix(sites): keep who sees a Site, and its link, to people who may publish
+  - fix(keys): let only its owner or a Team admin end a Team key
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.6
+  - @fungi.computer/ear-tag@0.3.5
+  - @fungi.computer/parakeet@0.27.0
+  - @fungi.computer/session-wire@0.0.85
+  - @fungi.computer/sprite-zdog@0.3.7
+  - @fungi.computer/nacre@0.19.6
+  - @fungi.computer/caps@0.27.8
+
 ## 0.48.28
 
 ### Patch Changes
