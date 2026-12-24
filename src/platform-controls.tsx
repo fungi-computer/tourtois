@@ -96,7 +96,7 @@ export type PlatformControls = Readonly<{
   /** Team setup facts; pending defaults chat to floating and open. Finished preserves member choice. */
   setup?: WorkbenchSetupPort | undefined;
   openSettings: (location: SettingsLocation) => void;
-  /** Ask a trial Oyster to retry one starter App that failed to install. */
+  /** Ask the host to retry one App whose first setup failed. */
   retryInstall?: ((installationId: string) => Promise<void>) | undefined;
   registerDesktopSettings: (
     handler: WorkbenchDesktopSettings,

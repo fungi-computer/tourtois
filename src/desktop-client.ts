@@ -40,9 +40,16 @@ export type DesktopLayoutClient = Readonly<{
 export async function createDesktopLayoutClient({
   storage,
   methods,
+  unsaved = () => Promise.resolve(null),
 }: {
   storage: Pick<AppStorage, "watch">;
   methods: DesktopMethods;
+  /**
+   * The desktop when the host says that none was ever saved, or null. It
+   * answers the first read only: the backend resolves every later one, and
+   * the watch re-reads when something was saved meanwhile.
+   */
+  unsaved?: (() => Promise<DesktopSnapshot | null>) | undefined;
 }): Promise<DesktopLayoutClient> {
   // The watch opens while the first layout is read, and the desktop shows from
   // that read without waiting for it: the layout is the backend's, the watch
@@ -106,13 +113,16 @@ export async function createDesktopLayoutClient({
     const reading = (async () => {
       while (dirty && !isClosed() && !isRetired()) {
         dirty = false;
-        const layout = await methods
-          .call("layout.get", "{}")
-          .then((value) =>
-            decodeReply("The saved layout", () =>
-              desktopSnapshotSchema.parse(value),
-            ),
-          );
+        const first = snapshot === undefined ? await unsaved() : null;
+        const layout: DesktopSnapshot =
+          first ??
+          (await methods
+            .call("layout.get", "{}")
+            .then((value) =>
+              decodeReply("The saved layout", () =>
+                desktopSnapshotSchema.parse(value),
+              ),
+            ));
         if (isClosed() || isRetired()) return;
         snapshot = {
           ...layout,

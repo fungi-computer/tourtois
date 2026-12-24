@@ -1,5 +1,54 @@
 # @fungi.computer/tourtois
 
+## 0.49.0
+
+### Minor Changes
+
+- Changes since 0.48.29:
+
+  - perf(oyster): ask nothing from a hidden desktop and look for a new version
+    once a minute
+  - perf(tourtois): draw a never-saved desktop without waiting for its backend
+  - fix(hub): say a first setup is going, or failed, never outdated
+  - fix(computer): say that a full disk may keep files from being saved
+  - fix(tourtois): say who can spend a personal model key
+  - fix(computer): stop restarting a Computer after 23 hours
+  - feat(hub): let credit decide how many Computers run
+  - fix(browser): keep a browser open while its Team has credit
+  - fix(sites): say why the list could not load
+  - fix(sites): name a team-only site and ask before opening it up
+  - fix(apps): tighten empty views and controls
+  - fix(apps): clarify first setup and Team pages
+  - fix: compact saved-copy notices and space launcher choices
+  - fix(computer): end an old question about lost files once all is saved
+  - fix(tourtois): centre preparing tiles with shipped styles
+  - fix(computer): ask before every file an owner's stop would lose
+  - fix(computer): never report a failed save as saved
+  - fix(tourtois): centre preparing marks in phone launcher tiles
+  - fix(tourtois): leave the dialog's spacing to Caps
+  - perf(hub): show new desktops before the other apps finish
+  - fix(tourtois): say that Stop ends running commands when files are lost
+  - fix(tourtois): keep a long list of unsaved files short and readable
+  - fix(computers): show files that cannot be saved while they still exist
+  - fix(oyster): offer a restart without saving only after a refused restart
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/caps@0.27.9
+  - @fungi.computer/nacre@0.20.0
+  - @fungi.computer/parakeet@0.28.0
+  - @fungi.computer/puffball@0.27.0
+  - @fungi.computer/session-wire@0.0.86
+  - @fungi.computer/whistle@0.7.0
+
 ## 0.48.29
 
 ### Patch Changes

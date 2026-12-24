@@ -16,6 +16,8 @@ import {
   computerSizeOrder,
   computerSizeResourcesText,
   type ComputerCreditNeed,
+  computerUnsavedFilesSchema,
+  type ComputerUnsavedFiles,
 } from "@fungi.computer/agar/computer-contracts";
 import { optimisticMutation } from "@fungi.computer/agar/query";
 import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
@@ -31,7 +33,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@fungi.computer/caps/components/dialog";
+import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { Status } from "@fungi.computer/caps/components/status";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
@@ -84,6 +88,103 @@ export type ComputerCreateInput = Readonly<{
 /** One owner-fleet page returned by the public Computer controls port. */
 export type ComputerPage = z.output<typeof teamComputerDirectorySchema>;
 
+/** Only after a refusal, and only when the person confirms that loss. */
+export type RestartOptions = Readonly<{
+  /** After `unsaved`: lose every change since the last save. */
+  withoutSaving?: true;
+  /** After `loses-files`: its confirmation, for exactly those files. */
+  losingFiles?: string;
+  /** After a `repeated` one: and anything else that cannot be saved. */
+  losingOthers?: true;
+}>;
+/** Restart or Stop needs the person's word first; the Computer still runs. */
+export type RestartRefusal =
+  /** `lastSavedAt` is null when no save of this Computer is recorded. */
+  | Readonly<{ kind: "unsaved"; lastSavedAt: number | null }>
+  /** Everything else is saved; these files cannot be. */
+  | Readonly<{
+      kind: "loses-files";
+      unsavedFiles: ComputerUnsavedFiles;
+      confirmation: string;
+      /** The list changed after it was confirmed, so it may never hold still. */
+      repeated: boolean;
+    }>;
+export type RestartOutcome = Readonly<{ kind: "requested" }> | RestartRefusal;
+const restartRefusal = z.discriminatedUnion("error", [
+  z.looseObject({
+    error: z.literal("save_failed"),
+    lastSavedAt: z.number().int().nullable(),
+  }),
+  z.looseObject({
+    error: z.literal("unsaved_files"),
+    unsavedFiles: computerUnsavedFilesSchema,
+    confirmation: z.string().min(1),
+    repeated: z.boolean(),
+  }),
+]);
+/** Read a host's Restart answer; the caller still checks any other failure. */
+export async function restartOutcome(
+  response: Response,
+): Promise<RestartOutcome> {
+  if (response.status !== 503 && response.status !== 409)
+    return { kind: "requested" };
+  const refused = restartRefusal.safeParse(await response.clone().json());
+  if (!refused.success) return { kind: "requested" };
+  return refused.data.error === "save_failed"
+    ? { kind: "unsaved", lastSavedAt: refused.data.lastSavedAt }
+    : {
+        kind: "loses-files",
+        unsavedFiles: refused.data.unsavedFiles,
+        confirmation: refused.data.confirmation,
+        repeated: refused.data.repeated,
+      };
+}
+
+/** The owner's answer to a Stop refused for files that cannot be saved. */
+export type StopAgreement = Readonly<{
+  runtimeId: string;
+  losingFiles: string;
+  losingOthers?: true;
+}>;
+const stopRefusal = z.looseObject({
+  error: z.literal("unsaved_files"),
+  runtimeId: z.string().min(1),
+  unsavedFiles: computerUnsavedFilesSchema,
+  confirmation: z.string().min(1),
+  repeated: z.boolean(),
+});
+/** Stop is refused only for files its save left behind. */
+export type StopOutcome =
+  | Readonly<{ kind: "stopped" }>
+  | (Extract<RestartRefusal, { kind: "loses-files" }> &
+      Readonly<{ runtimeId: string }>);
+/** Read a host's Stop answer; null leaves any other refusal to the caller. */
+export async function stopOutcome(
+  response: Response,
+): Promise<StopOutcome | null> {
+  if (response.ok) return { kind: "stopped" };
+  if (response.status !== 409) return null;
+  const body = await response.clone().text();
+  if (body === "") return null;
+  const refused = stopRefusal.safeParse(JSON.parse(body));
+  if (!refused.success) return null;
+  const { runtimeId, unsavedFiles, confirmation, repeated } = refused.data;
+  return {
+    kind: "loses-files",
+    runtimeId,
+    unsavedFiles,
+    confirmation,
+    repeated,
+  };
+}
+/** Stop's query: empty, or the owner's answer. */
+export const stopQuery = (agreed: StopAgreement | undefined) =>
+  agreed === undefined
+    ? ""
+    : `?${new URLSearchParams(
+        Object.entries(agreed).map(([key, value]) => [key, String(value)]),
+      ).toString()}`;
+
 /** Host-supplied owner controls over the existing fleet, not a second inventory. */
 export type OysterComputersPort = Readonly<{
   list(offset: number): Promise<ComputerPage>;
@@ -100,8 +201,13 @@ export type OysterComputersPort = Readonly<{
    * Hosts whose owner may stop a running Computer supply this. Durable
    * workspace files are kept; the next start brings them back.
    */
-  stop?(computerId: string): Promise<void>;
-  restart?(computerId: string, runtimeId: string): Promise<void>;
+  stop?(computerId: string, agreed?: StopAgreement): Promise<StopOutcome>;
+  /** Saves first. A refusal means something would be lost; it still runs. */
+  restart?(
+    computerId: string,
+    runtimeId: string,
+    options?: RestartOptions,
+  ): Promise<RestartOutcome>;
   /** Hosts that can stop a Computer also read whether it is running. */
   state?(computerId: string): Promise<ComputerRunReading>;
   internetAccess(computerId: string): Promise<boolean>;
@@ -128,6 +234,8 @@ export type ComputerRunReading = Readonly<{
   runtimeId?: string | undefined;
   unresponsive?: boolean | undefined;
   reason?: string | undefined;
+  /** Files not saved: at risk while it runs, gone once it sleeps. */
+  unsavedFiles?: ComputerUnsavedFiles | undefined;
   /** For a queued start: its place in the host's queue, 1 being the next. */
   position?: number | undefined;
 }>;
@@ -136,6 +244,7 @@ const computerRunStateSchema = z.object({
   unresponsive: z.boolean().optional(),
   state: z.enum(["running", "sleeping", "starting", "queued", "start_failed"]),
   reason: z.string().min(1).max(1_024).optional(),
+  unsavedFiles: computerUnsavedFilesSchema.optional(),
   position: z.number().int().positive().optional(),
 });
 
@@ -143,7 +252,7 @@ const computerRunStateSchema = z.object({
 export type ComputerSwitchSetting = "internet-access" | "keep-awake";
 const missingRuntime = z.strictObject({ error: z.literal("no_runtime") });
 const switchUnavailable = z.strictObject({ error: z.literal("unavailable") });
-/** The Team already runs its limit of Computers; `reason` says what lifts it. */
+/** Credit does not cover one more running Computer; `reason` says what helps. */
 const capacityRefusal = z.looseObject({
   error: z.literal("capacity"),
   reason: z.string().min(1).max(1_024),
@@ -154,6 +263,17 @@ const capacityRefusal = z.looseObject({
  * own machine has no sleep or egress policy). Unlike a failed check, there
  * is nothing to retry, so Settings draws no row for it.
  */
+/** The Team's credit does not cover a start; `billingUrl` is where to add some. */
+export class ComputerCreditRefused extends Error {
+  constructor(
+    message: string,
+    readonly billingUrl: string,
+  ) {
+    super(message);
+    this.name = "ComputerCreditRefused";
+  }
+}
+
 export class SwitchUnavailable extends Error {
   constructor() {
     super("This Computer does not have that setting.");
@@ -162,14 +282,22 @@ export class SwitchUnavailable extends Error {
 }
 const computerSwitchSchema = z.strictObject({ enabled: z.boolean() });
 
-async function request(url: URL, init?: RequestInit): Promise<Response> {
-  const response = await fetch(url, {
+function send(url: URL, init?: RequestInit): Promise<Response> {
+  return fetch(url, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
   });
+}
+
+async function request(url: URL, init?: RequestInit): Promise<Response> {
+  return await checked(await send(url, init));
+}
+
+/** The response, or the host's refusal as the failure a person reads. */
+async function checked(response: Response): Promise<Response> {
   if (
     response.status === 503 &&
     missingRuntime.safeParse(await response.clone().json()).success
@@ -188,7 +316,7 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
     switchUnavailable.safeParse(await response.clone().json()).success
   )
     throw new SwitchUnavailable();
-  if (response.status === 429) {
+  if (response.status === 402) {
     const refused = capacityRefusal.safeParse(await response.clone().json());
     if (refused.success)
       throw new AppError(refused.data.reason, {
@@ -252,26 +380,38 @@ export function createOysterComputersPort(origin: URL): OysterComputersPort {
       );
       await response.json();
     },
-    restart: async (computerId, runtimeId) => {
-      const response = await read(
-        `/api/computers/${encodeURIComponent(computerId)}/start`,
+    restart: async (computerId, runtimeId, options = {}) => {
+      const response = await send(
+        new URL(
+          `/api/computers/${encodeURIComponent(computerId)}/start`,
+          origin,
+        ),
         {
           method: "POST",
           body: JSON.stringify({
             operation: "restart",
             runtimeId,
             confirmUnsavedFileLoss: true,
+            ...options,
           }),
         },
       );
-      await response.json();
+      const outcome = await restartOutcome(response);
+      if (outcome.kind === "requested") await (await checked(response)).json();
+      return outcome;
     },
-    stop: async (computerId) => {
-      const response = await read(
-        `/api/computers/${encodeURIComponent(computerId)}/stop`,
+    stop: async (computerId, agreed) => {
+      const response = await send(
+        new URL(
+          `/api/computers/${encodeURIComponent(computerId)}/stop${stopQuery(agreed)}`,
+          origin,
+        ),
         { method: "POST" },
       );
-      await response.json();
+      const outcome = await stopOutcome(response);
+      if (outcome !== null) return outcome;
+      await checked(response);
+      return { kind: "stopped" };
     },
     state: async (computerId) => {
       const response = await read(
@@ -508,7 +648,7 @@ const stateDisplay = {
   start_failed: { label: "Start failed", tone: "error" },
 } as const;
 
-/** The runtime state of one Computer; polled while it is changing. */
+/** The runtime state of one Computer; polled while it runs or is changing. */
 function useComputerRunState(
   teamId: string,
   computer: TeamComputer,
@@ -529,7 +669,9 @@ function useComputerRunState(
       query.state.data?.state === "starting" ||
       query.state.data?.state === "queued"
         ? 2000
-        : false,
+        : query.state.data?.state === "running"
+          ? 10_000
+          : false,
   });
 }
 
@@ -614,6 +756,189 @@ function ComputerQueueNotice({
   );
 }
 
+/** What the person can still do about files this Computer failed to store. */
+const fullDiskHint =
+  "Its disk may be full: delete files you don't need there, or copy out what you need.";
+
+function failedFilesText({ total }: ComputerUnsavedFiles): string {
+  const [them, lost] =
+    total === 1
+      ? ["it", "this file is lost"]
+      : ["them", "these files are lost"];
+  return `This Computer couldn't save ${them}, so it stays on for now. ${fullDiskHint} When it ends, ${lost}.`;
+}
+
+/** Files only their size, kind or a conflict keeps out: they end with the Computer, asleep too. */
+const skippedFilesText = (count: number) =>
+  `${count === 1 ? "It" : "They"} will be lost when this Computer stops or goes to sleep. Files of 2 GiB or more, files it can't read, and files changed in two places at once are not saved.`;
+
+/** Where the files stand: still on the Computer, or lost when it stopped. */
+const unsavedFilesHeading = (count: number, lost: boolean) => {
+  const files = count === 1 ? "1 file" : `${String(count)} files`;
+  if (lost)
+    return `${files} could not be saved and ${count === 1 ? "is" : "are"} gone`;
+  return `${files} can't be saved`;
+};
+
+/**
+ * One path on one line. A narrow one gives up its outer folders first, then the
+ * file's own folder, and its name last; a press shows all of it.
+ */
+function UnsavedFilePath({ path }: { path: string }) {
+  const [whole, setWhole] = useState(false);
+  const name = path.lastIndexOf("/");
+  const folder = Math.max(0, path.lastIndexOf("/", name - 1));
+  return (
+    <li>
+      <button
+        type="button"
+        className="tourtois-unsaved-path"
+        title={path}
+        aria-expanded={whole}
+        onClick={() => {
+          setWhole(!whole);
+        }}
+      >
+        <span>{path.slice(0, folder)}</span>
+        <span>
+          <span>{path.slice(folder, name)}</span>
+          <span>{path.slice(name)}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Every name a Computer reported, and how many more there are. */
+function UnsavedFileNames({ files }: { files: ComputerUnsavedFiles }) {
+  const more = files.total - files.paths.length;
+  const rows = files.paths.length + (more > 0 ? 1 : 0);
+  return (
+    <ScrollArea
+      className="tourtois-unsaved-files"
+      style={{ blockSize: `${String(Math.min(rows, 6) * 1.5)}rem` }}
+    >
+      <ul
+        aria-label="Files that are not saved"
+        className="tourtois-unsaved-paths"
+      >
+        {files.paths.map((path) => (
+          <UnsavedFilePath key={path} path={path} />
+        ))}
+        {more > 0 ? <li>{`and ${String(more)} more`}</li> : null}
+      </ul>
+    </ScrollArea>
+  );
+}
+
+/** How many paths a Computer's own row shows before its list opens apart. */
+const SHOWN_UNSAVED_PATHS = 3;
+
+/** The first few paths, and a quiet button to the rest. */
+function UnsavedFilesPreview({
+  files,
+  heading,
+}: {
+  files: ComputerUnsavedFiles;
+  heading: string;
+}) {
+  return (
+    <>
+      <ul
+        aria-label="Files that are not saved"
+        className="tourtois-unsaved-paths"
+      >
+        {files.paths.slice(0, SHOWN_UNSAVED_PATHS).map((path) => (
+          <UnsavedFilePath key={path} path={path} />
+        ))}
+      </ul>
+      {files.total > SHOWN_UNSAVED_PATHS ? (
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="tourtois-unsaved-all"
+              />
+            }
+          >
+            {`Show all ${String(files.total)}`}
+          </DialogTrigger>
+          <DialogContent forceBackdrop>
+            <DialogTitle>{heading}</DialogTitle>
+            <UnsavedFileNames files={files} />
+            <DialogFooter>
+              <DialogClose render={<Button variant="ghost" />}>
+                Close
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The files a Computer could not save. While it runs they can still be copied
+ * out or made smaller; once it stopped they are gone.
+ */
+export function ComputerUnsavedFilesNotice({
+  files,
+  lost,
+}: {
+  files: ComputerUnsavedFiles;
+  lost: boolean;
+}) {
+  const heading = unsavedFilesHeading(files.total, lost);
+  return (
+    <div className="tourtois-unsaved-notice" data-unsaved-files>
+      <Status
+        role="status"
+        size="compact"
+        tone={lost ? "error" : "warning"}
+        label={heading}
+      />
+      {lost ? null : (
+        <p className="m-0 text-xs text-(--stipe-fg-muted)">
+          {files.failed === undefined
+            ? skippedFilesText(files.total)
+            : failedFilesText(files)}
+        </p>
+      )}
+      <UnsavedFilesPreview files={files} heading={heading} />
+    </div>
+  );
+}
+
+function ComputerUnsaved({
+  teamId,
+  computer,
+  port,
+}: {
+  teamId: string;
+  computer: TeamComputer;
+  port: OysterComputersPort;
+}) {
+  const run = useComputerRunState(teamId, computer, port).data;
+  if (run?.unsavedFiles === undefined) return null;
+  return (
+    <ComputerUnsavedFilesNotice
+      files={run.unsavedFiles}
+      lost={run.state !== "running"}
+    />
+  );
+}
+
+/** Stop and Restart say the same of the files they would lose. */
+const losesFiles = ({ total, failed }: ComputerUnsavedFiles) => ({
+  files: total === 1 ? "1 file" : `${String(total)} files`,
+  // Making a file smaller helps only one that is too large.
+  body: (when: string) =>
+    `${total === 1 ? "This file can't be saved and will be" : "These files can't be saved and will be"} gone${when}. An earlier saved version may come back. ${failed === undefined ? "Copy out or shrink what you need first." : "Copy out what you need first."}`,
+});
+
 /**
  * A frozen guest needs explicit confirmation before its runtime is discarded.
  * Capture its ID when opening the dialog so a refresh cannot retarget it.
@@ -657,13 +982,11 @@ export function ComputerStopButton({
       >
         <DialogContent forceBackdrop initialFocus={cancel}>
           <DialogHeader>
-            <DialogTitle>
-              {subject} {name}?
-            </DialogTitle>
+            <DialogTitle>{`${subject} ${name}?`}</DialogTitle>
             <DialogDescription>
               {confirmation?.runtimeId
                 ? computerRestartConfirmationText
-                : "Running commands end; files are kept."}
+                : "It saves its files first, and asks you before any are lost. Running commands end."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -689,6 +1012,163 @@ export function ComputerStopButton({
   );
 }
 
+/** A refused Restart or Stop, waiting for the person to keep or lose what is not saved. */
+export type RefusedAction = Readonly<{
+  computerId: string;
+  name: string;
+  runtimeId: string;
+  /** What was refused, and what a press on the question tries again. */
+  action: "restart" | "stop";
+  refusal: RestartRefusal;
+}>;
+
+/** The question a refusal asks, or null when the Computer did as it was told. */
+export function refusedAction(
+  computerId: string,
+  name: string,
+  result: RestartOutcome | StopOutcome | null,
+  asked: Readonly<{ runtimeId?: string | undefined }>,
+): RefusedAction | null {
+  if (
+    result === null ||
+    result.kind === "requested" ||
+    result.kind === "stopped"
+  )
+    return null;
+  if ("runtimeId" in result)
+    return {
+      computerId,
+      name,
+      runtimeId: result.runtimeId,
+      action: "stop",
+      refusal: result,
+    };
+  return asked.runtimeId === undefined
+    ? null
+    : {
+        computerId,
+        name,
+        runtimeId: asked.runtimeId,
+        action: "restart",
+        refusal: result,
+      };
+}
+
+/** What a press on that question sends: the same action, with the answer. */
+export const losingAnswer = (
+  { action, runtimeId }: RefusedAction,
+  options: RestartOptions,
+):
+  | Readonly<{ kind: "stop"; agreed: StopAgreement }>
+  | Readonly<{
+      kind: "restart";
+      runtimeId: string;
+      options: RestartOptions;
+    }> =>
+  action === "stop"
+    ? {
+        kind: "stop",
+        agreed: { runtimeId, losingFiles: "", ...options },
+      }
+    : { kind: "restart", runtimeId, options };
+
+const savedTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** What the person reads, and what their press sends back, for each refusal. */
+function refusedQuestion({ name, action, refusal }: RefusedAction) {
+  if (refusal.kind === "loses-files") {
+    const { files, body } = losesFiles(refusal.unsavedFiles);
+    const options = { losingFiles: refusal.confirmation };
+    const [verb, when] =
+      action === "stop"
+        ? ["Stop", " after it stops"]
+        : ["Restart", " after the restart"];
+    if (refusal.repeated)
+      return {
+        title: `${verb} ${name} and lose files?`,
+        body: `The files that can't be saved keep changing. This is the newest list, and more may be gone${when}. An earlier saved version may come back. Copy out what you need first.`,
+        action: `${verb} and lose ${
+          refusal.unsavedFiles.total === 1 ? "this file" : "these files"
+        }, and anything else that can't be saved`,
+        options: { ...options, losingOthers: true as const },
+      };
+    // The server refuses only after a save that took all the other files.
+    const saved = "Everything else is saved.";
+    return {
+      title: `${verb} ${name} and lose ${files}?`,
+      body: `${saved} ${body(when)}`,
+      action: `${verb} and lose ${files}`,
+      options,
+    };
+  }
+  return {
+    title: `Restart ${name} without saving?`,
+    body: `${name} is still running because its files could not be saved. If you restart it now, ${
+      refusal.lastSavedAt === null
+        ? "you may lose every file change made since it started: no save is recorded."
+        : `every file change since the last save, ${savedTime.format(refusal.lastSavedAt)}, will be lost.`
+    }`,
+    action: "Restart without saving",
+    options: { withoutSaving: true as const },
+  };
+}
+
+/**
+ * Asked only after a Restart or Stop was refused because something would be lost. Keep
+ * running has the focus; losing files takes its own press.
+ */
+export function ComputerRefusedDialog({
+  refused,
+  busy,
+  onKeep,
+  onLose,
+}: {
+  refused: RefusedAction | null;
+  busy: boolean;
+  onKeep: () => void;
+  onLose: (refused: RefusedAction, options: RestartOptions) => void;
+}) {
+  const keep = useRef<HTMLButtonElement>(null);
+  const question = refused === null ? null : refusedQuestion(refused);
+  return (
+    <Dialog
+      open={refused !== null}
+      onOpenChange={(next) => {
+        if (!next) onKeep();
+      }}
+    >
+      {refused === null || question === null ? null : (
+        <DialogContent forceBackdrop initialFocus={keep}>
+          <DialogHeader>
+            <DialogTitle>{question.title}</DialogTitle>
+            <DialogDescription>{question.body}</DialogDescription>
+          </DialogHeader>
+          {refused.refusal.kind === "loses-files" ? (
+            <UnsavedFileNames files={refused.refusal.unsavedFiles} />
+          ) : null}
+          <DialogFooter className="tourtois-refused-actions">
+            <DialogClose ref={keep} render={<Button variant="ghost" />}>
+              Keep running
+            </DialogClose>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                onLose(refused, question.options);
+              }}
+            >
+              {question.action}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
 function ComputerLifecycleKeys({
   teamId,
   computer,
@@ -697,6 +1177,7 @@ function ComputerLifecycleKeys({
   busy,
   onStart,
   onStop,
+  onCancel,
   onRestart,
 }: {
   teamId: string;
@@ -706,6 +1187,7 @@ function ComputerLifecycleKeys({
   busy: boolean;
   onStart: () => void;
   onStop: () => void;
+  onCancel: () => void;
   onRestart: (runtimeId: string) => void;
 }) {
   const run = useComputerRunState(teamId, computer, port);
@@ -727,6 +1209,17 @@ function ComputerLifecycleKeys({
       />
     );
   }
+  // A start that waits for a free server costs nothing and can be taken back.
+  if (canStop && run.data?.state === "queued")
+    return (
+      <KeycapButton
+        density="compact"
+        label="Cancel"
+        aria-label={`Cancel starting ${computer.name}`}
+        disabled={disabled || busy}
+        onClick={onCancel}
+      />
+    );
   return (
     <KeycapButton
       density="compact"
@@ -746,8 +1239,14 @@ function ComputerLifecycleKeys({
 
 type Action =
   | Readonly<{ kind: "create" } & ComputerCreateInput>
-  | Readonly<{ kind: "restart"; computerId: string; runtimeId: string }>
-  | Readonly<{ kind: "start" | "stop" | "select"; computerId: string }>;
+  | Readonly<{
+      kind: "restart";
+      computerId: string;
+      runtimeId: string;
+      options?: RestartOptions;
+    }>
+  | Readonly<{ kind: "stop"; computerId: string; agreed?: StopAgreement }>
+  | Readonly<{ kind: "start" | "cancel" | "select"; computerId: string }>;
 
 /** Owner Settings over the host's existing inventory and optional default. */
 export function OysterComputers({
@@ -761,6 +1260,7 @@ export function OysterComputers({
 }) {
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
+  const [unsaved, setUnsaved] = useState<RefusedAction | null>(null);
   const intent = useRef<Extract<Action, { kind: "create" }> | null>(null);
   const inventoryKey = tourtoisQueryKeys.oysterComputers(teamId);
   const selectionKey = tourtoisQueryKeys.oysterSelectedComputer(teamId);
@@ -786,34 +1286,44 @@ export function OysterComputers({
         : port.egressPolicy(),
   });
   const action = useMutation({
-    mutationFn: async (input: Action) => {
+    mutationFn: async (
+      input: Action,
+    ): Promise<RestartOutcome | StopOutcome | null> => {
       switch (input.kind) {
         case "create":
           await port.create(input);
-          return;
+          return null;
         case "start":
           await port.start(input.computerId);
-          return;
+          return null;
         case "restart":
           if (!port.restart)
             throw new Error("This host cannot restart a Computer");
-          await port.restart(input.computerId, input.runtimeId);
-          return;
+          return await port.restart(
+            input.computerId,
+            input.runtimeId,
+            input.options ?? {},
+          );
         case "stop":
+        case "cancel":
           if (port.stop === undefined)
             throw new Error("This host cannot stop a Computer");
-          await port.stop(input.computerId);
-          return;
+          return await port.stop(
+            input.computerId,
+            input.kind === "stop" ? input.agreed : undefined,
+          );
         case "select":
           if (selection === undefined)
             throw new Error("This host has no default Computer");
           await selection.select(input.computerId);
+          return null;
       }
     },
     onError: (cause, input) => {
       if (
         input.kind === "restart" ||
         input.kind === "stop" ||
+        input.kind === "cancel" ||
         input.kind === "start"
       )
         void client.invalidateQueries({
@@ -833,11 +1343,21 @@ export function OysterComputers({
       )
         message =
           input.kind === "restart"
-            ? "Restart failed because the Computer stopped responding. Try Restart again. Restarting loses unsaved files."
-            : "The Computer stopped responding. Use Restart. Restarting loses unsaved files.";
-      toast.error(message, { toasterId: WORKBENCH_NOTICES });
+            ? "Restart failed because the Computer stopped responding. Try Restart again."
+            : "The Computer stopped responding. Use Restart.";
+      if (cause instanceof ComputerCreditRefused)
+        toast.error(message, {
+          toasterId: WORKBENCH_NOTICES,
+          action: {
+            label: "Add credit",
+            onClick: () => {
+              globalThis.location.assign(cause.billingUrl);
+            },
+          },
+        });
+      else toast.error(message, { toasterId: WORKBENCH_NOTICES });
     },
-    onSuccess: async (_result, input) => {
+    onSuccess: async (result, input) => {
       if (input.kind === "create") {
         intent.current = null;
         setOffset(0);
@@ -847,14 +1367,23 @@ export function OysterComputers({
           inventory.data?.computers.find(
             (row) => row.computerId === input.computerId,
           )?.name ?? "The Computer";
+        const refused = refusedAction(input.computerId, name, result, {
+          runtimeId: input.kind === "restart" ? input.runtimeId : undefined,
+        });
+        if (refused !== null) {
+          setUnsaved(refused);
+          return;
+        }
         toast.success(
           input.kind === "start"
             ? `Starting ${name}…`
             : input.kind === "restart"
               ? `Restart requested for ${name}.`
-              : input.kind === "stop"
-                ? `${name} stopped. Your files are kept.`
-                : `${name} is now the default for new Apps.`,
+              : input.kind === "cancel"
+                ? `${name} no longer waits to start.`
+                : input.kind === "stop"
+                  ? `${name} stopped.`
+                  : `${name} is now the default for new Apps.`,
           { toasterId: WORKBENCH_NOTICES },
         );
         await client.invalidateQueries({
@@ -934,6 +1463,20 @@ export function OysterComputers({
   return (
     <section className="tourtois-settings-stack" aria-label="Computers">
       <SectionHeading>Computers</SectionHeading>
+      <ComputerRefusedDialog
+        refused={unsaved}
+        busy={action.isPending}
+        onKeep={() => {
+          setUnsaved(null);
+        }}
+        onLose={(refused, options) => {
+          setUnsaved(null);
+          action.mutate({
+            ...losingAnswer(refused, options),
+            computerId: refused.computerId,
+          });
+        }}
+      />
       <p className="tourtois-settings-lede">
         {selection === undefined
           ? "Manage your Team's Computers."
@@ -1031,6 +1574,12 @@ export function OysterComputers({
                         runtimeId,
                       });
                     }}
+                    onCancel={() => {
+                      action.mutate({
+                        kind: "cancel",
+                        computerId: computer.computerId,
+                      });
+                    }}
                     onStop={() => {
                       action.mutate({
                         kind: "stop",
@@ -1067,6 +1616,7 @@ export function OysterComputers({
               computer={computer}
               port={port}
             />
+            <ComputerUnsaved teamId={teamId} computer={computer} port={port} />
             <DataList
               density="compact"
               aria-label={`${computer.name} settings`}

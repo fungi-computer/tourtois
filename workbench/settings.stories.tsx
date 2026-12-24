@@ -1010,8 +1010,7 @@ export const Sites = settings({ category: "sites" }, "full", {
           traffic: {
             day: "2026-12-01",
             requests: 2,
-            dailyLimit: 1000,
-            limited: false,
+            dailyLimitWithoutCredit: 1000,
             resetsAt: "2026-12-02T00:00:00Z",
           },
         })),

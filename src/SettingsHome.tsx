@@ -32,6 +32,7 @@ function AvatarOverview({
   return (
     <DataRow className="p-0">
       <ActionRow
+        density="compact"
         aria-label="Avatar"
         icon={
           <OwnSprite
@@ -40,7 +41,7 @@ function AvatarOverview({
           />
         }
         label="Avatar"
-        description="Your character, colours and drawing style."
+        title="Your character, colours and drawing style."
         trailing={
           <OverviewValue>
             {renderStyleLabels[sprite.avatar.renderStyle]}
@@ -79,9 +80,10 @@ export function SettingsHome({
         {offers("channels") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Website assistant"
               label="Website assistant"
-              description="Set up chat on your WordPress site."
+              title="Set up chat on your WordPress site."
               icon={<Sigil name="internet" />}
               onClick={() => {
                 onNavigate({ category: "channels" });
@@ -92,9 +94,10 @@ export function SettingsHome({
         {offers("selling") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Selling"
               label="Selling"
-              description="Sell Apps on the Bazaar."
+              title="Sell Apps on the Bazaar."
               icon={<Sigil name="sell" />}
               onClick={() => {
                 onNavigate({ category: "selling", appId: null });
@@ -106,10 +109,11 @@ export function SettingsHome({
         {offers("defaults") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Default Apps"
               icon={<Sigil name="installApps" />}
               label="Default Apps"
-              description="Apps for everyday tasks."
+              title="Apps for everyday tasks."
               trailing={
                 summary.defaultAppCount === null ? null : (
                   <OverviewValue>
@@ -127,10 +131,11 @@ export function SettingsHome({
         {team !== undefined ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Members and invites"
               icon={<Sigil name="members" />}
               label="Members and invites"
-              description="People and invitations."
+              title="People and invitations."
               onClick={team.openMembers}
             />
           </DataRow>
@@ -149,10 +154,11 @@ export function SettingsHome({
         {offers("connectors") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Connectors"
               icon={<Sigil name="read" />}
               label="Connectors"
-              description="What Agents can reach."
+              title="What Agents can reach."
               onClick={() => {
                 onNavigate({
                   category: "connectors",
@@ -165,10 +171,11 @@ export function SettingsHome({
         {offers("vault") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Vault"
               icon={<Sigil name="restricted" />}
               label="Vault"
-              description="Model keys and credentials, write-only."
+              title="Model keys and credentials, write-only."
               onClick={() => {
                 onNavigate({ category: "vault", target: "all" });
               }}
@@ -178,10 +185,11 @@ export function SettingsHome({
         {offers("computers") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="Computers"
               icon={<Sigil name="internet" />}
               label="Computers"
-              description="Each Computer’s outside access."
+              title="Each Computer’s outside access."
               trailing={
                 summary.computerCount === null ? null : (
                   <OverviewValue>
@@ -201,10 +209,11 @@ export function SettingsHome({
         {offers("apps") ? (
           <DataRow className="p-0">
             <ActionRow
+              density="compact"
               aria-label="App permissions"
               icon={<Sigil name="restricted" />}
               label="App permissions"
-              description="Choose an App to review."
+              title="Choose an App to review."
               trailing={
                 summary.appCount === null ? null : (
                   <OverviewValue>
@@ -233,6 +242,7 @@ export function SettingsHome({
           <DataList density="compact" aria-label="Team closure">
             <DataRow className="p-0">
               <ActionRow
+                density="compact"
                 aria-label="Close Team"
                 icon={<Sigil name="restricted" />}
                 label="Close Team"

@@ -108,7 +108,7 @@ export function Connections({
           port.hostAdd ? (
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<Button variant="secondary" size="sm" />}
+                render={<Button variant="primary" size="sm" />}
               >
                 Add connector
               </DropdownMenuTrigger>
@@ -135,7 +135,7 @@ export function Connections({
             </DropdownMenu>
           ) : (
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
               onClick={() => {
                 setAdding(true);

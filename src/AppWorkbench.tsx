@@ -31,14 +31,18 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { addressKey } from "@fungi.computer/nacre/app-directory";
+import {
+  addressKey,
+  projectAppCatalog,
+} from "@fungi.computer/nacre/app-directory";
 import {
   type AppWindowReconciliationAction,
   reconcileAppDirectory,
   reconcileAppWindowFromDirectory,
 } from "./app-directory-reconciliation.js";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
-import { useAppDirectory } from "./app-directory.js";
+import { appDirectoryQueryOptions, useAppDirectory } from "./app-directory.js";
+import { unsavedDesktop } from "./desktop-resolve.js";
 import { AppIcon } from "./app-icon.js";
 import { tileGap } from "./tile-gap.js";
 import {
@@ -630,6 +634,34 @@ export function AppWorkbench({
     needsUpdate,
     roles: directoryRoles,
   } = useAppDirectory(teamId, directoryReader);
+  // A new Team has no saved desktop, and the directory says so. Its first
+  // desktop is then drawn from the directory alone, without waiting for
+  // Tourtois's backend to start. Once per page: a later desktop may be saved.
+  const firstDesktop = useRef(true);
+  // The Desktop reopens when this callback changes, so a new reader does not.
+  const firstReader = useRef(directoryReader);
+  const readUnsavedDesktop = useCallback(async () => {
+    if (!firstDesktop.current) return null;
+    firstDesktop.current = false;
+    const directory = await queryClient
+      .query({
+        ...appDirectoryQueryOptions(teamId, firstReader.current),
+        staleTime: "static",
+      })
+      .catch((cause: unknown) => {
+        // The directory query shows its own failure and offers Retry.
+        console.info("The desktop is read without the App directory", cause);
+        return null;
+      });
+    const stored = directory?.shellStorage;
+    if (
+      directory === null ||
+      stored === undefined ||
+      stored.savedKeys.includes("desktop")
+    )
+      return null;
+    return unsavedDesktop(projectAppCatalog(directory), stored.canWriteTeam);
+  }, [queryClient, teamId]);
   const refetchApps = appsQuery.refetch;
   useEffect(
     () =>
@@ -1240,6 +1272,7 @@ export function AppWorkbench({
             }}
             storage={desktopStorage}
             methods={desktopMethods}
+            unsaved={readUnsavedDesktop}
             transport={gills}
             onRetryApps={() => {
               void appsQuery.refetch();

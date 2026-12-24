@@ -164,6 +164,88 @@
   height: 16px;
 }
 
+/* Files a Computer could not save. Every line is one 1.5rem row, so a list of
+   whole rows never ends in half of one. */
+.tourtois-unsaved-files > .caps-scroll-viewport {
+  scroll-snap-type: y mandatory;
+}
+.tourtois-unsaved-paths {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5rem;
+  text-align: start;
+  list-style: none;
+}
+.tourtois-unsaved-paths > li {
+  scroll-snap-align: start;
+}
+/* A long path is cut in its outer folders, so the file's name stays readable. */
+.tourtois-unsaved-path {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-family: var(--font-mono);
+  text-align: start;
+  cursor: pointer;
+}
+.tourtois-unsaved-path span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.tourtois-unsaved-path span:last-child {
+  display: flex;
+  flex: none;
+  max-width: 100%;
+}
+.tourtois-unsaved-path span > span:last-child {
+  display: block;
+}
+.tourtois-unsaved-path[aria-expanded="true"] {
+  display: block;
+}
+.tourtois-unsaved-path[aria-expanded="true"] span {
+  display: inline;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* "And anything else that can't be saved" outgrows one line on a phone. */
+.tourtois-refused-actions {
+  flex-wrap: wrap;
+}
+.tourtois-refused-actions > button {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--size);
+  padding-block: 0.5rem;
+  white-space: normal;
+}
+.tourtois-unsaved-notice {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-2xs);
+  min-width: 0;
+}
+.tourtois-unsaved-notice > .tourtois-unsaved-paths {
+  width: 100%;
+}
+.tourtois-unsaved-all {
+  /* Its label, not its unseen edge, lines up with the paths. */
+  margin-inline-start: -0.8125rem;
+}
+/* Under a Computer's name, the notice sits past the Sigil like its size. */
+.tourtois-computer > .tourtois-unsaved-notice {
+  padding-inline-start: calc(1rem + var(--spacing-xs));
+}
+
 .tourtois-team-name {
   min-width: 0;
   max-width: min(10rem, 28vw);
@@ -1246,6 +1328,9 @@
   pointer-events: auto;
 }
 
+.tourtois-launcher-preferences {
+  row-gap: var(--spacing-xs);
+}
 .tourtois-launcher-preference {
   grid-column: 1 / -1;
   display: grid;
