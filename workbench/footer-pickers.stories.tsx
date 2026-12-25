@@ -67,8 +67,8 @@ export const Pickers: Story = () => {
           {
             kind: "button",
             id: "navigation",
-            text: "Agents and conversations",
-            title: "Agents and conversations",
+            text: "Chats",
+            title: "Chats",
             icon: "folder",
           },
           ...(profile === "beside" && !closed

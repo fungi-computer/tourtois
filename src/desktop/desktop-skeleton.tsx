@@ -40,15 +40,16 @@ export function RowsSkeleton({ count = 3 }: { count?: number }) {
 
 const gap = 16;
 const rowHeight = 280;
-const defaultLauncherTiles = 5;
+/** A new Team's Launcher: its default Apps and All Apps. */
+const defaultLauncherTiles = 8;
 
 /**
  * The canonical default arrangement of a fresh Team: the Launcher beside the
  * Inbox on desktop, stacked on a phone.
  */
 export function defaultLayoutSnapshot(phone: boolean): LayoutSnapshot {
-  // The phone Launcher uses two compact rows. Match the slow desktop read story.
-  const defaultLauncherHeight = phone ? 296 : 426;
+  // Two rows of keys on a desktop, three compact ones on a phone.
+  const defaultLauncherHeight = phone ? 361 : 352;
   if (phone)
     return {
       version: 1,
@@ -158,18 +159,31 @@ function SkeletonTile({
       data-skeleton-tile={tile.id}
       style={placement}
     >
-      <div className="tourtois-gill-skeleton">
-        <div className="tourtois-gill-skeleton-header">
-          <Skeleton className="tourtois-skeleton-title" />
-        </div>
-        {tile.kind === "launcher" ? (
-          <LauncherTilesSkeleton count={tile.count} />
-        ) : tile.kind === "rows" ? (
-          <RowsSkeleton />
-        ) : (
-          <Skeleton className="tourtois-skeleton-fill" />
-        )}
+      <GillSkeleton kind={tile.kind} count={tile.count} />
+    </div>
+  );
+}
+
+/** One widget's card before its App has answered, in the shape of its kind. */
+export function GillSkeleton({
+  kind,
+  count = 0,
+}: {
+  kind: SnapshotTile["kind"];
+  count?: number;
+}) {
+  return (
+    <div className="tourtois-gill-skeleton">
+      <div className="tourtois-gill-skeleton-header">
+        <Skeleton className="tourtois-skeleton-title" />
       </div>
+      {kind === "launcher" ? (
+        <LauncherTilesSkeleton count={count} />
+      ) : kind === "rows" ? (
+        <RowsSkeleton />
+      ) : (
+        <Skeleton className="tourtois-skeleton-fill" />
+      )}
     </div>
   );
 }

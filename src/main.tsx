@@ -14,8 +14,8 @@ const reactRoot = createRoot(root);
 reactRoot.render(
   <main className="tourtois-shell" data-tourtois-release>
     <ResultState
-      title="Tourtois runs as your shell"
-      description="Your host serves Tourtois as its trusted home. Open your host's home page to use it."
+      title="Tourtois is your desktop"
+      description="It opens on your home page, not at this address. Go to your home page to use it."
     />
   </main>,
 );

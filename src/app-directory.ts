@@ -1,5 +1,6 @@
-import { tourtoisQueryKeys } from "./queries.js";
+import { useEffect, useRef } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { tourtoisQueryKeys } from "./queries.js";
 
 import {
   workbenchDirectorySchema,
@@ -7,6 +8,10 @@ import {
 } from "@fungi.computer/nacre/workbench-directory";
 
 const noRoles: WorkbenchDirectory["roles"] = {};
+
+/** Whether starter Apps are still getting ready, so the list will change. */
+const settingUp = (directory: WorkbenchDirectory | undefined): boolean =>
+  directory?.installing?.some((entry) => entry.state === "installing") === true;
 
 /** The one App directory read the whole shell shares. */
 export function appDirectoryQueryOptions(
@@ -28,11 +33,7 @@ export function appDirectoryQueryOptions(
     // back into view reads once.
     // While starter Apps are getting ready the list changes, so poll quickly.
     refetchInterval: (current) =>
-      current.state.data?.installing?.some(
-        (entry) => entry.state === "installing",
-      )
-        ? 3_000
-        : 60_000,
+      settingUp(current.state.data) ? 3_000 : 60_000,
     refetchOnWindowFocus: true,
   });
 }
@@ -43,8 +44,40 @@ export function useAppDirectory(
   directoryReader: () => Promise<WorkbenchDirectory>,
 ) {
   const query = useQuery(appDirectoryQueryOptions(teamId, directoryReader));
+  const { data, refetch } = query;
+  const waiting = useRef<(() => void)[]>([]);
+  const rendered = useRef(data);
+  useEffect(() => {
+    rendered.current = data;
+    if (data === undefined) return;
+    for (const resume of waiting.current.splice(0)) resume();
+  }, [data]);
   return {
     query,
+    settingUp: settingUp(data),
+    /**
+     * Resolves once a render holds the directory, or while Apps are still
+     * getting ready the next one, not merely its answer: the roles and
+     * Computers a launch needs come from that render. `false` when the shown
+     * directory is final, after one more look: an App can have been installed
+     * since the last. A failed read rejects.
+     */
+    nextDirectory: async (): Promise<boolean> => {
+      const shown = new Promise<void>((resume) => {
+        waiting.current.push(resume);
+      });
+      if (data === undefined || !settingUp(data)) {
+        const read = await refetch({
+          throwOnError: true,
+          cancelRefetch: false,
+        });
+        // The same directory renders nothing new.
+        if (read.data !== undefined && read.data === rendered.current)
+          return data === undefined;
+      }
+      await shown;
+      return true;
+    },
     apps: query.data?.apps,
     needsUpdate: query.data?.needsUpdate ?? [],
     roles: query.data?.roles ?? noRoles,

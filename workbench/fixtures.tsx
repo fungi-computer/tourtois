@@ -1,6 +1,7 @@
 import shedManifest from "../../shed/package.json";
 import printsManifest from "../../prints/package.json";
 import groveManifest from "../../grove/package.json";
+import { appForkRequestSchema } from "@fungi.computer/agar/apps/fork";
 import type { DesktopMethods } from "../src/desktop-api.js";
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
 import type { AppStorage } from "@fungi.computer/agar/storage";
@@ -45,12 +46,15 @@ import { PagesDemo } from "./pages-demo.js";
 import { mountCanvasFrame } from "./canvas-frame.js";
 import type {
   AppBackHandler,
+  AppNavigationActivationHandler,
   AppForwardHandler,
   AppRoot,
   AppStatusActionHandler,
   HostNavigation,
 } from "@fungi.computer/agar";
 import { ShedWorkspaceView } from "../../shed/src/shed-app.js";
+import { TerminalPanel } from "../../shed/src/terminal-panel.js";
+import { ReadmeFrame } from "../../../packages/caps/workbench/readme-frame.js";
 import { ShedDataContext } from "../../shed/src/shed-data.js";
 import {
   createShedFixture,
@@ -176,6 +180,7 @@ function appDirectory(
   withWorkflows = false,
   computerChoice = false,
   withSurface = false,
+  withSettings = false,
 ): AppDirectory["apps"] {
   const workflowsDeclaration = Schema.decodeUnknownSync(appDeclarationSchema)(
     workflowsManifest.fungi.app,
@@ -277,6 +282,17 @@ function appDirectory(
     ...(withSurface
       ? [{ appId: "canvas", displayName: "Canvas", icon: "read", roles: [] }]
       : []),
+    // The Settings App ships separately; a Team that has it fills `settings`.
+    ...(withSettings
+      ? [
+          {
+            appId: "terrarium",
+            displayName: "Settings",
+            icon: "settings",
+            roles: ["settings"],
+          },
+        ]
+      : []),
   ].map((app) => ({
     ...app,
     commands: [...(declarations.get(app.appId) ?? [])],
@@ -316,7 +332,15 @@ function fixtureRoles(
   chosen: ReadonlyMap<string, string>,
 ) {
   return Object.fromEntries(
-    ["inbox", "files", "media", "sessions", "terminal", "games"].map((role) => {
+    [
+      "inbox",
+      "files",
+      "media",
+      "sessions",
+      "terminal",
+      "games",
+      "settings",
+    ].map((role) => {
       const fills = listed.filter((app) => app.roles.includes(role));
       const picked = fills.find((app) => app.surfaceId === chosen.get(role));
       const pick = picked ?? fills.at(0);
@@ -375,6 +399,8 @@ export function createDesktopFixture(
     | "surface-error"
     | "first-launch"
     | "first-launch-no-model"
+    | "settings-app"
+    | "settings-late"
     | "empty-desktop"
     | "layers"
     | "hero" = "ready",
@@ -385,9 +411,14 @@ export function createDesktopFixture(
   const unreadable = scenario === "desktop-unreadable";
   // A first launch opens Grove's window on setup; the empty variant is the
   // desktop after its owner removed every widget.
+  const withSettings =
+    scenario === "settings-app" || scenario === "settings-late";
+  /** A new Team whose Settings App is still being set up. */
+  let settingsPending = scenario === "settings-late";
   const firstLaunch =
     scenario === "first-launch" ||
     scenario === "first-launch-no-model" ||
+    withSettings ||
     scenario === "empty-desktop";
   const noSessions =
     scenario === "default-apps-preparing" ||
@@ -404,6 +435,7 @@ export function createDesktopFixture(
     scenario === "trellis" || scenario === "workflows-missing-icon",
     scenario === "computer-choice",
     surfaced,
+    withSettings,
   );
   const chosenRoles = new Map<string, string>();
   let avatar: MemberAvatar = defaultMemberAvatar;
@@ -503,7 +535,10 @@ export function createDesktopFixture(
           )
         : slowLayout(
             createDesktopMethodsFixture(storage, () =>
-              desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+              // A new Team's Apps are not installed yet, so none has a widget.
+              scenario === "default-apps-preparing"
+                ? desktopCatalogFixture([], {})
+                : desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
             ),
             scenario === "slow-layout",
           ),
@@ -522,7 +557,9 @@ export function createDesktopFixture(
         scenario === "trellis" || scenario === "workflows-missing-icon",
         scenario === "computer-choice",
         surfaced,
+        withSettings,
       );
+      settingsPending = scenario === "settings-late";
       chosenRoles.clear();
       avatar = defaultMemberAvatar;
       teamGitGrants = [];
@@ -592,6 +629,7 @@ export function createDesktopFixture(
           },
           openInvoiceIds: [],
           canClose: true,
+          waitingFor: [],
         }),
       ),
       msw.http.get("/api/teams/workbench/computers", () =>
@@ -687,6 +725,29 @@ export function createDesktopFixture(
           });
         return new msw.HttpResponse(null, { status: 204 });
       }),
+      // Shed's maker keeps its source private, so the desktop offers no Fork.
+      msw.http.get("/api/teams/workbench/apps/forkable", () =>
+        msw.HttpResponse.json({ appIds: ["inkcap", "grove", "prints"] }),
+      ),
+      msw.http.post("/api/teams/workbench/apps/forks", async ({ request }) => {
+        const body: unknown = await request.json();
+        const parsed = z.object({ platformAppId: z.string() }).parse(body);
+        const input = appForkRequestSchema.parse({
+          ...parsed,
+          requestId: request.headers.get("X-Request-Id"),
+        });
+        window.dispatchEvent(
+          new CustomEvent("workbench-app-fork", { detail: input }),
+        );
+        return msw.HttpResponse.json({
+          appId: "app_inkcapcopy",
+          repository: "inkcap-copy",
+        });
+      }),
+      msw.http.post("/api/teams/workbench/test/settings-ready", () => {
+        settingsPending = false;
+        return new msw.HttpResponse(null, { status: 204 });
+      }),
       msw.http.get("/api/teams/workbench/apps", async () => {
         if (scenario === "slow") await msw.delay(2500);
         if (scenario === "unavailable")
@@ -750,6 +811,26 @@ export function createDesktopFixture(
             displayName,
             state: "installing",
           }));
+        }
+        // A new Team, which the loading outline is drawn for: seven default Apps.
+        if (scenario === "slow-layout")
+          directory.installing = ["Bazaar", "Trellis", "Bonsai"].map(
+            (displayName) => ({
+              installationId: `default:${displayName.toLowerCase()}`,
+              displayName,
+              state: "installing",
+            }),
+          );
+        if (settingsPending) {
+          directory.apps = listed.filter((app) => app.appId !== "terrarium");
+          directory.roles = fixtureRoles(directory.apps, chosenRoles);
+          directory.installing = [
+            {
+              installationId: "default:terrarium",
+              displayName: "Settings",
+              state: "installing",
+            },
+          ];
         }
         if (scenario === "needs-update")
           directory.needsUpdate = [
@@ -1022,12 +1103,18 @@ function createFixtureHost(
       // does; only the transport is local.
       let back: AppBackHandler | undefined;
       let forward: AppForwardHandler | undefined;
+      let activate: AppNavigationActivationHandler | undefined;
       const navigation: HostNavigation = {
         publish: (state) => {
           events.onNavigationState?.(state);
           return Promise.resolve();
         },
-        onActivate: () => () => undefined,
+        onActivate: (handler) => {
+          activate = handler;
+          return () => {
+            if (activate === handler) activate = undefined;
+          };
+        },
         onBack: (handler) => {
           back = handler;
           return () => {
@@ -1043,6 +1130,7 @@ function createFixtureHost(
       };
       const pages =
         initialLaunch.appId === "pages" ||
+        initialLaunch.appId === "terrarium" ||
         initialLaunch.appId.startsWith("layer-")
           ? navigation
           : null;
@@ -1091,6 +1179,8 @@ function createFixtureHost(
                 status,
               )
             : null;
+        // A browser proof changes and reads the Computer's files here.
+        if (inkcap) Reflect.set(globalThis, "tourtoisInkcap", inkcap);
         if (inkcap && computerChoice)
           inkcap.connection.app.ui.requestComputerChoice = () =>
             new Promise<void>((resolve, reject) => {
@@ -1172,7 +1262,7 @@ function createFixtureHost(
       container.dataset.workbenchApp = initialLaunch.appId;
       const render = () => {
         const currentInkcap = inkcap;
-        root.render(
+        const content =
           currentInkcap && queryClient ? (
             <QueryClientProvider client={queryClient}>
               <LocalInkcap
@@ -1199,6 +1289,13 @@ function createFixtureHost(
                 }}
               />
             </QueryClientProvider>
+          ) : shed && hero ? (
+            <div className="flex h-full flex-col">
+              <TerminalPanel
+                app={shed.app}
+                computerId={fernwoodShowcase.computer}
+              />
+            </div>
           ) : shed ? (
             <ShedDataContext.Provider
               value={{
@@ -1213,8 +1310,8 @@ function createFixtureHost(
             </ShedDataContext.Provider>
           ) : workflows ? (
             <WorkflowEditor store={workflows} active />
-          ) : null,
-        );
+          ) : null;
+        root.render(hero ? <ReadmeFrame>{content}</ReadmeFrame> : content);
       };
       render();
       return {
@@ -1234,7 +1331,8 @@ function createFixtureHost(
         requestClose: async () => (await inkcap?.requestClose()) ?? true,
         requestBack: async () => (await back?.()) ?? false,
         requestForward: async () => (await forward?.()) ?? false,
-        activateNavigation: () => Promise.resolve(false),
+        activateNavigation: async (activation) =>
+          (await activate?.(activation)) ?? false,
         activateStatus: async (action) =>
           (await statusAction?.(action)) ?? false,
         dispose: () =>

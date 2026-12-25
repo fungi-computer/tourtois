@@ -17,11 +17,11 @@ export const oysterSetupSchema = z.strictObject({
 
 /** Where each need is fixed in this host's Settings. */
 export function settingsForNeed(need: SetupNeed): SettingsLocation {
-  // A model key lives in the Vault, image setup beside Keys and runtimes in Computers.
+  // Model keys and image setup share a page; runtimes are in Computers.
   return need === "model"
     ? { category: "vault", target: "model" }
     : need === "media"
-      ? { category: "keys", target: "media" }
+      ? { category: "vault", target: "media" }
       : { category: "computers" };
 }
 
@@ -29,31 +29,21 @@ export type OysterSetupDeps = Readonly<{
   /** The host facts, already decoded with `oysterSetupSchema`. */
   readFacts(): Promise<AppSetup>;
   openSettings(location: SettingsLocation): void;
-  /** Settings closing is when a freshly added key becomes visible. */
-  subscribeSettingsClosed(listener: () => void): () => void;
 }>;
 
-/** The setup port: facts read live, plus the Settings page for each need. */
+/**
+ * The setup port: facts read live, plus the Settings page for each need. The
+ * page around it says when Settings changed something, so nothing here does.
+ */
 export function createOysterSetupPort(
   deps: OysterSetupDeps,
-): WorkbenchSetupPort & Readonly<{ changed(): void }> {
-  const listeners = new Set<() => void>();
-  const changed = () => {
-    for (const listener of listeners) listener();
-  };
-  deps.subscribeSettingsClosed(changed);
+): WorkbenchSetupPort {
   return {
     read: () => deps.readFacts(),
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: () => () => undefined,
     open: (need): Promise<SetupOutcome> => {
       deps.openSettings(settingsForNeed(need));
       return Promise.resolve("opened");
     },
-    changed,
   };
 }

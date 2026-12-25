@@ -15,8 +15,15 @@ export type AppGrantsSave<Change extends object> = Readonly<{
   declaredOperationsDigest: string;
 }>;
 
-/** The permission commands a member's own page sends. */
+/** The App commands a member's own page sends. */
 export type AppCommand =
+  | Readonly<{ kind: "reset" | "disable" | "enable" }>
+  | Readonly<{
+      kind: "select";
+      appId: string;
+      releaseId: string;
+      surfaceRoute: string | null;
+    }>
   | (Readonly<{ kind: "set-grants" }> & AppGrantsSave<object>)
   | Readonly<{
       kind: "accept-update";

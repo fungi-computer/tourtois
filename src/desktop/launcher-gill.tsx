@@ -11,6 +11,7 @@ import type { AppGillDesktopSize } from "@fungi.computer/gills";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import { SetupNotice } from "@fungi.computer/caps/blocks/setup-notice";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { starterItem } from "./starter-item.js";
@@ -42,6 +43,7 @@ export function LauncherGill({
   onAllApps,
   loading = false,
   unavailable = false,
+  directoryError,
   onRetry,
   warnings = [],
   preferences,
@@ -57,6 +59,8 @@ export function LauncherGill({
   onAllApps: () => void;
   loading?: boolean;
   unavailable?: boolean;
+  /** Why the directory read failed. */
+  directoryError?: unknown;
   onRetry?: () => void;
   warnings?: readonly AppGridItem[];
   preferences: Readonly<{
@@ -94,6 +98,7 @@ export function LauncherGill({
       id: item.id,
       label: item.label,
       icon: item.icon,
+      actions: item.actions,
       onSelect: item.onSelect,
     };
     return needsRuntime.has(item.id)
@@ -108,7 +113,7 @@ export function LauncherGill({
               className="whitespace-nowrap"
               title={`${item.label} needs a Computer runtime this trial doesn't have`}
             >
-              Needs Computer
+              Unavailable
             </Badge>
           ),
         }
@@ -127,10 +132,10 @@ export function LauncherGill({
           tone="neutral"
           variant="quiet"
           size="sm"
-          className="whitespace-nowrap"
+          className="tourtois-launcher-installing whitespace-nowrap"
           title={`Getting ${entry.displayName} ready…`}
         >
-          Getting ready
+          Installing
         </Badge>
       ),
       onSelect: () => undefined,
@@ -151,7 +156,10 @@ export function LauncherGill({
       {unavailable ? (
         <FailureLine
           role="alert"
-          message="App directory unavailable."
+          message={failureMessage(
+            "Your Apps could not be loaded",
+            directoryError,
+          )}
           {...(onRetry ? { onRetry } : {})}
         />
       ) : null}

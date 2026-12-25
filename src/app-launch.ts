@@ -1,6 +1,9 @@
 import type { AppOpenRequest } from "@fungi.computer/agar";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
-import type { AppOpenPresentation } from "@fungi.computer/agar/apps";
+import type {
+  AppOpenInput,
+  AppOpenPresentation,
+} from "@fungi.computer/agar/apps";
 import {
   sameWhistleCommand,
   type WhistleMenuProjection,
@@ -8,6 +11,7 @@ import {
 } from "@fungi.computer/whistle";
 import { type TourtoisAppSurfaceHost } from "./app-surface.js";
 import { AppError } from "@fungi.computer/agar";
+import { WindowNotOpenedError } from "@fungi.computer/nacre/window-manager";
 import {
   createAppWindowManager,
   type AppLaunchDescriptor,
@@ -39,6 +43,23 @@ export function appForRole(
       );
 }
 
+/** The launchable App an open request names, by identity or by role. */
+export function openRecipient(
+  apps: readonly AppDirectoryApp[],
+  roles: AppDirectoryRoles,
+  input: AppOpenInput,
+): AppDirectoryApp | undefined {
+  return "appId" in input
+    ? apps.find(
+        (app) =>
+          app.appId === input.appId &&
+          app.availability === "available" &&
+          app.releaseId !== null &&
+          app.surface !== null,
+      )
+    : appForRole(apps, roles, input.role);
+}
+
 /** Project a role intent through the Team's current default, including forks. */
 export function launchForRoleIntent(
   apps: readonly AppDirectoryApp[],
@@ -47,16 +68,7 @@ export function launchForRoleIntent(
   requestId: string,
   launchFor: (app: AppDirectoryApp) => AppLaunchDescriptor | null,
 ): AppLaunchDescriptor {
-  const recipient =
-    "appId" in input
-      ? apps.find(
-          (app) =>
-            app.appId === input.appId &&
-            app.availability === "available" &&
-            app.releaseId !== null &&
-            app.surface !== null,
-        )
-      : appForRole(apps, roles, input.role);
+  const recipient = openRecipient(apps, roles, input);
   if (!recipient)
     throw new Error("The requested App is not available in this Team.");
   const launch = launchFor(recipient);
@@ -231,6 +243,27 @@ export async function attachWindowComputer(
   return true;
 }
 
+/**
+ * Bring a new request to an App's open window. The window stays on its own
+ * Computer, whatever the Team's default is: only file opening names another
+ * one, through its own path. A Computer no longer offered gives way; while the
+ * Team's Computers cannot be read, none is offered and the window's own stays.
+ */
+export function reopenAppWindow(
+  appWindows: Pick<AppWindowManager, "update">,
+  requested: AppLaunchDescriptor,
+): Promise<void> {
+  return appWindows.update(requested.windowId, (open) => {
+    const own = launchComputerId(open.href);
+    const offered = requested.computers;
+    return own !== null &&
+      (offered === undefined ||
+        offered.some((computer) => computer.computerId === own))
+      ? launchForComputer(requested, own)
+      : requested;
+  });
+}
+
 /** Whether two launches offer the same Computers, in the same order. */
 export function sameOfferedComputers(
   left: AppLaunchDescriptor,
@@ -318,6 +351,26 @@ export function findOpenFileEditor<
   );
 }
 
+/** How long a file hand-off waits for each step of the editor's start. */
+const handOffLimitMs = 10_000;
+
+/**
+ * A refused hand-off, in the words the calling App shows: a stated reason
+ * crosses to it, where a plain Error reaches it as our bug.
+ */
+function handOffRefused(detail: string, cause?: unknown): AppError {
+  return new AppError(detail, {
+    code: "CONFLICT",
+    reason: "app_hand_off_refused",
+    detail,
+    retryable: true,
+    cause,
+  });
+}
+
+const closedInTransit = (title: string) =>
+  `${title} was closed while the file was on its way. Open the file again.`;
+
 /**
  * Resolve once a just-mounted App has registered a declared command: an App
  * window is ready when its host connects, and registers its commands after.
@@ -330,8 +383,8 @@ export function waitForSurfaceCommand(
   return new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => {
       unsubscribe();
-      reject(new Error("The App did not register its declared command."));
-    }, 10_000);
+      reject(new Error("The App was not ready within 10 seconds"));
+    }, handOffLimitMs);
     const check = () => {
       if (!isRegistered()) return;
       window.clearTimeout(timeout);
@@ -341,6 +394,61 @@ export function waitForSurfaceCommand(
     const unsubscribe = host.subscribe(check);
     check();
   });
+}
+
+/**
+ * Open a window another App is waiting on. It comes to the front first: one
+ * left behind others (a restored one, a tile that does not fit) is healthy and
+ * starts only when shown. One that is shown and still does not finish opening
+ * has failed, says so itself, and the next request replaces it.
+ */
+export async function openInFront(
+  appWindows: Pick<AppWindowManager, "open" | "read" | "close">,
+  launch: AppLaunchDescriptor,
+  title: string,
+  focusWindow: (windowId: string) => void,
+): Promise<void> {
+  const current = () =>
+    appWindows.read().windows.find((item) => item.windowId === launch.windowId);
+  // A window that failed while hidden reads "minimized": its error says so.
+  if (current()?.error !== undefined) await appWindows.close(launch.windowId);
+  const opening = appWindows.open(launch, { attachWithinMs: handOffLimitMs });
+  focusWindow(launch.windowId);
+  const refused = (cause: unknown) =>
+    handOffRefused(`${title} did not finish opening. Try again.`, cause);
+  try {
+    await opening;
+  } catch (cause) {
+    if (cause instanceof WindowNotOpenedError) throw refused(cause);
+    if (cause instanceof Error) throw windowRefusal(cause, title);
+    throw cause;
+  }
+  // A mount the host refused settles too: the window holds the reason.
+  const failure = current()?.error;
+  if (failure instanceof WindowNotOpenedError) throw refused(failure);
+  if (failure instanceof Error) throw windowRefusal(failure, title);
+}
+
+/**
+ * What a caller is told about a window that holds a failure. The host's own
+ * refusal stands, except that "this App" would read as the one asking.
+ */
+function windowRefusal(failure: Error, title: string): Error {
+  return failure instanceof AppError &&
+    failure.code === "CAPABILITY_DENIED" &&
+    failure.reason === undefined
+    ? handOffRefused(`${title} doesn't have access to open here.`, failure)
+    : failure;
+}
+
+export type ComputersUnread = "loading" | "failed";
+
+/** A stated reason holds 200 characters, so a long name is said once. */
+function notAllowed(title: string): string {
+  const said = (whose: string) =>
+    `${title} isn't allowed to use this Computer yet. A Team owner or admin can allow it in Settings, under ${whose} permissions.`;
+  const named = said(`${title}'s`);
+  return named.length <= 200 ? named : said("the App's");
 }
 
 /**
@@ -369,9 +477,13 @@ export async function resolveFileEditorWindow(options: {
   appSurfaceHost: Pick<TourtoisAppSurfaceHost, "snapshot" | "subscribe">;
   computerId: string;
   computers: readonly ComputerOption[];
+  /** Set while the Team's Computers are not known: none is then "gone". */
+  computersUnread?: ComputersUnread | undefined;
   origin: string;
   onPermissionNeeded: (app: AppDirectoryApp) => void;
-}): Promise<Readonly<{ launch: AppLaunchDescriptor; opened: boolean }>> {
+  /** Bring a window to the front: one that is not shown does not start. */
+  focusWindow: (windowId: string) => void;
+}): Promise<AppLaunchDescriptor> {
   const existing = findOpenFileEditor(
     options.appWindows.read().windows,
     options.appSurfaceHost.snapshot(),
@@ -381,15 +493,32 @@ export async function resolveFileEditorWindow(options: {
     : findFileNavigationApp(options.apps, options.roles);
   if (!installation)
     throw new Error("No file editor is available for this Team.");
-  if (
-    !computersForApp(installation, options.computers).some(
-      (computer) => computer.computerId === options.computerId,
+  const title = installation.displayName ?? "The file editor";
+  const isTarget = (computer: ComputerOption) =>
+    computer.computerId === options.computerId;
+  const offered = computersForApp(installation, options.computers);
+  if (!offered.some(isTarget)) {
+    if (options.computersUnread === "loading")
+      throw handOffRefused(
+        "Your Team's Computers are still loading. Try again in a moment.",
+      );
+    if (options.computersUnread === "failed")
+      throw handOffRefused(
+        `Your Team's Computers couldn't be loaded, so ${title} couldn't open the file. Try again.`,
+      );
+    // A Computer that is listed, with no host-fixed context, is one the Team
+    // has and has not granted this App. Anything else is not there to grant.
+    if (
+      installation.computer !== undefined ||
+      !options.computers.some(isTarget)
     )
-  ) {
+      throw handOffRefused(
+        `The Computer this file is on isn't available any more, so ${title} couldn't open it.`,
+      );
     options.onPermissionNeeded(installation);
-    throw new Error("The file editor needs permission to use this Computer.");
+    throw handOffRefused(notAllowed(title));
   }
-  if (existing) return { launch: existing.launch, opened: false };
+  if (existing) return existing.launch;
 
   const candidate = createAppLaunchDescriptor(
     installation,
@@ -399,38 +528,42 @@ export async function resolveFileEditorWindow(options: {
   );
   if (!candidate) throw new Error("No file editor is available for this Team.");
 
-  await options.appWindows.open(candidate);
+  await openInFront(options.appWindows, candidate, title, options.focusWindow);
   const mounted = options.appWindows
     .read()
     .windows.find((window) => window.windowId === candidate.windowId);
-  const editor = mounted
-    ? await waitForSurfaceCommand(
-        options.appSurfaceHost,
-        () =>
-          findOpenFileCommand(
-            options.appSurfaceHost.snapshot(),
-            mounted.launch.surfaceId,
-          ) !== undefined,
-      ).then(
-        () => mounted,
-        () => undefined,
-      )
-    : undefined;
-  if (editor) return { launch: editor.launch, opened: true };
-
-  await options.appWindows.close(candidate.windowId).catch((cause: unknown) => {
-    console.error("App workbench operation failed", cause);
-    return undefined;
-  });
-  throw new Error("The configured file editor is unavailable.");
+  if (!mounted) throw handOffRefused(closedInTransit(title));
+  try {
+    await waitForSurfaceCommand(
+      options.appSurfaceHost,
+      () =>
+        findOpenFileCommand(
+          options.appSurfaceHost.snapshot(),
+          mounted.launch.surfaceId,
+        ) !== undefined,
+    );
+  } catch (cause) {
+    const now = options.appWindows
+      .read()
+      .windows.find((window) => window.windowId === mounted.windowId);
+    if (!now) throw handOffRefused(closedInTransit(title), cause);
+    if (now.error instanceof Error) throw windowRefusal(now.error, title);
+    // A slow start is not a failed one: its window stays for the next try.
+    throw handOffRefused(
+      `${title} opened but took longer than ${String(handOffLimitMs / 1000)} seconds to load, so it did not get the file. Try again once it has loaded.`,
+      cause,
+    );
+  }
+  return mounted.launch;
 }
 
 export function requireHandledNavigation(
   outcome: Awaited<ReturnType<TourtoisAppSurfaceHost["execute"]>>,
+  title: string,
 ): void {
   if (outcome.status === "handled") return;
   if (outcome.status === "failed") throw new Error(outcome.error.message);
   if (outcome.status === "unavailable") throw new Error(outcome.reason);
-  if (outcome.status === "closed") throw new Error("The editor has closed.");
+  if (outcome.status === "closed") throw handOffRefused(closedInTransit(title));
   throw new Error("The editor's open-file command is unavailable.");
 }

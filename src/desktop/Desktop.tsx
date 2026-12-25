@@ -1,7 +1,7 @@
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
 import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import { failureNotice } from "@fungi.computer/agar/notices";
-import { clearDesktopNotice, reportDesktopNotice } from "../desktop-notices.js";
+import { clearDesktopNotice, recordDesktopNotice } from "../desktop-notices.js";
 import { GillParamPicker } from "./gill-param-picker.js";
 import type { DesktopGill } from "../desktop-layout.js";
 import type {
@@ -47,7 +47,9 @@ import {
 } from "../desktop-client.js";
 import {
   availableDesktopLayout,
+  awaitsInbox,
   desktopPlacements,
+  inboxPlacement,
   desktopBentoIntent,
 } from "../desktop-layout.js";
 import { ArrangeToolbar } from "./arrange-toolbar.js";
@@ -56,7 +58,11 @@ import { LauncherGill, LauncherPreferences } from "./launcher-gill.js";
 import type { WidgetChoice } from "./widget-picker.js";
 import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
-import { DesktopSkeleton, defaultLayoutSnapshot } from "./desktop-skeleton.js";
+import {
+  DesktopSkeleton,
+  GillSkeleton,
+  defaultLayoutSnapshot,
+} from "./desktop-skeleton.js";
 import {
   readLayoutSnapshot,
   writeLayoutSnapshot,
@@ -70,7 +76,8 @@ export type DesktopProps = {
   apps: WorkbenchDirectory["apps"];
   launcherItems: readonly AppBarItem[];
   needsUpdate: NonNullable<WorkbenchDirectory["needsUpdate"]>;
-  onAppSettings: (app: WorkbenchDirectory["apps"][number]) => void;
+  /** Open one App's Settings, or the App list for one that can't be named. */
+  onAppSettings: (app: WorkbenchDirectory["apps"][number] | null) => void;
   storage: AppStorage;
   methods: DesktopMethods;
   /** The desktop when the host says that none was ever saved, or null. */
@@ -81,10 +88,13 @@ export type DesktopProps = {
   windowsOver?: boolean | undefined;
   loading: boolean;
   unavailable: boolean;
+  directoryError?: unknown;
   onRetryApps: () => void;
   onAllApps: () => void;
   /** Starter Apps a trial is still setting up, or could not set up. */
   installing?: readonly InstallingApp[] | undefined;
+  /** The App that brings the Inbox, or null while no App here does. */
+  inboxSurfaceId?: string | null | undefined;
   onRetryInstall?: ((installationId: string) => Promise<void>) | undefined;
   onOpen: (target: AppOpenInput) => void;
   /** Mount an App's own frame in a surface tile; the host owns its authority. */
@@ -238,25 +248,31 @@ function ArrangedDesktop({
 }) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.get, owner.get);
   const refreshFailure = snapshot.refreshFailure;
-  // A background re-read that fails is a notice with its real cause and Retry,
-  // never a banner that pushes the desktop down.
+  // The desktop on screen still works and the client reads again by itself, so
+  // a failed re-read waits in the bell, with its cause and Retry, until one
+  // works. A toast would lie over the Launcher on a phone.
+  const told = useRef<string | null>(null);
   useEffect(() => {
     if (refreshFailure === null) {
+      told.current = null;
       clearDesktopNotice(REFRESH_NOTICE);
       return;
     }
-    reportDesktopNotice(
-      failureNotice(
-        "Your desktop didn't refresh",
-        refreshFailure instanceof AppError
-          ? refreshFailure
-          : (refreshFailure.cause ?? refreshFailure),
-        { key: REFRESH_NOTICE, actions: [{ id: "retry", label: "Retry" }] },
-      ),
-      (actionId) => {
-        if (actionId === "retry") owner.invalidate();
-      },
+    const notice = failureNotice(
+      "Your desktop didn't refresh",
+      refreshFailure instanceof AppError
+        ? refreshFailure
+        : (refreshFailure.cause ?? refreshFailure),
+      { key: REFRESH_NOTICE, actions: [{ id: "retry", label: "Retry" }] },
     );
+    // Each automatic retry that fails the same way is no news: it must not
+    // light the bell again after the person has read it.
+    const words = notice.cause ?? notice.title;
+    if (told.current === words) return;
+    told.current = words;
+    recordDesktopNotice({ ...notice, key: REFRESH_NOTICE }, (actionId) => {
+      if (actionId === "retry") owner.invalidate();
+    });
   }, [refreshFailure, owner]);
   const catalog = snapshot.widgets;
   const visibleItems = availableDesktopLayout(snapshot.layout, catalog).items;
@@ -344,7 +360,22 @@ function ArrangedDesktop({
       observer.disconnect();
     };
   }, [fillsDesktop]);
-  const projected = desktopPlacements(snapshot.layout)
+  // The Inbox arrives seconds after the Launcher on a new Team. Its cell is
+  // kept from the first frame, so nothing moves when it fills in.
+  const inboxAwaited = awaitsInbox({
+    layout: { ...snapshot.layout, items: [...visibleItems] },
+    catalog,
+    saved: snapshot.source !== "none",
+    inboxSurfaceId: props.inboxSurfaceId ?? null,
+    settingUp:
+      props.installing?.some((app) => app.state === "installing") === true,
+  });
+  const arranged = inboxAwaited
+    ? desktopPlacements(snapshot.layout).map((cell) =>
+        cell.id === "launcher" ? { ...cell, col: 0 } : cell,
+      )
+    : desktopPlacements(snapshot.layout);
+  const projected = arranged
     .filter((cell) => visibleItems.some((item) => item.id === cell.id))
     .map((cell) => {
       const item = snapshot.layout.items.find((item) => item.id === cell.id);
@@ -358,7 +389,10 @@ function ArrangedDesktop({
         ? { ...cell, h: 2 }
         : cell;
     });
-  const placements = arrangeBento(projected, columns);
+  const placements = arrangeBento(
+    inboxAwaited ? [...projected, inboxPlacement] : projected,
+    columns,
+  );
   // Each failure is reported once, as a toast; nothing renders above the stage.
   const reportFailure = (message: string) => {
     setSaved(false);
@@ -383,7 +417,7 @@ function ArrangedDesktop({
         setSaved(true);
         return true;
       }
-      reportFailure(refusalMessage(result.code));
+      reportFailure(result.message ?? refusalMessage(result.code));
       return false;
     } catch (cause) {
       console.error("Desktop arrangement update failed", cause);
@@ -451,6 +485,7 @@ function ArrangedDesktop({
   });
   const frames = [...binding.frames.values()];
   const height = Math.max(0, ...frames.map((frame) => frame.y + frame.height));
+  const inboxFrame = binding.frames.get(inboxPlacement.id);
   // Phones and arranging fit each card to its content. Otherwise cards that
   // share a row reach the tallest neighbour's bottom, so Inbox matches Launcher.
   const evenRows = !props.phone;
@@ -487,6 +522,8 @@ function ArrangedDesktop({
     props.launcherItems.length - hiddenLaunchers,
   );
   const remembered = (() => {
+    // Half a desktop is not the one to draw next time.
+    if (inboxAwaited) return null;
     const tiles: SnapshotTile[] = [];
     for (const item of visibleItems) {
       const frame = binding.frames.get(item.id);
@@ -549,7 +586,7 @@ function ArrangedDesktop({
         muted: true,
         status: (
           <Badge role="status" tone="warning" variant="quiet" size="sm">
-            Unavailable · Settings
+            Unavailable
           </Badge>
         ),
         onSelect: () => {
@@ -560,13 +597,15 @@ function ArrangedDesktop({
       id: `needs-update:${app.installationId ?? app.appId ?? String(index)}`,
       label: app.displayName,
       icon: <Sigil name="installApps" />,
-      disabled: true,
       status: (
         <Badge role="status" tone="warning" variant="quiet" size="sm">
-          Needs update
+          Outdated
         </Badge>
       ),
-      onSelect: () => undefined,
+      // Its Settings page says how to update it.
+      onSelect: () => {
+        props.onAppSettings(null);
+      },
     })),
   ];
   const choices: readonly WidgetChoice[] = catalog.map((gill) => {
@@ -632,10 +671,10 @@ function ArrangedDesktop({
                 size="sm"
                 variant="ghost"
                 loading={saving}
-                disabled={saving}
                 onClick={finishEditing}
+                loadingLabel="Saving…"
               >
-                {saving ? "Saving…" : "Done"}
+                Done
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -850,6 +889,7 @@ function ArrangedDesktop({
                       seed?.tiles.find((tile) => tile.id === item.id)?.count
                     }
                     unavailable={props.unavailable}
+                    directoryError={props.directoryError}
                     onRetry={props.onRetryApps}
                     warnings={warnings}
                     preferences={snapshot.layout.launcher}
@@ -913,6 +953,21 @@ function ArrangedDesktop({
             </div>
           );
         })}
+        {inboxAwaited && width > 0 && inboxFrame ? (
+          <div
+            aria-hidden="true"
+            className="tourtois-desktop-tile"
+            data-desktop-awaited={inboxPlacement.id}
+            style={{
+              left: inboxFrame.x,
+              top: inboxFrame.y,
+              width: inboxFrame.width,
+              height: tileHeight(inboxPlacement.id),
+            }}
+          >
+            <GillSkeleton kind="rows" />
+          </div>
+        ) : null}
       </div>
     </>
   );

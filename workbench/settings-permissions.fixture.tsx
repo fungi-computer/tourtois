@@ -1,9 +1,9 @@
 import { addressKey } from "@fungi.computer/nacre/app-directory";
-import { AppPermissionsView } from "@fungi.computer/oyster/apps/permissions-view";
+import { AppPermissionsView } from "@fungi.computer/nacre/app-permissions/view";
 import {
   appPermissionPageSchema,
   type AppPermissionsPort,
-} from "@fungi.computer/oyster/apps";
+} from "@fungi.computer/nacre/app-permissions";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { SettingsSectionHead } from "../src/settings-item.js";
 import type { SettingsSectionPorts } from "../src/settings-sections.js";

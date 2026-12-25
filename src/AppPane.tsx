@@ -1,4 +1,7 @@
+import { AppForkItem, AppForkMenu } from "./AppForkMenu.js";
+import type { AppForkChoice } from "./useAppForkControls.js";
 import { cascade, type WindowPlacement } from "./window-session.js";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import type { ReactNode } from "react";
 import { OpeningRow } from "./opening-row.js";
 import { ResultState } from "@fungi.computer/caps/blocks/result-state";
@@ -19,7 +22,7 @@ import {
   WindowFrame,
   WindowHeader,
 } from "@fungi.computer/caps/components/window";
-import { Ellipsis, Settings, ShieldCheck } from "lucide-react";
+import { Ellipsis, ShieldCheck } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,6 +71,7 @@ import { FloatToggle } from "./desktop/float-toggle.js";
 import { backHint, forwardHint } from "./shell-commands.js";
 import {
   createAppWindowManager,
+  windowIsOpening,
   type AppWindowProjection,
   type AppLaunchDescriptor,
 } from "./app-windows.js";
@@ -76,6 +80,12 @@ import { launchComputerId, type AppDirectoryApp } from "./app-launch.js";
 
 const hasWindowViews = (navigation: AppNavigationState | null | undefined) =>
   navigation?.views !== undefined;
+
+/** Whether a header command says that what it opens in the App is open. */
+const opensSomething = (navigation: AppNavigationState | null | undefined) =>
+  [...(navigation?.primary ?? []), ...(navigation?.menu ?? [])].some(
+    ({ expanded }) => expanded === true,
+  );
 
 /**
  * The App's own path, commands and state, when it publishes them; an App
@@ -180,21 +190,22 @@ function useCompactHeader(windowWidth: number) {
 /** The focused window's App-level settings; its Computer lives in its status bar. */
 export function FocusedWindowControls({
   app,
-  onOpenSettings,
   onOpenPermissions,
+  fork,
   projection,
 }: {
   app: AppDirectoryApp | undefined;
-  onOpenSettings: () => void;
   onOpenPermissions: () => void;
+  /** Absent when this App cannot be forked. */
+  fork?: AppForkChoice | undefined;
   projection: AppWindowProjection;
 }) {
   const phone = usePhone();
   const popover = useLayer("popover");
   const commands = useAppCommands(useAppSurfaceHost());
   if (!app) return null;
-  // A phone's bar has room for one key: the App's own commands join its two
-  // settings in one menu, so nothing pushes the bell off the screen.
+  // A phone's bar has room for one key: the App's own commands join its
+  // permissions in one menu, so nothing pushes the bell off the screen.
   return (
     <div
       className="tourtois-focused-controls"
@@ -227,9 +238,7 @@ export function FocusedWindowControls({
               <DropdownMenuItem onSelect={onOpenPermissions}>
                 App permissions
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onOpenSettings}>
-                App settings
-              </DropdownMenuItem>
+              {fork ? <AppForkItem {...fork} /> : null}
             </DropdownMenuContent>
           </DropdownMenu>
           <MaosaicoRank layer="toast" className="tourtois-command-message">
@@ -245,13 +254,9 @@ export function FocusedWindowControls({
             icon={<ShieldCheck />}
             onClick={onOpenPermissions}
           />
-          <IconButton
-            size="responsive"
-            aria-label={`Settings for ${projection.launch.title}`}
-            title="App settings"
-            icon={<Settings />}
-            onClick={onOpenSettings}
-          />
+          {fork ? (
+            <AppForkMenu name={projection.launch.title} fork={fork} />
+          ) : null}
         </>
       )}
     </div>
@@ -453,8 +458,6 @@ const isFloating = (mode: "floating" | "tiled", floats: boolean) =>
   mode === "floating" || floats;
 const windowDensity = (floating: boolean): "regular" | "compact" =>
   floating ? "regular" : "compact";
-const windowIsOpening = (status: AppWindowProjection["status"]) =>
-  status === "loading" || status === "getting-ready";
 
 export function AppPane({
   projection,
@@ -469,6 +472,7 @@ export function AppPane({
   phoneLayout,
   onFloats,
   focusWindow,
+  onFrameFocus,
   afterHide,
   onBack,
   onForward,
@@ -476,8 +480,11 @@ export function AppPane({
   onChooseComputer,
   onNewComputer,
   onScreen,
+  onReopened,
 }: {
   projection: AppWindowProjection;
+  /** A failed window was replaced from its card. */
+  onReopened?: (windowId: string) => void;
   nextLaunch?: AppLaunchDescriptor | null;
   icon: string | null | undefined;
   manager: ReturnType<typeof createAppWindowManager>;
@@ -493,6 +500,8 @@ export function AppPane({
   phoneLayout: boolean;
   onFloats: (windowId: string, floats: boolean) => void;
   focusWindow: (id: string) => void;
+  /** The App's frame took the keyboard, by a click in it or by itself. */
+  onFrameFocus: (id: string) => void;
   afterHide: (id: string) => void;
   onBack: (id: string) => void;
   onForward: (id: string) => void;
@@ -533,6 +542,7 @@ export function AppPane({
     {
       participating: projection.status !== "minimized",
       floats: desktopFloats,
+      raised: opensSomething(projection.navigation),
     },
   );
   const layout = useMaosaicoLayout();
@@ -552,11 +562,12 @@ export function AppPane({
   };
   const runWindowOperation = (
     operation: Promise<unknown>,
-    message = "App could not handle that action.",
+    what = "could not handle that action",
   ) => {
     void operation.catch((cause: unknown) => {
-      console.error(message, cause);
-      onError(message);
+      const failed = `${launch.title} ${what}`;
+      console.error(failed, cause);
+      onError(failureMessage(failed, cause));
     });
   };
   const activateNavigation = (activation: AppNavigationActivation) => {
@@ -569,7 +580,7 @@ export function AppPane({
         if (!manager.read().windows.some((item) => item.windowId === windowId))
           afterHide(windowId);
       }),
-      "App could not be closed.",
+      "could not be closed",
     );
   };
   useEffect(() => {
@@ -623,7 +634,10 @@ export function AppPane({
         data-surface-id={launch.surfaceId}
         data-release-id={launch.releaseId}
         hidden={hidden}
-        onFocusCapture={binding.focus}
+        onFocusCapture={({ target }) => {
+          if (target instanceof HTMLIFrameElement) onFrameFocus(windowId);
+          else binding.focus();
+        }}
         onKeyDown={(event) => {
           keyboardResize(event, binding.resizeBy);
         }}
@@ -713,7 +727,7 @@ export function AppPane({
                     manager.minimize(windowId).then(() => {
                       afterHide(windowId);
                     }),
-                    "App could not be minimized.",
+                    "could not be minimized",
                   );
                 }}
                 onClose={close}
@@ -727,8 +741,10 @@ export function AppPane({
               projection={projection}
               onReopen={() => {
                 runWindowOperation(
-                  manager.replace(windowId, launch),
-                  "App could not be reopened.",
+                  manager.replace(windowId, launch).then(() => {
+                    onReopened?.(windowId);
+                  }),
+                  "could not be reopened",
                 );
               }}
             />
@@ -741,15 +757,14 @@ export function AppPane({
           className="tourtois-app-content"
           hidden={projection.status === "error"}
         >
-          {opening ? (
-            <OpeningRow
-              message={
-                projection.status === "getting-ready"
-                  ? `Getting ${launch.title} ready…`
-                  : `Opening ${launch.title}…`
-              }
-            />
-          ) : null}
+          <OpeningRow
+            opening={opening}
+            message={
+              projection.status === "getting-ready"
+                ? `Getting ${launch.title} ready…`
+                : `Opening ${launch.title}…`
+            }
+          />
           <WindowBody
             ref={containerRef}
             className="tourtois-pane-body"
@@ -766,7 +781,7 @@ export function AppPane({
               ? () => {
                   runWindowOperation(
                     manager.replace(windowId, nextLaunch),
-                    "App could not be reloaded.",
+                    "could not be reloaded",
                   );
                 }
               : undefined

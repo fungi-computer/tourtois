@@ -30,6 +30,8 @@ export const connectionsViewSchema = z.strictObject({
         z.strictObject({
           agentId: z.string().min(1),
           access: connectionAccessSchema,
+          /** Ended until an admin allows it again; a host with one owner has none. */
+          ended: z.boolean().optional(),
         }),
       ),
     }),
@@ -38,21 +40,6 @@ export const connectionsViewSchema = z.strictObject({
 export type ConnectionsView = z.output<typeof connectionsViewSchema>;
 export type ConnectionRecord = ConnectionsView["connections"][number];
 
-/** What the owner submits to connect one MCP server. */
-export type ConnectionDraft = Readonly<{
-  name: string;
-  url: string;
-  bearer: string | null;
-  /** Sign in at the server instead of pasting a token; the client is optional. */
-  oauth?: Readonly<{
-    clientId?: string | undefined;
-    clientSecret?: string | undefined;
-  }>;
-}>;
-/** Where to send the owner to finish signing in, when the server asked for it. */
-export const connectionAddedSchema = z.object({
-  authorizeUrl: z.string().nullable(),
-});
 export const connectionToolsSchema = z.strictObject({
   tools: z.array(z.string().min(1)).max(1_024),
 });
@@ -63,8 +50,17 @@ export const connectionToolsSchema = z.strictObject({
  * them beside the shared list through `hostSections`.
  */
 export type ConnectionsPort = Readonly<{
+  /**
+   * Whether this person may connect, share and remove. Without it the page
+   * only reads; the host refuses the writes itself either way.
+   */
+  canManage: boolean;
   list(): Promise<ConnectionsView>;
-  add(draft: ConnectionDraft): Promise<z.output<typeof connectionAddedSchema>>;
+  /**
+   * Have the host take the address and token in its own window, so no token
+   * reaches this page.
+   */
+  addInHost(): Promise<void>;
   /** Give one Agent access, or change what it has. */
   grant(input: {
     connectionId: string;
@@ -79,7 +75,7 @@ export type ConnectionsPort = Readonly<{
   editor?(connection: ConnectionRecord): ConnectorsTarget | null;
   /**
    * The host's own kind of connector (an App or repository), offered beside a
-   * remote MCP server under the one Add connector key.
+   * remote MCP server under the one Add connection key.
    */
   hostAdd?: Readonly<{ label: string; target: ConnectorsTarget }>;
   /** The host's own connector editors (Apps, Git, importing a spec), shown beside the list. */

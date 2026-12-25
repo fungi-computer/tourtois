@@ -4,7 +4,7 @@ import { TourtoisLayers } from "./layers.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MaosaicoRoot } from "@fungi.computer/maosaico";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ComputerOption } from "./app-launch.js";
+import type { ComputerOption, ComputersUnread } from "./app-launch.js";
 import { AppWorkbench } from "./AppWorkbench.js";
 import { tileGap } from "./tile-gap.js";
 import type { SettingsLocation } from "./settings-routes.js";
@@ -43,6 +43,15 @@ export type TeamTourtoisProps = Readonly<{
   desktopMethods: DesktopMethods;
   gills: DesktopGillTransport;
 }>;
+
+/** Why the Team's Computers are not known, if they are not. */
+function computersUnread(
+  loading: boolean,
+  failed: boolean,
+): ComputersUnread | undefined {
+  if (failed) return "failed";
+  return loading ? "loading" : undefined;
+}
 
 function useWorkbenchBounds() {
   const ref = useRef<HTMLDivElement>(null);
@@ -130,6 +139,7 @@ export function TeamTourtois({
               initialComputerId={data?.[0]?.computerId ?? null}
               computers={data ?? []}
               computersUnavailable={isLoading || isError}
+              computersUnread={computersUnread(isLoading, isError)}
               computersLoading={isLoading}
               onLayoutChange={phone ? undefined : setTiled}
               platform={platform}

@@ -22,8 +22,7 @@ export function createDesktopMethodsFixture(
     try {
       return { kind: "accepted", value: await body() };
     } catch (cause) {
-      if (cause instanceof AppStorageError)
-        return { kind: "rejected", code: cause.code };
+      if (cause instanceof AppStorageError) return cause.rejection;
       throw cause;
     }
   };

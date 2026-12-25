@@ -1,5 +1,178 @@
 # @fungi.computer/tourtois
 
+## 0.51.0
+
+### Minor Changes
+
+- Changes since 0.50.0:
+
+  - fix(caps): keep a footer picker open when it closes the others
+  - fix: lay a Selling step row out like a listed App's row
+  - fix(tourtois): say that a menu command's reason is not known
+  - fix(tourtois): show a refused file's whole reason and retry at once
+  - fix(grove): call the phone's way back Chats
+  - fix(apps): say what happened when an App refuses
+  - fix(tourtois): say who lacks access when a restored editor is refused
+  - fix: keep the desktop open and the fork steps honest
+  - fix(tourtois): name each file hand-off's real cause and replay it
+  - fix(tourtois): give each refused window request its own cause
+  - feat(hub): let paying teams go first when the server is full
+  - feat(desktop): list the developer pages in the team menu
+  - fix(hub): plain words for failures and styled pages where a person lands
+  - fix(tourtois): make a connection's edit and remove read as buttons
+  - fix(hub): finish every Computer delete and say why one is stuck
+  - fix(tourtois): say why the editor's window did not open
+  - fix(readmes): name the starter Apps instead of counting seven
+  - feat(tourtois): remove ended access on a connection that is off
+  - fix(errors): a blocked copy or a dropped stream is not a page bug
+  - fix: lead from a forked App to its next step
+  - fix(apps): say what to do when permissions cannot be loaded
+  - fix(tourtois): end a file hand-off the editor's window never takes
+  - feat(settings): show a computer being deleted and why it is stuck
+  - feat(tourtois): let an admin remove an agent's ended access
+  - fix(tourtois): keep what an App opens in front of a floating window
+  - fix(tourtois): say to update an Oyster older than its desktop
+  - fix(tourtois): drop a superseded save after its re-read
+  - fix(tourtois): show one control when an agent's access has ended
+  - fix(tourtois): settle lint and declare the proof bundler
+  - fix(settings): lock Remove where an App can't be removed, and say why
+  - fix(settings): take fork an app to the control that forks
+  - fix(errors): say why a failure happened and whether it was charged
+  - fix(apps): name the cause when a permission ask is declined
+  - fix(tourtois): give a window with no running App a fresh try
+  - fix(tourtois): keep a closed window closed when the page leaves
+  - fix(tourtois): keep open windows when the Team's first Computer appears
+  - fix(tourtois): save a closed window at once
+  - fix(tourtois): show ended access as off
+  - fix(grove): send the message held for a model once one is connected
+  - fix(oyster): show the Settings App as Settings
+  - fix(settings): the App is called Settings wherever a person sees it
+  - fix(tourtois): send the waiting message once Settings closes on Oyster
+  - fix(apps): say what a new person reads in plain words
+  - fix(apps): no permission ask ends in silence or a dead approve
+  - fix: give oyster and the hub one owner where they behaved differently
+  - fix(desktop): name window and approval failures, and stay quiet when nothing
+    is wrong
+  - fix(desktop): open Grove without a status and report unread approvals
+  - fix(caps): keep every notice that stays off a window's composer
+  - fix: name the cause and a next step that works in refusals
+  - fix(desktop): keep the wish and say the cause
+  - fix(readmes): commands that work and claims that are true
+  - feat(hub): end an agent's account access with the admin who allowed it
+  - feat(hub): say that an App's public address closes when it is removed
+  - fix(settings): open Settings once a new Team has it
+  - fix(tourtois): keep a window's own computer when its app is reopened
+  - feat(pages): let whoever asked for a page keep it to themselves
+  - fix(caps): keep buttons and loading screens the same size while they work
+  - fix(oyster): let credit decide how much Apps save
+  - fix(shed): leave the keyboard where the person works
+  - fix(hub): keep the first frame's button styles inside the frame
+  - fix(tourtois): tell a repeated refresh failure only once
+  - fix(tourtois): repair a failed desktop read without covering the launcher
+  - fix(tourtois): outline an opening app where its page will be
+  - fix(tourtois): keep the inbox its place while its app arrives
+  - fix(hub): paint the desktop frame before its stylesheet
+  - fix(settings): name settings pages as the sidebar does
+  - feat(apps): fork an app from the desktop and the bazaar
+  - fix(apps): use one plain name for things in buttons, menus and hints
+  - fix(settings): line up an App's version facts and centre its Remove row
+  - feat(hub): connect a model from the chat and go on with the message
+  - fix(tourtois): load the one stylesheet the package ships
+  - fix(settings): keep a Site's long address on one line on a phone
+  - feat(oyster): remove an App in Settings and add it back
+  - fix(tourtois): put the keyboard in a Settings window that just opened
+  - fix(tourtois): ship the stylesheet the built desktop imports
+  - fix(settings): show an API connection's stored access; fill the Billing
+    column
+  - fix(tourtois): open the page a link asks for while the App still loads
+  - fix(settings): keep a slow App behind Settings and tidy four pages
+  - fix(tourtois): open Settings that went in meanwhile, and stop waiting for
+    none
+  - fix(oyster): set Settings up first in a trial and say while it is not there
+  - fix(settings): show image setup only until it is done
+  - fix(oyster): install the Settings App by its name, and say plainly when its
+    source is missing
+  - fix(settings): put image models with the model keys, and ask each window for
+    one thing at a time
+  - fix(tourtois): show a new Team name on the open desktop
+  - fix(tourtois): show an API key's dates in full
+  - fix(tourtois): line up the empty Discord list with its card
+  - fix(settings): rename a team, and keep settings in front when a link opens
+    it
+  - fix(tourtois): keep Add Discord the main action until there is one
+  - fix(tourtois): draw Discord like the other Channels groups
+  - feat(hub): show Terrarium with a picture in the bazaar
+  - feat(tourtois): show the settings app once among the apps
+  - feat(settings): call the settings app Terrarium
+  - fix(settings): keep the RPC library out of the Team page's first load
+  - fix(tourtois): open settings in front of a floating grove
+  - feat(settings): move Connections into the Settings App
+  - fix(settings): make website chat read like the rest of Settings
+  - feat(settings): show the image model guide on a self-hosted Oyster
+  - feat(oyster): open Settings as an App on a self-hosted Oyster
+  - fix(tourtois): open the asked Settings page when a link comes before the
+    Apps
+  - feat(oyster): ask for keys, secrets and bot tokens in Oyster's own window
+  - fix(settings): say a website's chats use the team's credit
+  - feat(hub): carry the ownership and leaving changes into the settings app
+  - feat(settings): show an Oyster's own website chats and Discord applications
+  - feat(hub): move model keys into the settings app
+  - fix(tourtois): keep one Settings button per open App
+  - feat(hub): move API keys into the settings app
+  - feat(tourtois): open Settings as an App like any other
+  - feat(hub): show billing in the settings app like its other pages
+  - fix(settings): refuse an app's way around leave team and tidy the pages
+  - feat(settings): answer the sites and channels pages through the rail
+  - feat(hub): move the team, computers and avatar pages into the settings app
+  - feat(hub): make Settings an App with its own team.settings capability
+  - feat(tourtois): open Settings in a window of the desktop
+  - fix(hub): say who can change a setting and why a change failed
+  - fix(tourtois): give plain sentences in a settings card one size and edge
+  - fix(tourtois): keep settings readable to assistive technology while the
+    desktop loads
+  - fix(tourtois): line up the reinstall help of an App that needs an update
+  - fix(tourtois): settle the small points of the settings pages
+  - fix(tourtois): keep an open settings page while the desktop reloads
+  - fix(tourtois): give every settings page the same header, rows and empty line
+  - fix(oyster): save each app permission as soon as it is switched
+  - feat(tourtois): open every setting in one settings window
+  - fix(workbench): declare bonsai readme dependency
+  - feat(apps): add installed fork actions to tourtois and bazaar
+  - fix(workbench): type the desktop screenshot fixture
+  - feat(workbench): make readme screenshots repeatable
+  - feat(oyster): answer Connections in the Settings App
+  - fix(marketplace): keep an open checkout reachable after its app comes off
+  - feat(hub): offer the team, computers and avatar pages in the settings app
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/caps@0.28.0
+  - @fungi.computer/ear-tag@0.3.6
+  - @fungi.computer/maosaico@0.3.7
+  - @fungi.computer/nacre@0.21.0
+  - @fungi.computer/parakeet@0.30.0
+  - @fungi.computer/puffball@0.29.0
+  - @fungi.computer/session-wire@0.1.1
+  - @fungi.computer/sigils@0.5.0
+  - @fungi.computer/sprite-zdog@0.3.8
+  - @fungi.computer/sprite@0.2.7
+  - @fungi.computer/whistle@0.7.1
+
 ## 0.50.0
 
 ### Minor Changes

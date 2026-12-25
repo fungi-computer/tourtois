@@ -87,7 +87,7 @@ export function DesktopMenuBar({
           }
         >
           <DropdownMenuItem onSelect={onOpenSettings}>
-            System Settings…
+            Settings…
           </DropdownMenuItem>
           {onEditAvatar ? (
             <DropdownMenuItem onSelect={onEditAvatar}>

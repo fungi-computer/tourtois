@@ -13,6 +13,7 @@ import type {
 } from "@fungi.computer/caps/blocks/notice";
 import { NoticeMenu } from "@fungi.computer/caps/blocks/notice-menu";
 import { NoticeToaster } from "@fungi.computer/caps/blocks/notice-toaster";
+import { StandingToaster } from "@fungi.computer/caps/components/standing-toaster";
 import { useLayer } from "@fungi.computer/maosaico";
 
 const DESKTOP_ID = "desktop";
@@ -74,6 +75,15 @@ function withoutActions(notice: NoticeInput): NoticeInput {
   return copy;
 }
 
+/** The App window's notice under this key is out of date: its toast goes. */
+export function clearAppNotice(id: string, key: string): void {
+  const raised = desktop.center
+    .snapshot()
+    .entries.some((entry) => entry.sourceId === id && entry.key === key);
+  if (!raised) return;
+  if (live.delete(desktop.app({ id, label: "" }).clear(key))) changed();
+}
+
 /** Close a window's door to the desktop when the window closes. */
 export function releaseAppNotices(id: string): void {
   desktop.app({ id, label: "" }).dispose();
@@ -106,6 +116,18 @@ export function reportDesktopNotice(
     show((source === "oyster" ? oysterUpdates : completions).report(notice));
   } else
     show((source === "oyster" ? oysterUpdates : desktopDoor).report(notice));
+}
+
+/**
+ * Keep a notice of the desktop's own in the bell without a toast: for a fault
+ * that the desktop is already repairing and that stops nobody.
+ */
+export function recordDesktopNotice(
+  notice: NoticeInput & { key: string },
+  onAction: (actionId: string) => void,
+): void {
+  desktopActions.set(notice.key, onAction);
+  desktopDoor.report(notice);
 }
 
 /** The desktop's notice under this key is fixed: its toast goes, its row stays resolved. */
@@ -258,7 +280,22 @@ export function DesktopNoticeToaster() {
           notice.id.startsWith(`${OYSTER_UPDATES_ID}\u0000`),
       )
     : all;
-  return <NoticeToaster live={toasts} onAction={act} onDismiss={dismiss} />;
+  // One that stays must leave every window's composer free; the rest soon go.
+  return (
+    <>
+      <NoticeToaster
+        live={toasts.filter((notice) => notice.durationMs !== null)}
+        onAction={act}
+        onDismiss={dismiss}
+      />
+      <NoticeToaster
+        live={toasts.filter((notice) => notice.durationMs === null)}
+        onAction={act}
+        onDismiss={dismiss}
+        toaster={StandingToaster}
+      />
+    </>
+  );
 }
 
 /** The menu bar's bell: the desktop's notice history, newest 50. */

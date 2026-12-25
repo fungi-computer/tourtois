@@ -1,5 +1,5 @@
+import type { AppForkPort } from "@fungi.computer/agar/apps/fork";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
-export type { SitesPort } from "./Sites.js";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { AppError } from "@fungi.computer/agar/errors";
@@ -26,6 +26,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -40,18 +41,15 @@ import {
   type SettingsLocation,
 } from "./settings-routes.js";
 export { parseSettingsLocation } from "./settings-routes.js";
-import { MemberAvatarSource } from "./member-avatar.js";
 import type { SettingsSectionPorts } from "./settings-sections.js";
 export type {
+  SettingsIdentity,
   SettingsSectionPorts,
-  TeamAdministrationPort,
 } from "./settings-sections.js";
 export {
-  connectionAddedSchema,
   connectionToolsSchema,
   connectionsViewSchema,
   type ConnectionAccess,
-  type ConnectionDraft,
   type ConnectionsPort,
   type ConnectionsView,
 } from "./connections-contract.js";
@@ -72,7 +70,7 @@ export {
   type VaultSubject,
   type VaultUse,
   type VaultView,
-} from "./vault-contract.js";
+} from "@fungi.computer/nacre/settings-forms";
 export type {
   KeyAppOption,
   KeyGrantOption,
@@ -87,7 +85,7 @@ export type {
 
 /**
  * Team administration a dashboard may ask for but never performs itself:
- * System Settings (App permissions, forks, default Apps, Team Git, sprite)
+ * Settings (App permissions, keys, Connections, Computers, the Team itself)
  * and one-click App access consent. The host renders them with the Team
  * owner's own authority; the dashboard only opens them and hears that the
  * Team's Apps changed.
@@ -96,6 +94,8 @@ export type PlatformControls = Readonly<{
   /** Team setup facts; pending defaults chat to floating and open. Finished preserves member choice. */
   setup?: WorkbenchSetupPort | undefined;
   openSettings: (location: SettingsLocation) => void;
+  /** Copy installed Apps as the signed-in member; absent when the host has no source service. */
+  appForks?: AppForkPort | undefined;
   /** Ask the host to retry one App whose first setup failed. */
   retryInstall?: ((installationId: string) => Promise<void>) | undefined;
   registerDesktopSettings: (
@@ -134,55 +134,104 @@ export type PlatformControlsHost = PlatformControls &
     desktopSettings: WorkbenchDesktopSettings;
   }>;
 
-const overlayLayers = ["popover", "dialog", "toast", "tooltip"] as const;
-
-/** The shell's own layer roots, or the body where no shell is mounted. */
-function shellOverlays(): OverlayContainers {
-  const find = (name: string) =>
-    document.querySelector<HTMLElement>(`[data-maosaico-layer="${name}"]`) ??
-    document.body;
-  return {
-    // Settings are dialogs: their menus and pickers must paint above them.
-    popover: find("dialog"),
-    dialog: find("dialog"),
-    toast: find("toast"),
-    tooltip: find("tooltip"),
-  };
-}
+const overlayLayers = ["dialog", "toast", "tooltip"] as const;
 
 /**
- * Settings mount in their own React root, outside the shell's layers. Give
- * their dialogs the shell's dialog layer so toasts and other overlays paint in
- * the shell's order instead of under a window in the body.
+ * Settings mount in their own React root, outside the shell's layers, yet must
+ * paint in the shell's order. Each layer gets one element of ours that hangs in
+ * the shell's layer, or in the body where no shell is mounted. A desktop that
+ * reloads replaces its layers; ours stay, so an open page keeps what a person
+ * was typing or about to confirm.
  */
 function ShellOverlays({ children }: { children: ReactNode }) {
-  const [containers, setContainers] = useState(shellOverlays);
-  useEffect(() => {
+  const [containers] = useState((): OverlayContainers => {
+    const [dialog, toast, tooltip] = overlayLayers.map(() => {
+      const element = document.createElement("div");
+      element.style.display = "contents";
+      return element;
+    });
+    // Settings are dialogs: their menus and pickers must paint above them.
+    return {
+      popover: dialog ?? null,
+      dialog: dialog ?? null,
+      toast: toast ?? null,
+      tooltip: tooltip ?? null,
+    };
+  });
+  useLayoutEffect(() => {
+    let focused: HTMLElement | null = null;
+    let frame = 0;
+    const enter = ({ target }: FocusEvent) => {
+      focused = target instanceof HTMLElement ? target : null;
+    };
+    const leave = () => {
+      // A field that left the document gets the keyboard back.
+      if (focused?.isConnected === true) focused = null;
+    };
     const sync = () => {
-      const next = shellOverlays();
-      setContainers((current) =>
-        overlayLayers.every((name) => current[name] === next[name])
-          ? current
-          : next,
-      );
+      // An open dialog hides the rest of the page from assistive technology.
+      // It stays where it is until it closes: a new layer is hidden with it.
+      const open =
+        containers.dialog?.querySelector("[role$=dialog][data-open]") != null;
+      const field = focused;
+      let returned = false;
+      for (const name of overlayLayers) {
+        const element = containers[name];
+        if (element === null || (open && element.isConnected)) continue;
+        const layer =
+          (open
+            ? null
+            : document.querySelector(`[data-maosaico-layer="${name}"]`)) ??
+          document.body;
+        if (element.parentElement === layer) continue;
+        layer.append(element);
+        returned = true;
+      }
+      if (!open || !returned || field === null) return;
+      field.focus({ preventScroll: true });
+      // The dialog answers the loss by focusing its own frame, one frame later.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (active?.matches("[role$=dialog]") && active.contains(field))
+            field.focus({ preventScroll: true });
+        });
+      });
     };
     sync();
+    containers.dialog?.addEventListener("focusin", enter);
+    containers.dialog?.addEventListener("focusout", leave);
     const observer = new MutationObserver(sync);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
+      containers.dialog?.removeEventListener("focusin", enter);
+      containers.dialog?.removeEventListener("focusout", leave);
+      for (const name of overlayLayers) containers[name]?.remove();
     };
-  }, []);
+  }, [containers]);
   return <OverlayRoot containers={containers}>{children}</OverlayRoot>;
 }
+
+/** What a host does about Settings that its desktop cannot open. */
+export type SettingsAppHost = Readonly<{
+  unavailable: (location: SettingsLocation, cause?: unknown) => void;
+  /** The Settings App opened; nobody waits for a page of it any more. */
+  opened?: () => void;
+}>;
 
 /** One host's platform controls; render them with `PlatformControlsView`. */
 export function createPlatformControls(
   options?: Readonly<{
-    sections: readonly SettingsLocation["category"][];
+    sections?: readonly SettingsLocation["category"][];
+    /** Set by a host whose Settings are an installed App. */
+    settingsApp?: SettingsAppHost;
   }>,
 ): PlatformControlsHost {
-  const sections = options?.sections.slice();
+  const sections = options?.sections?.slice();
+  const settingsApp = options?.settingsApp;
   const requireOffered = (location: SettingsLocation | null) => {
     if (
       location !== null &&
@@ -202,10 +251,21 @@ export function createPlatformControls(
   let consentReadyAt = 0;
   let handler: PlatformControlsHost["requestAppAccess"] | undefined;
   let desktopHandler: WorkbenchDesktopSettings | undefined;
+  /** The page asked for before a desktop was there, as a link does. */
+  let waitingForDesktop: SettingsLocation | undefined;
+  /** The page the present desktop was asked for and has not answered yet. */
+  let askedOfDesktop: SettingsLocation | undefined;
   const attachDesktopSettings = (handler: WorkbenchDesktopSettings) => {
     desktopHandler = handler;
+    const waiting = waitingForDesktop;
+    waitingForDesktop = undefined;
+    if (waiting !== undefined) controls.openSettings(waiting);
     return () => {
-      if (desktopHandler === handler) desktopHandler = undefined;
+      if (desktopHandler !== handler) return;
+      desktopHandler = undefined;
+      // A desktop that goes away unanswered leaves the wish to the next one.
+      waitingForDesktop = askedOfDesktop;
+      askedOfDesktop = undefined;
     };
   };
   const changeListeners = new Set<() => void>();
@@ -218,6 +278,64 @@ export function createPlatformControls(
   };
   const dismissedSuggestions = new Set<string>();
   let retireSuggestion: (() => void) | undefined;
+  /** Open the Settings App at this page, once a desktop is there to hold it. */
+  const openInApp = (next: SettingsLocation, app: SettingsAppHost) => {
+    if (desktopHandler === undefined) {
+      waitingForDesktop = next;
+      return;
+    }
+    const asked = desktopHandler;
+    const open = asked.openSettingsApp;
+    if (open === undefined) {
+      app.unavailable(next);
+      return;
+    }
+    askedOfDesktop = next;
+    /** Whether that desktop is still the one there is; it has answered. */
+    const answered = () => {
+      if (desktopHandler !== asked) return false;
+      if (askedOfDesktop === next) askedOfDesktop = undefined;
+      return true;
+    };
+    void open(next).then(
+      (opened) => {
+        if (!answered()) return;
+        if (opened) app.opened?.();
+        else app.unavailable(next);
+      },
+      (cause: unknown) => {
+        if (!answered()) return;
+        console.error("The Settings App could not open", cause);
+        app.unavailable(next, cause);
+      },
+    );
+  };
+  /** A host without a Settings App draws them itself, in a dialog. */
+  const showHere = (
+    next: SettingsLocation,
+    options: Parameters<PlatformControlsHost["openSettings"]>[1],
+  ) => {
+    if (
+      options?.appInitiated &&
+      (settingsOpen || Date.now() < appReopenAllowedAt)
+    )
+      throw new AppError(
+        "Close Settings and wait before requesting desktop settings again.",
+        { code: "CAPABILITY_DENIED", retryable: false },
+      );
+    if (!settingsOpen) {
+      appInitiated = options?.appInitiated ?? false;
+      consentReadyAt = appInitiated ? Date.now() + 500 : 0;
+    }
+    settingsOpen = true;
+    // Navigation within the same dialog preserves its return-focus owner.
+    restoreSettingsFocus =
+      options?.restoreFocus ??
+      (router.history.location.pathname === "/closed"
+        ? true
+        : restoreSettingsFocus);
+    navigate(next);
+  };
   const controls: PlatformControlsHost = Object.freeze({
     sections,
     attachDesktopSettings,
@@ -264,26 +382,12 @@ export function createPlatformControls(
       options?: Parameters<PlatformControlsHost["openSettings"]>[1],
     ) => {
       requireOffered(next);
-      if (
-        options?.appInitiated &&
-        (settingsOpen || Date.now() < appReopenAllowedAt)
-      )
-        throw new AppError(
-          "Close Settings and wait before requesting desktop settings again.",
-          { code: "CAPABILITY_DENIED", retryable: false },
-        );
-      if (!settingsOpen) {
-        appInitiated = options?.appInitiated ?? false;
-        consentReadyAt = appInitiated ? Date.now() + 500 : 0;
+      if (settingsApp !== undefined) {
+        if (options?.appInitiated) appReopenAllowedAt = Date.now() + 10_000;
+        openInApp(next, settingsApp);
+        return;
       }
-      settingsOpen = true;
-      // Navigation within the same dialog preserves its return-focus owner.
-      restoreSettingsFocus =
-        options?.restoreFocus ??
-        (router.history.location.pathname === "/closed"
-          ? true
-          : restoreSettingsFocus);
-      navigate(next);
+      showHere(next, options);
     },
     restoreSettingsFocus: () => restoreSettingsFocus,
     desktopConsentReadyAt: () => consentReadyAt,
@@ -377,18 +481,18 @@ export function createPlatformControls(
 
 // Settings carry TanStack Form and the permission editors; load them on first
 // open so the Team route does not ship them.
-const SystemSettings = lazy(async () => {
-  const module = await import("./SystemSettings.js");
-  return { default: module.SystemSettings };
+const SettingsWindow = lazy(async () => {
+  const module = await import("./SettingsWindow.js");
+  return { default: module.SettingsWindow };
 });
 
-/** Loads settings on first open, then stays mounted so closing runs normally. */
-function DeferredSystemSettings(props: ComponentProps<typeof SystemSettings>) {
+/** Loads Settings on first open, then stays mounted so closing runs normally. */
+function DeferredSettingsWindow(props: ComponentProps<typeof SettingsWindow>) {
   const [loaded, setLoaded] = useState(false);
   if (props.location !== null && !loaded) setLoaded(true);
   return loaded ? (
     <Suspense fallback={null}>
-      <SystemSettings {...props} />
+      <SettingsWindow {...props} />
     </Suspense>
   ) : null;
 }
@@ -458,9 +562,6 @@ export function PlatformControlsView({
     queryFn: () => data.directory(),
     enabled: location !== null,
   });
-  const [settingsHeaderBottom, setSettingsHeaderBottom] = useState<
-    number | null
-  >(null);
   // Every App that asks gets its question: one at a time, in the order asked.
   const [consents, setConsents] = useState<readonly AppAccessRequest[]>([]);
   useEffect(() => {
@@ -500,24 +601,9 @@ export function PlatformControlsView({
   const settings = (
     <>
       <RouterProvider router={controls.router} />
-      {notices ? (
-        settingsHeaderBottom !== null && location !== null ? (
-          <Toaster
-            id={WORKBENCH_NOTICES}
-            closeButton
-            offset={{ top: settingsHeaderBottom + 8, left: 16, right: 16 }}
-            mobileOffset={{
-              top: settingsHeaderBottom + 8,
-              left: 16,
-              right: 16,
-            }}
-          />
-        ) : (
-          <Toaster id={WORKBENCH_NOTICES} closeButton />
-        )
-      ) : null}
+      {notices ? <Toaster id={WORKBENCH_NOTICES} closeButton /> : null}
       <AppAccessConsent request={consents.at(0) ?? null} />
-      <DeferredSystemSettings
+      <DeferredSettingsWindow
         location={location}
         sections={controls.sections}
         onNavigate={(next) => {
@@ -540,21 +626,10 @@ export function PlatformControlsView({
         desktopSettings={controls.desktopSettings}
         desktopConsentReadyAt={controls.desktopConsentReadyAt()}
         onClosed={controls.settingsClosed}
-        onHeaderBottomChange={notices ? setSettingsHeaderBottom : undefined}
         restoreFocus={restoreFocus}
         ports={data}
       />
     </>
   );
-  return (
-    <ShellOverlays>
-      {data.avatar === undefined ? (
-        settings
-      ) : (
-        <MemberAvatarSource read={data.avatar.read}>
-          {settings}
-        </MemberAvatarSource>
-      )}
-    </ShellOverlays>
-  );
+  return <ShellOverlays>{settings}</ShellOverlays>;
 }

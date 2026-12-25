@@ -1,11 +1,11 @@
 import {
-  memberAvatarSchema,
-  type MemberAvatar,
-} from "@fungi.computer/sprite-zdog/avatar";
+  appForkReceiptSchema,
+  forkableAppsSchema,
+  type AppForkPort,
+} from "@fungi.computer/agar/apps/fork";
 import { Option, Schema } from "effect";
 import * as z from "zod";
 import { teamComputerDirectorySchema } from "@fungi.computer/nacre/workbench";
-import type { SettingsSectionPorts } from "../src/settings-sections.js";
 import {
   workbenchDirectorySchema,
   type WorkbenchDirectory,
@@ -26,32 +26,6 @@ async function hostJson<T>(response: Response, schema: z.ZodType<T>) {
   return schema.parse(await response.json());
 }
 
-/**
- * The workbench host's account port over its mocked account routes. Hosted
- * Team sections (permissions, Connectors, Channels, Selling…) belong to Hub.
- */
-export const workbenchPorts = {
-  avatar: {
-    read: async (signal) =>
-      (
-        await hostJson(
-          await fetch("/api/account", { signal }),
-          z.object({
-            actor: z.object({ avatar: memberAvatarSchema }).nullable(),
-          }),
-        )
-      ).actor?.avatar ?? null,
-    save: async (next: MemberAvatar) =>
-      hostJson(
-        await fetch("/api/account/avatar", {
-          method: "PUT",
-          body: JSON.stringify(next),
-        }),
-        memberAvatarSchema,
-      ),
-  },
-} satisfies SettingsSectionPorts;
-
 /** The workbench host's directory port over its mocked Team routes. */
 export const workbenchDirectory = async (): Promise<WorkbenchDirectory> =>
   hostJson(await fetch("/api/teams/workbench/apps"), workbenchDirectorySchema);
@@ -66,3 +40,27 @@ export const workbenchComputers = async (signal: AbortSignal) =>
       teamComputerDirectorySchema,
     )
   ).computers;
+
+/** The review host's member fork port, using the same Hub request shape. */
+export const workbenchForks: AppForkPort = {
+  forkable: async () =>
+    (
+      await hostJson(
+        await fetch("/api/teams/workbench/apps/forkable"),
+        forkableAppsSchema,
+      )
+    ).appIds,
+  fork: async (input) =>
+    hostJson(
+      await fetch("/api/teams/workbench/apps/forks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Request-Id": input.requestId,
+          Origin: window.location.origin,
+        },
+        body: JSON.stringify({ platformAppId: input.platformAppId }),
+      }),
+      appForkReceiptSchema,
+    ),
+};

@@ -1,6 +1,6 @@
 @import "./chrome.css";
 @import "./spa.css";
-@import "./settings-navigation.css";
+@import "./settings-window.css";
 @import "./desktop/arrange.css";
 
 /* SH-1: a 32px desktop menu bar, matching the window title bar and footer
@@ -246,22 +246,17 @@
   padding-inline-start: calc(1rem + var(--spacing-xs));
 }
 
+/* Why a Computer sleeps, in line with its rows' own text. */
+.tourtois-computer > .tourtois-sleep-notice {
+  padding: var(--spacing-2xs) var(--spacing-xs);
+  padding-inline-start: calc(1rem + var(--spacing-xs));
+}
+
 .tourtois-team-name {
   min-width: 0;
   max-width: min(10rem, 28vw);
   /* Keep the final glyph clear of the truncation edge when the name fits. */
   padding-inline-end: var(--spacing-2xs);
-}
-
-.tourtois-system-settings {
-  width: min(58rem, calc(100vw - var(--spacing-lg)));
-  height: 85dvh;
-  max-height: calc(100dvh - var(--spacing-lg));
-  display: flex;
-  flex-direction: column;
-  max-width: none;
-  padding: 0;
-  overflow: hidden;
 }
 
 .tourtois-app-consent {
@@ -298,77 +293,6 @@
   gap: var(--spacing-sm);
 }
 
-.tourtois-settings-layout {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  flex: 1;
-  min-height: 0;
-}
-
-.tourtois-settings-nav {
-  overflow: auto;
-  overscroll-behavior-x: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm);
-  border-right: var(--border) solid var(--stipe-hairline);
-}
-
-.tourtois-settings-nav .btn {
-  justify-content: flex-start;
-}
-
-.tourtois-settings-nav-item-label {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tourtois-settings-nav :is(svg, .caps-monogram) {
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-}
-
-.tourtois-settings-nav-label {
-  /* Start where an item's text starts: its button padding plus border. */
-  margin: var(--spacing-md) var(--spacing-sm) var(--spacing-xs)
-    calc(0.75rem + var(--border));
-}
-
-.tourtois-settings-content {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior-x: none;
-  padding: var(--spacing-md);
-}
-.tourtois-settings-app-header {
-  flex-shrink: 0;
-}
-.tourtois-settings-content[hidden] {
-  display: none;
-}
-
-.tourtois-settings-nav-sprite {
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-}
-
-/* Every settings page opens the same way: one heading, one muted lede. */
-.tourtois-settings-lede {
-  max-width: 60ch;
-  margin: 0 0 var(--spacing-md);
-  font-size: var(--text-sm);
-  color: var(--stipe-fg-muted);
-}
-
 /* A settings page in the Prints details rhythm: heading, lede, then its
    items and forms md apart. Caps owns every control's material; these rules
    only place them. */
@@ -403,26 +327,21 @@
 .tourtois-settings-note {
   font-size: var(--text-sm);
 }
-/* Each Computer: its SettingsItem over its compact switch rows. */
-.tourtois-computer {
-  display: grid;
-  gap: var(--spacing-2xs);
-  min-width: 0;
-}
-
-/* SettingsItem: one object's line on a settings page. */
-.tourtois-settings-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-  min-width: 0;
-}
-.list-row > .tourtois-settings-item {
-  grid-column: 1 / -1;
-}
 /* A key's grants: one row of check keys, then each chosen grant's targets. */
+.tourtois-key-areas > .list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.tourtois-key-areas > .list-row > span:first-child {
+  flex: 1;
+}
+.tourtois-key-areas .tourtois-vault-choice {
+  font-size: 12px;
+}
 .tourtois-key-grants > .caps-fieldset-fields {
   flex-direction: column;
   flex-wrap: nowrap;
@@ -437,63 +356,6 @@
   font-size: var(--text-xs);
   color: var(--stipe-fg-muted);
 }
-.tourtois-settings-item-copy {
-  display: grid;
-  flex: 1 1 12rem;
-  gap: var(--spacing-2xs);
-  min-width: 0;
-}
-.tourtois-settings-item-title {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-.tourtois-settings-item-icon {
-  display: inline-flex;
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-}
-.tourtois-settings-item-icon > svg {
-  width: 100%;
-  height: 100%;
-}
-.tourtois-settings-item-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Detail lines sit under the name, past the Sigil, in quiet small type. */
-.tourtois-settings-item-detail {
-  display: grid;
-  gap: var(--spacing-2xs);
-  min-width: 0;
-  padding-inline-start: calc(1rem + var(--spacing-xs));
-  font-size: var(--text-xs);
-  color: var(--stipe-fg-muted);
-  overflow-wrap: anywhere;
-}
-/* With no icon, the detail sits under the title at the same edge. */
-.tourtois-settings-item[data-plain] .tourtois-settings-item-detail {
-  padding-inline-start: 0;
-}
-.tourtois-settings-item-detail > p {
-  margin: 0;
-}
-/* Keys sit centred on their line; when the line wraps on a phone, the
-   item's own row gap spaces them from the detail above. */
-.tourtois-settings-item-keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-xs) var(--spacing-sm);
-}
-
 .tourtois-issued-key {
   word-break: break-all;
 }
@@ -649,10 +511,6 @@
   }
 }
 
-.tourtois-settings-tabs-end {
-  margin-left: auto;
-}
-
 .tourtois-call-permissions,
 .tourtois-keys {
   margin-bottom: var(--spacing-md);
@@ -681,16 +539,16 @@
   gap: var(--spacing-xl);
 }
 
-/* An App's Advanced page: titled sections, each a muted line and its keys. */
-.tourtois-settings-advanced > section {
+/* An App's Advanced page: a muted line and its keys, one under the other.
+   A card of rows gets no space here, because rows bring their own. */
+.tourtois-settings-advanced > section:not(.tourtois-settings-group),
+.tourtois-settings-advanced .tourtois-settings-group-body {
   display: grid;
-  justify-items: start;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-md);
 }
-.tourtois-settings-advanced > section > * {
-  justify-self: stretch;
-}
-.tourtois-settings-advanced > section > :is(.btn, .caps-keycap-button) {
+.tourtois-settings-advanced
+  :is(section, .tourtois-settings-group-body)
+  > :is(.btn, .caps-keycap-button) {
   justify-self: start;
 }
 .tourtois-settings-description {
@@ -703,38 +561,6 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--spacing-sm);
-}
-
-.tourtois-settings-app-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-}
-
-.tourtois-settings-app-header h2 {
-  margin: 0;
-}
-
-.tourtois-settings-app-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.tourtois-settings-app-heading :is(svg, .caps-monogram) {
-  width: 2rem;
-  height: 2rem;
-}
-
-.tourtois-settings-app-button {
-  padding-inline: var(--spacing-sm);
-}
-
-.tourtois-settings-app-icon :is(svg, .caps-monogram) {
-  width: 1rem;
-  height: 1rem;
 }
 
 .tourtois-skipped-app {
@@ -769,20 +595,11 @@
   color: var(--stipe-fg-muted);
 }
 
-.tourtois-app-reinstall-help,
 .tourtois-app-reinstall-hint {
+  align-items: center;
   color: var(--stipe-fg-muted);
   font-size: 0.75rem;
   line-height: 1rem;
-}
-
-.tourtois-app-reinstall-help {
-  padding-inline: calc(1rem + 2 * var(--spacing-sm)) var(--spacing-sm);
-}
-
-.tourtois-app-reinstall-hint {
-  padding: 0 var(--spacing-sm) 0 calc(1rem + 2 * var(--spacing-sm));
-  align-items: center;
 }
 
 .tourtois-app-reinstall {
@@ -790,7 +607,6 @@
   min-height: 2rem;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--spacing-sm);
-  padding: 0 var(--spacing-sm) 0 calc(1rem + 2 * var(--spacing-sm));
   align-items: center;
   font-size: 0.75rem;
   line-height: 1rem;
@@ -943,10 +759,6 @@
   border-top: var(--border) solid var(--stipe-hairline);
 }
 
-/* The <=480px settings layout (hide the nav, show the mobile <select>) is
-   owned entirely by settings-navigation.css, @imported above; this file no
-   longer duplicates that breakpoint's rules. */
-
 .tourtois-focused-controls {
   display: flex;
   align-items: center;
@@ -954,9 +766,6 @@
   margin-inline-start: auto;
 }
 @media (max-width: 540px) {
-  .tourtois-app-reinstall-help {
-    margin-block-end: 0.25rem;
-  }
   .tourtois-app-permission-entry .tourtois-permission-selectors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -995,7 +804,7 @@
 .tourtois-app-settings-facts {
   display: grid;
   gap: var(--spacing-sm, 0.5rem);
-  margin: var(--spacing-md, 0.75rem) 0;
+  margin: 0;
 }
 
 .tourtois-app-settings-facts div {
@@ -1167,18 +976,19 @@
   display: none;
 }
 .tourtois-app-loading {
-  display: grid;
-  inset: 0;
-  padding: var(--spacing-lg);
-  place-items: center;
-  pointer-events: none;
-  position: absolute;
-  z-index: 1;
-}
-.tourtois-app-loading .caps-loading-state {
+  display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
-  text-align: center;
+  inset: 0;
+  overflow: hidden;
+  padding: var(--spacing-xl);
+  pointer-events: none;
+  position: absolute;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.tourtois-app-loading[data-shown] {
+  opacity: 1;
 }
 /* The App's frame stays invisible until it reports ready, then fades in. */
 .tourtois-pane-body {
@@ -1189,8 +999,12 @@
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tourtois-pane-body {
+  .tourtois-pane-body,
+  .tourtois-app-loading {
     transition: none;
+  }
+  .tourtois-app-loading .skeleton {
+    animation: none;
   }
 }
 .tourtois-pane .caps-window-header,
@@ -1627,78 +1441,6 @@
   }
 }
 
-.tourtois-avatar-picker {
-  display: grid;
-  grid-template-columns: minmax(9rem, 0.7fr) minmax(0, 2fr);
-  align-items: start;
-  gap: var(--spacing-lg);
-}
-.tourtois-avatar-preview {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  padding: var(--spacing-md);
-}
-.tourtois-avatar-preview p {
-  font-size: var(--text-sm);
-}
-.tourtois-avatar-large {
-  display: block;
-  width: 10rem;
-  height: 10rem;
-  max-width: 100%;
-}
-.tourtois-avatar-controls {
-  display: grid;
-  gap: var(--spacing-md);
-  min-width: 0;
-  container-type: inline-size;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-/* Sprite previews fill their icon key's art box. */
-.tourtois-avatar-key-art {
-  width: 100%;
-  height: 100%;
-}
-.tourtois-avatar-custom-colours {
-  display: flex;
-  gap: var(--spacing-xs);
-}
-.tourtois-avatar-custom-colours input {
-  width: 4rem;
-  min-height: 2.25rem;
-  padding: 0.25rem;
-}
-.tourtois-avatar-agents-panel {
-  display: grid;
-  gap: var(--spacing-sm);
-  min-width: 0;
-}
-.tourtois-avatar-agents {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  max-width: 20rem;
-  text-align: center;
-  font-size: var(--text-xs);
-  color: var(--stipe-fg-muted);
-}
-.tourtois-avatar-agent-preview {
-  display: block;
-  width: 100%;
-  height: 2.5rem;
-}
-@media (max-width: 700px) {
-  .tourtois-avatar-picker {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tourtois-avatar-large {
-    width: 7rem;
-    height: 7rem;
-  }
-}
-
 /* Keep the launcher keys' existing material at a compact widget scale. */
 /* Trial starter Apps that failed or need a runtime stack under the grid. */
 .tourtois-install-notes {
@@ -1719,6 +1461,16 @@
 
 .tourtois-launcher-grid[data-size="lg"] {
   grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+}
+/* "Getting ready" goes when the App is there. It lies on the foot of the key,
+   so its going never pulls the rows under it up. */
+.tourtois-launcher-grid > li:has(.tourtois-launcher-installing) {
+  position: relative;
+}
+.tourtois-launcher-installing {
+  position: absolute;
+  inset-block-end: calc(var(--text-sm) * 1.5 + var(--spacing-sm));
+  max-inline-size: 100%;
 }
 .tourtois-launcher-grid[data-size="lg"] .caps-app-grid-icon {
   width: 4rem;

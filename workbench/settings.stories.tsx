@@ -1,5 +1,4 @@
-import { msw, type Story, type StoryDefault } from "@ladle/react";
-import { Connectors as HubConnectors } from "../../hub/src/customer/settings/Connectors.js";
+import type { Story, StoryDefault } from "@ladle/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
@@ -13,9 +12,8 @@ import {
   desktopCatalogFixture,
 } from "./desktop-methods.fixture.js";
 import { desktopSettingsHandler } from "../src/desktop/consent.js";
-import { SystemSettings } from "../src/SystemSettings.js";
+import { SettingsWindow } from "../src/SettingsWindow.js";
 import type { SettingsLocation } from "../src/settings-routes.js";
-import { workbenchPorts } from "./host-ports.js";
 import type { SettingsSectionPorts } from "../src/settings-sections.js";
 import {
   DiscordChannels,
@@ -28,8 +26,12 @@ import {
   type WebsiteSite,
 } from "../src/WebsiteChannels.js";
 import type { KeysPort } from "../src/Keys.js";
-import type { VaultPort, VaultUse, VaultView } from "../src/Vault.js";
-import { OysterImageModels } from "../src/oyster-platform-controls.js";
+import {
+  Vault,
+  type VaultPort,
+  type VaultUse,
+  type VaultView,
+} from "../src/Vault.js";
 import { SettingsSectionHead } from "../src/settings-item.js";
 import type {
   ConnectionsPort,
@@ -46,12 +48,12 @@ import {
 import { DefaultAppsFixture, SellingFixture } from "./settings-host.fixture.js";
 import "./workbench.css";
 
-export default { title: "Desktop / System Settings" } satisfies StoryDefault;
+export default { title: "Desktop / Settings" } satisfies StoryDefault;
 
 function settings(
   initial: SettingsLocation,
   state: "full" | "icons" | "calls" = "full",
-  ports: SettingsSectionPorts = workbenchPorts,
+  ports: SettingsSectionPorts = {},
 ): Story {
   const fixture = createDesktopFixture();
   const Story: Story = () => {
@@ -127,7 +129,7 @@ function settings(
     };
     return (
       <QueryClientProvider client={client}>
-        <SystemSettings
+        <SettingsWindow
           location={location}
           onNavigate={setLocation}
           desktopConsentReadyAt={0}
@@ -159,7 +161,6 @@ export const AppIcons = settings(
   "icons",
 );
 const appTabPorts: SettingsSectionPorts = {
-  ...workbenchPorts,
   appPermissions: workbenchAppPermissions,
   appAdvanced: workbenchAppAdvanced,
 };
@@ -183,29 +184,22 @@ export const AppAdvanced = settings(
   "full",
   appTabPorts,
 );
-// The Settings home lists every section this host offers, with its counts.
-const homePorts: SettingsSectionPorts = {
-  ...workbenchPorts,
+// The sections only a hosted Team has, beside the ones every host offers.
+const teamPorts: SettingsSectionPorts = {
+  identity: { name: "Mycelium Labs", scope: "team", role: "Owner" },
   defaults: DefaultAppsFixture,
   selling: SellingFixture,
-  summary: { defaultAppCount: 4, computerCount: 2 },
-  team: {
-    openMembers: () => undefined,
-    close: { available: true, open: () => undefined },
-  },
 };
-export const SettingsHome = settings({ category: "home" }, "full", homePorts);
 export const DefaultApps = settings(
   { category: "defaults" },
   "full",
-  homePorts,
+  teamPorts,
 );
 export const Selling = settings(
   { category: "selling", appId: null },
   "full",
-  homePorts,
+  teamPorts,
 );
-export const Avatar = settings({ category: "avatar" });
 export const DesktopGills = settings({
   category: "apps",
   appKey: "default:grove",
@@ -267,7 +261,10 @@ const channelsDiscordPort: DiscordChannelsPort = {
       agents: channelsFixtureAgents,
       bindings: [channelsFixtureDiscord],
     }),
-  create: () => Promise.resolve(channelsFixtureDiscord),
+  add: {
+    kind: "form",
+    create: () => Promise.resolve(channelsFixtureDiscord),
+  },
   update: () => Promise.resolve(channelsFixtureDiscord),
   registerCommands: () =>
     Promise.resolve({ registered: ["2345678901234567890"], failed: [] }),
@@ -312,7 +309,6 @@ const channelsDiscordPort: DiscordChannelsPort = {
     }),
 };
 const channelsPorts: SettingsSectionPorts = {
-  ...workbenchPorts,
   channels: () => (
     <WebsiteChannels
       port={channelsWebsitePort}
@@ -512,24 +508,21 @@ const keysSampleRecords: readonly KeySummary<string>[] = [
   },
 ];
 
-function keysStory(
-  state: "full" | "empty" = "full",
-  target: "all" | "media" = "all",
-): Story {
+function keysStory(state: "full" | "empty" = "full"): Story {
   const Story: Story = () => {
     const [client] = useState(
       () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
     );
     const [location, setLocation] = useState<SettingsLocation | null>({
       category: "keys",
-      target,
+      target: "all",
     });
     const [port] = useState(() =>
       keysFixture(state === "empty" ? [] : keysSampleRecords),
     );
     return (
       <QueryClientProvider client={client}>
-        <SystemSettings
+        <SettingsWindow
           location={location}
           onNavigate={setLocation}
           desktopConsentReadyAt={0}
@@ -545,10 +538,7 @@ function keysStory(
             setLocation(null);
           }}
           restoreFocus={false}
-          ports={{
-            keys: port,
-            imageModels: OysterImageModels,
-          }}
+          ports={{ keys: port }}
         />
       </QueryClientProvider>
     );
@@ -558,7 +548,6 @@ function keysStory(
 
 export const KeysFull = keysStory();
 export const KeysEmpty = keysStory("empty");
-export const ImageSetup = keysStory("empty", "media");
 
 const day = 24 * 60 * 60 * 1000;
 /** A Team's Vault, in memory: what the host would list, never a value. */
@@ -731,7 +720,7 @@ function vaultStory(
     const [port] = useState(() => vaultFixture(state));
     return (
       <QueryClientProvider client={client}>
-        <SystemSettings
+        <SettingsWindow
           location={location}
           onNavigate={setLocation}
           desktopConsentReadyAt={0}
@@ -747,7 +736,12 @@ function vaultStory(
             setLocation(null);
           }}
           restoreFocus={false}
-          ports={{ vault: port, keys: keysFixture([]) }}
+          ports={{
+            vault: ({ target }) => (
+              <Vault port={port} focus={target === "model"} />
+            ),
+            keys: keysFixture([]),
+          }}
         />
       </QueryClientProvider>
     );
@@ -784,7 +778,7 @@ const modelKeyProviderFixture = [
 
 // Standalone Connectors: in-memory connections.
 function connectorsStory(
-  options: { hosted?: boolean; connections?: number; byAgent?: boolean } = {},
+  options: { hosted?: boolean; connections?: number } = {},
 ): Story {
   const Story: Story = () => {
     const [client] = useState(
@@ -792,9 +786,7 @@ function connectorsStory(
     );
     const [location, setLocation] = useState<SettingsLocation | null>({
       category: "connectors",
-      target: options.byAgent
-        ? { kind: "agent", agentId: "gardener" }
-        : { kind: "list" },
+      target: { kind: "list" },
     });
     const [port] = useState((): ConnectionsPort => {
       const view: ConnectionsView = {
@@ -829,8 +821,9 @@ function connectorsStory(
         ).slice(0, options.connections ?? 1),
       };
       return {
+        canManage: true,
         list: () => Promise.resolve(structuredClone(view)),
-        add: () => Promise.resolve({ authorizeUrl: null }),
+        addInHost: () => Promise.resolve(),
         grant: () => Promise.resolve(),
         ungrant: () => Promise.resolve(),
         remove: () => Promise.resolve(),
@@ -839,25 +832,12 @@ function connectorsStory(
         hostAdd: options.hosted
           ? { label: "App or repository", target: { kind: "new" } }
           : undefined,
-        hostSections: options.byAgent
-          ? ({ target, onNavigate }) => (
-              <HubConnectors
-                teamId="workbench"
-                actorIsTeamOwner
-                target={target}
-                onNavigate={onNavigate}
-                computers={[]}
-                apps={[]}
-              />
-            )
-          : options.hosted
-            ? HostedConnectors
-            : undefined,
+        hostSections: options.hosted ? HostedConnectors : undefined,
       };
     });
     return (
       <QueryClientProvider client={client}>
-        <SystemSettings
+        <SettingsWindow
           location={location}
           onNavigate={setLocation}
           desktopConsentReadyAt={0}
@@ -878,64 +858,6 @@ function connectorsStory(
       </QueryClientProvider>
     );
   };
-  if (options.byAgent)
-    Story.msw = [
-      msw.http.get("/api/teams/workbench/agents", () =>
-        msw.HttpResponse.json({
-          agents: [
-            { agentId: "gardener", name: "Gardener" },
-            { agentId: "librarian", name: "Librarian" },
-          ],
-        }),
-      ),
-      msw.http.get("/api/teams/workbench/connectors", () =>
-        msw.HttpResponse.json({
-          connectors: [
-            {
-              id: "team-git",
-              kind: "git",
-              name: "Team Git",
-              description: "Team repositories",
-              binding: null,
-              status: "available",
-              levels: ["read", "write"],
-              access: [],
-              installationId: null,
-              requiresComputer: false,
-              computerPolicyConfigured: false,
-              allowedComputerIds: null,
-              relationships: [],
-            },
-          ],
-        }),
-      ),
-      msw.http.get("/api/teams/workbench/git/team/grants", () =>
-        msw.HttpResponse.json({
-          grants: [
-            {
-              agentId: "gardener",
-              version: 1,
-              operations: [
-                "git.team.list",
-                "git.team.read",
-                "git.team.write",
-                "git.team.apps",
-              ],
-              repositories: { kind: "all-team-repositories" },
-            },
-            {
-              agentId: "librarian",
-              version: 1,
-              operations: ["git.team.read"],
-              repositories: {
-                kind: "selected-repositories",
-                names: ["handbook"],
-              },
-            },
-          ],
-        }),
-      ),
-    ];
   return Story;
 }
 
@@ -973,48 +895,4 @@ export const ConnectorsHostedEmpty = connectorsStory({
 export const ConnectorsHosted = connectorsStory({
   hosted: true,
   connections: 2,
-});
-
-export const ConnectorsByAgent = connectorsStory({
-  hosted: true,
-  byAgent: true,
-});
-
-// Same admitted Site projections as the hosted settings proof.
-export const Sites = settings({ category: "sites" }, "full", {
-  ...workbenchPorts,
-  sites: {
-    scope: "workbench-sites",
-    canManage: true,
-    canDelete: true,
-    list: () =>
-      Promise.resolve(
-        [
-          {
-            siteId: "site_garden",
-            name: "garden-notes",
-            url: "https://garden-acme.sites.example.test/",
-            visibility: "public" as const,
-            releaseId: "release_garden",
-          },
-          {
-            siteId: "site_handbook",
-            name: "team-handbook",
-            url: "https://handbook-acme.sites.example.test/",
-            visibility: "unlisted" as const,
-            shareUrl: "https://handbook-fixture-initial.sites.example.test/",
-            releaseId: "release_handbook",
-          },
-        ].map((site) => ({
-          ...site,
-          traffic: {
-            day: "2026-12-01",
-            requests: 2,
-            dailyLimitWithoutCredit: 1000,
-            resetsAt: "2026-12-02T00:00:00Z",
-          },
-        })),
-      ),
-    change: () => Promise.resolve(),
-  },
 });

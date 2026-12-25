@@ -1,4 +1,7 @@
-import type { WindowFailedWhile } from "@fungi.computer/nacre/window-manager";
+import {
+  WindowNotOpenedError,
+  type WindowFailedWhile,
+} from "@fungi.computer/nacre/window-manager";
 import { describeAppError } from "@fungi.computer/agar/errors";
 
 /** What a failed window's card says, and whether the App may have run. */
@@ -20,6 +23,12 @@ export function windowFailureCopy(
   failedWhile: WindowFailedWhile | undefined,
   appTitle: string,
 ): WindowFailureCopy {
+  if (error instanceof WindowNotOpenedError)
+    return {
+      title: `${appTitle} did not finish opening`,
+      message: "Reopen it to try again.",
+      duringCall: false,
+    };
   const refused = {
     CAPABILITY_DENIED: {
       title: "Access needed",

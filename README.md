@@ -1,7 +1,7 @@
 # Tourtois
 
 **The desktop for your AI Apps.** Open Grove, Prints, Inkcap and Shed side by
-side in one browser tab, on one Computer, and arrange them the way you work.
+side in one browser tab and arrange them the way you work.
 
 ![The Tourtois desktop for a Team called Fernwood Garden Co.: Grove with a planting-plan conversation, a Prints wall of photographs, Inkcap editing garden.ts and Shed's terminal, tiled together](docs/media/desktop.png)
 
@@ -14,35 +14,35 @@ side in one browser tab, on one Computer, and arrange them the way you work.
 - **Works on a phone.** Apps open as a full-screen sheet, and **Show desktop**
   brings you back without losing unsaved work.
 - **Safe by design.** Every App other than Tourtois runs in its own sandboxed
-  frame, and System Settings shows which permissions each App holds.
+  frame, and Settings shows which permissions each App holds.
 - **Yours to change.** Fork Tourtois, edit it and install your version.
 
 ## Quick start
 
-Tourtois is the shell of [Oyster](https://github.com/fungi-computer/oyster), the
-open App host that runs on your own Cloudflare account. When you sign in to an
-Oyster, Tourtois is what you see. On a deployed Oyster (see the
-[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+Tourtois is the desktop of [Oyster](https://github.com/fungi-computer/oyster),
+the open-source App host you run yourself. When you sign in to an Oyster,
+Tourtois is what you see. To try it on your own machine you need Node 24.2 or
+newer and Git:
+
+```sh
+npx @fungi.computer/oyster try
+```
+
+Open the sign-in link it prints. The desktop opens first; the other starter Apps
+appear in the launcher as they build.
+
+On an Oyster deployed to your Cloudflare account (see
+[Deploy to Cloudflare](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
-Sign in at `$OYSTER_URL/login` with the owner key. To look around first, run the
-real desktop with sample data from a Fungi monorepo checkout with dependencies
-installed:
-
-```sh
-pnpm workbench:prepare
-pnpm exec ladle serve --port 61983
-```
-
-Then open
-<http://localhost:61983/?story=desktop--workspace&mode=preview&theme=light>.
-This is sample data (a sample Team desktop with the launcher and a Grove
-window), not a live Oyster.
+It builds the starter Apps (Tourtois, Bonsai, Shed, Inkcap, Trellis, Prints,
+Grove and Settings), shows the permissions they ask for and installs them when
+you confirm. Sign in at `$OYSTER_URL/login` with the owner key.
 
 ## Common tasks
 
@@ -53,8 +53,8 @@ window), not a live Oyster.
 - Use the focused App's own menus in the top bar.
 - Keep small live views of Apps on the desktop, such as Grove's inbox, and
   **Arrange desktop** to add, move, resize and remove them.
-- Open **System Settings…** from the mushroom menu for App permissions, keys and
-  agent connectors.
+- Open **Settings…** from the mushroom menu for App permissions, keys and agent
+  connectors.
 - On a phone, Apps open as a full-screen sheet over the desktop, and **Show
   desktop** brings it back without losing unsaved work.
 
@@ -82,7 +82,7 @@ run:
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
 The installer clones this repository and the six others, seeds each on your
@@ -112,8 +112,8 @@ does.
 
 To work from GitHub instead, fork this repository and point the installer at
 your forks with `--repositories <base URL>` and `--ref <branch or tag>`. The
-installer reads all seven starter Apps from that base, so fork them under one
-account.
+installer reads every starter App from that base, so fork them all under one
+account. The Settings App's repository is called `terrarium`.
 
 ### How a host mounts it
 
@@ -126,16 +126,13 @@ bundles it, and a fork mounts the same way.
 
 Tourtois asks the host to mount each App in that App's own sandboxed frame,
 under its own installation, Release and permissions. Tourtois imports no host
-implementation package. Standalone App Permissions frame Oyster's own grants
-page, also available without a shell; the changed Oyster and Tourtois ship
-together. Other Settings sections still use their existing host-backed ports:
-this repair does not frame Keys, MCP servers, Computers or the consent dialog.
+code. The host supplies the Settings pages.
 
 ### Agent tools
 
 Agents can arrange your desktop. Through Oyster's MCP endpoint, or at
 `POST $OYSTER_URL/apps/tourtois/methods/<name>` with a key (see
-[Git, keys and MCP](https://github.com/fungi-computer/oyster#git-keys-and-mcp)),
+[Git, keys and MCP](https://github.com/fungi-computer/oyster#connect-your-agents)),
 they call:
 
 | Method                                                             | What it does                                                    |
@@ -145,8 +142,7 @@ they call:
 | `layout.launcher` / `layout.set` / `layout.reset`                  | Pins or hides launcher Apps, replaces the layout, or resets it. |
 
 Each change names the revision it is based on, and a stale revision is refused
-rather than overwriting a newer arrangement. In a connected browser, an agent's
-change shows **Your Agent arranged the desktop** with **Undo** for ten seconds.
+rather than overwriting a newer arrangement.
 
 ### Build and check
 
@@ -168,27 +164,11 @@ layout. [src/shell-module.ts](src/shell-module.ts) is the `mountShell` entry,
 can supply. The agent tools are in [backend/methods.ts](backend/methods.ts), and
 [package.json](package.json) declares what the shell asks of its host.
 
-#### Open windows and new versions
+#### New versions
 
-The directory refreshes every minute while the desktop is visible, every three
-seconds while starter Apps are installing, and on host change notifications. A
-changed active Release leaves the existing App mounted and offers **New version
-available — Reload** in its existing window footer. The footer already owns host
-status; the header remains the App's navigation and window controls.
-
-Reload uses Oyster's ordinary window replacement and asks the mounted App's
-close veto before disposing it. Refusal leaves the old window and the Reload
-offer intact. Acceptance mounts the active Release; closing and reopening also
-uses the active Release without a notice. If a reopen races a Release update,
-the shell refreshes a refused stale launch through its existing bounded
-selection recovery before opening the current Release. This does not transfer
-unsaved memory or preserve obsolete backend authority. Permission changes and
-explicit selection-changed recovery retain their existing reconciliation
-behavior.
-
-With the Tourtois workbench running, `pnpm test:window-new-version` exercises
-the directory change, footer action and reopen at desktop and phone widths.
-`test/window-status-bar.test.tsx` proves the Reload close veto.
+When an App you have open gets a new Release, its window keeps running and its
+footer offers **New version available — Reload**. Reload asks the App first, so
+unsaved work can stop it.
 
 ### License
 

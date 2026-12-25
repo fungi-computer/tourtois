@@ -1,5 +1,4 @@
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { SettingsSectionHead } from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import {
   readComputerFailure,
@@ -7,6 +6,7 @@ import {
 } from "@fungi.computer/agar/computer";
 import {
   computerIdleSleepAfterText,
+  computerMadeRoomNotice,
   computerRestartConfirmationText,
 } from "@fungi.computer/agar/computer-contracts";
 import {
@@ -15,16 +15,13 @@ import {
   computerSizeCatalog,
   computerSizeOrder,
   computerSizeResourcesText,
-  type ComputerCreditNeed,
   computerUnsavedFilesSchema,
   type ComputerUnsavedFiles,
 } from "@fungi.computer/agar/computer-contracts";
 import { optimisticMutation } from "@fungi.computer/agar/query";
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
-import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
-import { Field, FormFooter } from "@fungi.computer/caps/components/field";
-import { KeycapButton } from "@fungi.computer/caps/components/keycap";
+import { DataList } from "@fungi.computer/caps/components/data-list";
+import { FormFooter } from "@fungi.computer/caps/components/field";
 import {
   Dialog,
   DialogClose,
@@ -38,6 +35,7 @@ import {
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { Status } from "@fungi.computer/caps/components/status";
 import { toast } from "@fungi.computer/caps/components/toaster";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { Switch } from "@fungi.computer/caps/components/switch";
 import {
@@ -47,7 +45,11 @@ import {
   type SubmitResult,
 } from "@fungi.computer/caps/form";
 import { Sigil } from "@fungi.computer/sigils";
-import { SettingsItem } from "./settings-item.js";
+import {
+  SettingsGroup,
+  SettingsPageHead,
+  SettingsRow,
+} from "./settings-item.js";
 import {
   teamComputerDirectorySchema,
   teamComputerSchema,
@@ -195,7 +197,12 @@ export type OysterComputersPort = Readonly<{
    */
   sizePrices?: Readonly<Record<ComputerSize, string>>;
   /** Hosts that bill say when the Team cannot pay for a new Computer. */
-  creditNeeded?(): Promise<ComputerCreditNeed | null>;
+  credit?: Readonly<{
+    /** Why it can't, or null when it can. */
+    missing(): Promise<string | null>;
+    /** Take the person to where credit is added. */
+    add(): void;
+  }>;
   start(computerId: string): Promise<void>;
   /**
    * Hosts whose owner may stop a running Computer supply this. Durable
@@ -258,22 +265,19 @@ const capacityRefusal = z.looseObject({
   reason: z.string().min(1).max(1_024),
 });
 
+/** The Team's credit doesn't cover a start; the message says what helps. */
+export class ComputerCreditRefused extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ComputerCreditRefused";
+  }
+}
+
 /**
  * The host answered that this Computer has no such switch (a local trial's
  * own machine has no sleep or egress policy). Unlike a failed check, there
  * is nothing to retry, so Settings draws no row for it.
  */
-/** The Team's credit does not cover a start; `billingUrl` is where to add some. */
-export class ComputerCreditRefused extends Error {
-  constructor(
-    message: string,
-    readonly billingUrl: string,
-  ) {
-    super(message);
-    this.name = "ComputerCreditRefused";
-  }
-}
-
 export class SwitchUnavailable extends Error {
   constructor() {
     super("This Computer does not have that setting.");
@@ -451,33 +455,26 @@ const computerSettings = {
 
 /**
  * One per-Computer setting row, the same wherever a Computer's switches show:
- * a Sigil and label, help under it, and the control opposite.
+ * its label, help under it, and the control opposite.
  */
 export function ComputerSettingRow({
   setting,
   description,
-  error,
   children,
 }: {
   setting: ComputerSwitchSetting;
   description?: ReactNode;
-  error?: ReactNode;
   /** The setting's Switch, or a retry key while it cannot be read. */
   children: ReactElement;
 }) {
   const { label, sigil } = computerSettings[setting];
   return (
-    <DataRow>
-      <Field
-        orientation="horizontal"
-        icon={<Sigil name={sigil} />}
-        label={label}
-        description={description}
-        error={error}
-      >
-        {children}
-      </Field>
-    </DataRow>
+    <SettingsRow
+      icon={<Sigil name={sigil} size={16} />}
+      title={label}
+      detail={description}
+      end={children}
+    />
   );
 }
 
@@ -508,22 +505,27 @@ function ComputerSwitch({
       mutationFn: write,
     }),
   );
+  const readError =
+    current.error instanceof SwitchUnavailable ? null : current.error;
+  useEffect(() => {
+    if (readError === null) return;
+    toast.error(
+      failureMessage(
+        `${label} for ${computer.name} could not be read`,
+        readError,
+      ),
+      {
+        toasterId: WORKBENCH_NOTICES,
+        id: `computer-switch-read:${setting}:${computer.computerId}`,
+      },
+    );
+  }, [readError, label, setting, computer.name, computer.computerId]);
   if (current.error instanceof SwitchUnavailable) return null;
   return (
-    <ComputerSettingRow
-      setting={setting}
-      description={description}
-      error={
-        current.isError
-          ? `Could not check ${label} for ${computer.name}.`
-          : update.isError
-            ? `Could not save ${label} for ${computer.name}.`
-            : undefined
-      }
-    >
+    <ComputerSettingRow setting={setting} description={description}>
       {current.isError ? (
         <Button
-          size="sm"
+          size="xs"
           variant="outline"
           aria-label={`Retry ${label}`}
           onClick={() => {
@@ -538,7 +540,17 @@ function ComputerSwitch({
           checked={current.data ?? false}
           disabled={locked || current.data === undefined || update.isPending}
           onCheckedChange={(enabled) => {
-            update.mutate(enabled);
+            update.mutate(enabled, {
+              onError: (cause) => {
+                toast.error(
+                  failureMessage(
+                    `${label} for ${computer.name} could not be saved`,
+                    cause,
+                  ),
+                  { toasterId: WORKBENCH_NOTICES },
+                );
+              },
+            });
           }}
         />
       )}
@@ -604,11 +616,7 @@ function KeepAwake({
 
 /** Keep awake's help; hosts that bill idle time say so. */
 export const keepAwakeHelp = (idleMetered: boolean) =>
-  `${
-    idleMetered
-      ? "Stays on when idle, and idle time is charged."
-      : "Stays on when idle."
-  } Off, it sleeps after ${computerIdleSleepAfterText()} idle.`;
+  `Off: sleeps after ${computerIdleSleepAfterText()}. On: ${idleMetered ? "idle is charged" : "never sleeps"}.`;
 
 /**
  * The shared create input (`computerCreateInputSchema`: name and size), with
@@ -619,7 +627,6 @@ const createComputerSchema = (prices: OysterComputersPort["sizePrices"]) =>
     name: computerCreateInputSchema.shape.name.meta(
       field({
         label: "Name",
-        icon: <Sigil name="computer" />,
         placeholder: "Leave blank for a generated name",
         maxLength: 256,
       }),
@@ -628,7 +635,6 @@ const createComputerSchema = (prices: OysterComputersPort["sizePrices"]) =>
       field({
         label: "Size",
         kind: "select",
-        icon: <Sigil name="computer" />,
         options: Object.fromEntries(
           computerSizeOrder.map((size) => [
             size,
@@ -698,7 +704,11 @@ function ComputerRunStatus({
   const stopped = run?.state === "sleeping" ? run.reason : undefined;
   useEffect(() => {
     if (stopped === undefined) return;
-    toast.error(`${computer.name} stopped: ${stopped}`, {
+    // Put to sleep for a paying Team is nobody's fault: news, not an error.
+    const tell = stopped.startsWith(computerMadeRoomNotice)
+      ? toast.info
+      : toast.error;
+    tell(`${computer.name} stopped: ${stopped}`, {
       toasterId: WORKBENCH_NOTICES,
       id: `computer-stopped:${computer.computerId}:${stopped}`,
     });
@@ -709,7 +719,10 @@ function ComputerRunStatus({
     toast.error(
       failure === ""
         ? `${computer.name} didn't start. Start it again.`
-        : `${computer.name} didn't start: ${failure}. Start it again.`,
+        : /add credit|suspended/iu.test(failure)
+          ? // Starting again fails the same way until that is solved.
+            `${computer.name} didn't start: ${failure}.`
+          : `${computer.name} didn't start: ${failure}. Start it again.`,
       {
         toasterId: WORKBENCH_NOTICES,
         id: `start-failed:${computer.computerId}:${failure}`,
@@ -753,6 +766,28 @@ function ComputerQueueNotice({
       className="tourtois-computer-queue min-h-8 min-w-0"
       label={computerQueueNotice(run.position)}
     />
+  );
+}
+
+/** Why a sleeping Computer stopped, when Fungi ended it, on its own card. */
+function ComputerSleepNotice({
+  teamId,
+  computer,
+  port,
+}: {
+  teamId: string;
+  computer: TeamComputer;
+  port: OysterComputersPort;
+}) {
+  const run = useComputerRunState(teamId, computer, port).data;
+  if (run?.state !== "sleeping" || run.reason === undefined) return null;
+  return (
+    <p
+      role="status"
+      className="tourtois-sleep-notice m-0 text-xs text-(--stipe-fg-muted)"
+    >
+      {`Stopped: ${run.reason}`}
+    </p>
   );
 }
 
@@ -964,16 +999,17 @@ export function ComputerStopButton({
   const subject = confirmation?.runtimeId ? "Restart" : "Stop";
   return (
     <>
-      <KeycapButton
-        density="compact"
-        label={busy && restart ? "Restarting…" : action}
-        icon={<Sigil name={restart ? "run" : "stop"} />}
+      <Button
+        size="xs"
+        variant="outline"
         aria-label={`${action} ${name}`}
         disabled={disabled || busy}
         onClick={() => {
           setConfirmation(restart ? { runtimeId: restart } : {});
         }}
-      />
+      >
+        {busy && restart ? "Restarting…" : action}
+      </Button>
       <Dialog
         open={confirmation !== null}
         onOpenChange={(next) => {
@@ -1212,19 +1248,20 @@ function ComputerLifecycleKeys({
   // A start that waits for a free server costs nothing and can be taken back.
   if (canStop && run.data?.state === "queued")
     return (
-      <KeycapButton
-        density="compact"
-        label="Cancel"
+      <Button
+        size="xs"
+        variant="outline"
         aria-label={`Cancel starting ${computer.name}`}
         disabled={disabled || busy}
         onClick={onCancel}
-      />
+      >
+        Cancel
+      </Button>
     );
   return (
-    <KeycapButton
-      density="compact"
-      label="Start"
-      icon={<Sigil name="run" />}
+    <Button
+      size="xs"
+      variant="outline"
       aria-label={`Start ${computer.name}`}
       disabled={
         disabled ||
@@ -1233,7 +1270,9 @@ function ComputerLifecycleKeys({
         run.data?.state === "queued"
       }
       onClick={onStart}
-    />
+    >
+      Start
+    </Button>
   );
 }
 
@@ -1249,14 +1288,43 @@ type Action =
   | Readonly<{ kind: "start" | "cancel" | "select"; computerId: string }>;
 
 /** Owner Settings over the host's existing inventory and optional default. */
+const deletingRefetchMs = 5_000;
+
+/** A Computer on its way out: nothing can be done with it, only watched. */
+function DeletingComputer({ computer }: { computer: TeamComputer }) {
+  const problem = computer.deleting?.problem;
+  return (
+    <SettingsGroup
+      title={computer.name}
+      className="tourtois-computer"
+      aside={<Status size="compact" tone="warning" label="Deleting" />}
+    >
+      <DataList density="compact" aria-label={`${computer.name} deletion`}>
+        <SettingsRow
+          icon={<Sigil name="computer" size={16} />}
+          title={
+            problem === undefined
+              ? "Its files are being erased"
+              : "Not deleted yet"
+          }
+          detail={problem ?? "The name is free once they are gone."}
+        />
+      </DataList>
+    </SettingsGroup>
+  );
+}
+
 export function OysterComputers({
   teamId,
   port,
   onChanged,
+  details,
 }: {
   teamId: string;
   port: OysterComputersPort;
   onChanged: () => void;
+  /** What else this host knows about a Computer, under its settings. */
+  details?: (computer: TeamComputer) => ReactNode;
 }) {
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
@@ -1268,6 +1336,11 @@ export function OysterComputers({
   const inventory = useQuery({
     queryKey: tourtoisQueryKeys.oysterComputerPage(teamId, offset),
     queryFn: () => port.list(offset),
+    // A delete finishes on the host's own time; the page follows it.
+    refetchInterval: (query) =>
+      query.state.data?.computers.some((computer) => computer.deleting)
+        ? deletingRefetchMs
+        : false,
   });
   const selected = useQuery({
     queryKey: selectionKey,
@@ -1345,13 +1418,14 @@ export function OysterComputers({
           input.kind === "restart"
             ? "Restart failed because the Computer stopped responding. Try Restart again."
             : "The Computer stopped responding. Use Restart.";
-      if (cause instanceof ComputerCreditRefused)
+      const addCredit = port.credit?.add;
+      if (cause instanceof ComputerCreditRefused && addCredit !== undefined)
         toast.error(message, {
           toasterId: WORKBENCH_NOTICES,
           action: {
             label: "Add credit",
             onClick: () => {
-              globalThis.location.assign(cause.billingUrl);
+              addCredit();
             },
           },
         });
@@ -1401,8 +1475,8 @@ export function OysterComputers({
   });
   const credit = useQuery({
     queryKey: tourtoisQueryKeys.oysterCreditNeed(teamId),
-    enabled: port.creditNeeded !== undefined,
-    queryFn: () => port.creditNeeded?.() ?? Promise.resolve(null),
+    enabled: port.credit !== undefined,
+    queryFn: () => port.credit?.missing() ?? Promise.resolve(null),
   });
   useEffect(() => {
     if (credit.error)
@@ -1462,7 +1536,10 @@ export function OysterComputers({
   const paged = offset > 0 || inventory.data?.nextOffset != null;
   return (
     <section className="tourtois-settings-stack" aria-label="Computers">
-      <SectionHeading>Computers</SectionHeading>
+      <SettingsPageHead
+        title="Computers"
+        intro="Choose each Computer's outside access. Apps and Agents still need their own permissions."
+      />
       <ComputerRefusedDialog
         refused={unsaved}
         busy={action.isPending}
@@ -1477,11 +1554,6 @@ export function OysterComputers({
           });
         }}
       />
-      <p className="tourtois-settings-lede">
-        {selection === undefined
-          ? "Manage your Team's Computers."
-          : "Choose the default Computer used for new App configurations."}
-      </p>
       {port.egressPolicy !== undefined && policyStatus === "unavailable" ? (
         <div role="alert" className="tourtois-settings-notice">
           <p>Internet access policy is unavailable; switches are locked.</p>
@@ -1524,114 +1596,136 @@ export function OysterComputers({
           }
         />
       ) : null}
-      {computers.map((computer) => {
-        const isDefault =
-          selection !== undefined &&
-          selected.isSuccess &&
-          selected.data === computer.computerId;
-        return (
-          <section
-            key={computer.computerId}
-            className="tourtois-computer"
-            aria-label={computer.name}
-          >
-            <SettingsItem
-              icon={<Sigil name="computer" />}
-              title={
-                <>
-                  {computer.name}{" "}
-                  <ComputerRunStatus
-                    teamId={teamId}
-                    computer={computer}
-                    port={port}
-                  />
-                </>
+      <div className="tourtois-settings-columns">
+        {computers.map((computer) => {
+          const isDefault =
+            selection !== undefined &&
+            selected.isSuccess &&
+            selected.data === computer.computerId;
+          if (computer.deleting !== undefined)
+            return (
+              <DeletingComputer key={computer.computerId} computer={computer} />
+            );
+          return (
+            <SettingsGroup
+              key={computer.computerId}
+              title={computer.name}
+              className="tourtois-computer"
+              aside={
+                <ComputerRunStatus
+                  teamId={teamId}
+                  computer={computer}
+                  port={port}
+                />
               }
-              detail={`${computerSizeCatalog[computer.size].label}: ${sizeDetail(computer.size, port.sizePrices)}`}
-              actions={
-                <>
-                  <ComputerLifecycleKeys
-                    teamId={teamId}
-                    computer={computer}
-                    port={port}
-                    disabled={unavailable}
-                    busy={
-                      action.isPending &&
-                      action.variables.kind !== "create" &&
-                      action.variables.kind !== "select" &&
-                      action.variables.computerId === computer.computerId
-                    }
-                    onStart={() => {
-                      action.mutate({
-                        kind: "start",
-                        computerId: computer.computerId,
-                      });
-                    }}
-                    onRestart={(runtimeId) => {
-                      action.mutate({
-                        kind: "restart",
-                        computerId: computer.computerId,
-                        runtimeId,
-                      });
-                    }}
-                    onCancel={() => {
-                      action.mutate({
-                        kind: "cancel",
-                        computerId: computer.computerId,
-                      });
-                    }}
-                    onStop={() => {
-                      action.mutate({
-                        kind: "stop",
-                        computerId: computer.computerId,
-                      });
-                    }}
-                  />
-                  {isDefault ? (
-                    <Status
-                      size="compact"
-                      tone="success"
-                      label="Default for new Apps"
-                    />
-                  ) : selection !== undefined ? (
-                    <KeycapButton
-                      density="compact"
-                      label="Use for new Apps"
-                      icon={<Sigil name="allApps" />}
-                      aria-label={`Use ${computer.name} for new Apps`}
+            >
+              <ComputerQueueNotice
+                teamId={teamId}
+                computer={computer}
+                port={port}
+              />
+              <ComputerSleepNotice
+                teamId={teamId}
+                computer={computer}
+                port={port}
+              />
+              <ComputerUnsaved
+                teamId={teamId}
+                computer={computer}
+                port={port}
+              />
+              <DataList
+                density="compact"
+                aria-label={`${computer.name} settings`}
+              >
+                <SettingsRow
+                  icon={<Sigil name="computer" size={16} />}
+                  title={computerSizeCatalog[computer.size].label}
+                  detail={sizeDetail(computer.size, port.sizePrices)}
+                  end={
+                    <ComputerLifecycleKeys
+                      teamId={teamId}
+                      computer={computer}
+                      port={port}
                       disabled={unavailable}
-                      onClick={() => {
+                      busy={
+                        action.isPending &&
+                        action.variables.kind !== "create" &&
+                        action.variables.kind !== "select" &&
+                        action.variables.computerId === computer.computerId
+                      }
+                      onStart={() => {
                         action.mutate({
-                          kind: "select",
+                          kind: "start",
+                          computerId: computer.computerId,
+                        });
+                      }}
+                      onRestart={(runtimeId) => {
+                        action.mutate({
+                          kind: "restart",
+                          computerId: computer.computerId,
+                          runtimeId,
+                        });
+                      }}
+                      onCancel={() => {
+                        action.mutate({
+                          kind: "cancel",
+                          computerId: computer.computerId,
+                        });
+                      }}
+                      onStop={() => {
+                        action.mutate({
+                          kind: "stop",
                           computerId: computer.computerId,
                         });
                       }}
                     />
-                  ) : null}
-                </>
-              }
-            />
-            <ComputerQueueNotice
-              teamId={teamId}
-              computer={computer}
-              port={port}
-            />
-            <ComputerUnsaved teamId={teamId} computer={computer} port={port} />
-            <DataList
-              density="compact"
-              aria-label={`${computer.name} settings`}
-            >
-              <InternetAccess
-                teamId={teamId}
-                computer={computer}
-                port={port}
-                policy={policyStatus}
-              />
-              <KeepAwake teamId={teamId} computer={computer} port={port} />
-            </DataList>
-          </section>
-        );
-      })}
+                  }
+                />
+                <InternetAccess
+                  teamId={teamId}
+                  computer={computer}
+                  port={port}
+                  policy={policyStatus}
+                />
+                <KeepAwake teamId={teamId} computer={computer} port={port} />
+                {selection === undefined ? null : (
+                  <SettingsRow
+                    icon={<Sigil name="allApps" size={16} />}
+                    title="New Apps"
+                    detail="The Computer a new App starts on"
+                    end={
+                      isDefault ? (
+                        <Status
+                          size="compact"
+                          tone="success"
+                          label="Default for new Apps"
+                        />
+                      ) : (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          aria-label={`Use ${computer.name} for new Apps`}
+                          disabled={unavailable}
+                          onClick={() => {
+                            action.mutate({
+                              kind: "select",
+                              computerId: computer.computerId,
+                            });
+                          }}
+                        >
+                          Use for new Apps
+                        </Button>
+                      )
+                    }
+                  />
+                )}
+              </DataList>
+              {details?.(computer)}
+            </SettingsGroup>
+          );
+        })}
+      </div>
       {paged ? (
         <div className="tourtois-settings-notice" aria-label="Computer pages">
           <Button
@@ -1657,34 +1751,36 @@ export function OysterComputers({
           </Button>
         </div>
       ) : null}
-      <SettingsSectionHead title="New Computer" />
-      <SchemaForm
-        model={create}
-        layout="columns"
-        aria-label="Create Computer"
-        disabled={unavailable}
-        footer={
-          <FormFooter
-            divider={false}
-            error={create.error}
-            status={needsCredit?.message}
-          >
-            {needsCredit ? (
-              <Button
-                onClick={() => {
-                  globalThis.location.assign(needsCredit.billingUrl);
-                }}
-              >
-                Add credit
-              </Button>
-            ) : (
-              <Button type="submit" disabled={unavailable}>
-                Create Computer
-              </Button>
-            )}
-          </FormFooter>
-        }
-      />
+      <SettingsGroup title="New Computer" padded>
+        <SchemaForm
+          model={create}
+          layout="columns"
+          aria-label="Create Computer"
+          disabled={unavailable}
+          footer={
+            <FormFooter
+              divider={false}
+              error={create.error}
+              status={needsCredit}
+            >
+              {needsCredit ? (
+                <Button
+                  size="xs"
+                  onClick={() => {
+                    port.credit?.add();
+                  }}
+                >
+                  Add credit
+                </Button>
+              ) : (
+                <Button type="submit" size="xs" disabled={unavailable}>
+                  Create Computer
+                </Button>
+              )}
+            </FormFooter>
+          }
+        />
+      </SettingsGroup>
     </section>
   );
 }

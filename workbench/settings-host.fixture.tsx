@@ -1,9 +1,8 @@
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { AppIcon } from "../src/app-icon.js";
-import { SettingsSectionHead } from "../src/settings-item.js";
+import { SettingsPageHead, SettingsSectionHead } from "../src/settings-item.js";
 
 /**
  * Host-side sections the workbench stands in for. Hub owns the real Default
@@ -18,11 +17,11 @@ const roles = [
 
 export function DefaultAppsFixture() {
   return (
-    <section className="tourtois-settings-content" aria-label="Default Apps">
-      <SectionHeading>Default Apps</SectionHeading>
-      <p className="tourtois-settings-lede">
-        Choose which App fills each Team role.
-      </p>
+    <section className="tourtois-settings-stack" aria-label="Default Apps">
+      <SettingsPageHead
+        title="Default Apps"
+        intro="Choose which App fills each Team role."
+      />
       <DataList density="compact" aria-label="Team roles">
         {roles.map((entry) => (
           <DataRow key={entry.role}>
@@ -42,14 +41,11 @@ export function DefaultAppsFixture() {
 
 export function SellingFixture() {
   return (
-    <section
-      className="tourtois-settings-content grid gap-md"
-      aria-label="Selling"
-    >
-      <SectionHeading>Selling</SectionHeading>
-      <p className="tourtois-settings-lede">
-        Sell your Team's Apps on the Bazaar. Fungi keeps 15%.
-      </p>
+    <section className="tourtois-settings-content" aria-label="Selling">
+      <SettingsPageHead
+        title="Selling"
+        intro="Sell your Team's Apps on the Bazaar. Fungi keeps 15%."
+      />
       <SettingsSectionHead
         title="Payouts"
         note="Payouts, bank and tax details are managed by Stripe."
