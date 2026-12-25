@@ -58,6 +58,10 @@ export const hasVisibleAppWindows = hasVisibleWindows<
   HTMLElement
 >;
 
+/** Whether the window's App has not opened yet. */
+export const windowIsOpening = (status: AppWindowProjection["status"]) =>
+  status === "loading" || status === "getting-ready";
+
 /** DOM attachment and App identity belong to the browser host. */
 export function createAppWindowManager(
   options: AppWindowManagerOptions,

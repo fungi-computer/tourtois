@@ -1,7 +1,8 @@
-import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { SettingsSectionHead } from "./settings-item.js";
-import { AppError } from "@fungi.computer/agar";
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
+import {
+  SettingsEmpty,
+  SettingsPageHead,
+  SettingsGroup,
+} from "./settings-item.js";
 import { Button } from "@fungi.computer/caps/components/button";
 import { CopyField } from "@fungi.computer/caps/components/copy-field";
 import {
@@ -39,7 +40,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import * as z from "zod";
 import { ChannelConversations } from "./ChannelConversations.js";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
-import { failureMessage } from "@fungi.computer/agar/errors";
+import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import { tourtoisQueryKeys } from "./queries.js";
 import { requestIds } from "./team-directory.js";
 
@@ -92,8 +93,9 @@ export type WebsiteChannelsPort = Readonly<{
     expectedVersion: number,
     change: WebsiteChange,
   ): Promise<WebsiteSite>;
-  conversations(site: WebsiteSite): Promise<readonly WebsiteConversation[]>;
-  transcript(site: WebsiteSite, sessionId: string): Promise<WebsiteTranscript>;
+  /** A host that shows conversations on its own page leaves both out. */
+  conversations?(site: WebsiteSite): Promise<readonly WebsiteConversation[]>;
+  transcript?(site: WebsiteSite, sessionId: string): Promise<WebsiteTranscript>;
 }>;
 
 const exampleAddress = "https://example.com";
@@ -149,7 +151,7 @@ function addressProblem(entry: string, problem: WebOriginProblem) {
   }
 }
 
-/** The loader tag an owner pastes, as coloured runs; joined, they are the tag. */
+/** The loader tag an owner pastes, as colored runs; joined, they are the tag. */
 export function websiteEmbedSnippet(embedOrigin: string, siteKey: string) {
   return [
     { kind: "tag", text: "<script" },
@@ -216,7 +218,7 @@ async function request(url: URL, init?: RequestInit): Promise<Response> {
 /** Bind owner website controls to this trusted shell's own host. */
 export function createOysterWebsiteChannelsPort(
   origin: URL,
-): WebsiteChannelsPort {
+): Required<WebsiteChannelsPort> {
   const send = (path: string, init?: RequestInit) =>
     request(new URL(path, origin), init);
   const site = (bindingId: string) =>
@@ -276,9 +278,14 @@ export type WebsiteChannelsCopy = Readonly<{
   visitors: (agentName: string) => ReactNode;
   /** What a visitor's chat can trigger, for one Agent. */
   reach: (agentName: string) => ReactNode;
+  /** One line beside the button that adds a website: what its chats cost. */
+  cost?: string;
 }>;
 
 const siteHost = (origin: string) => origin.replace(/^https?:\/\//u, "");
+
+const needsAgent =
+  "Create an Agent first; a website needs one to talk to visitors.";
 
 /**
  * Owner Settings for website chat: bind an Agent to a website, copy the code
@@ -312,72 +319,102 @@ export function WebsiteChannels({
   const [createdSite, setCreatedSite] = useState<string | null>(null);
   const [openSite, setOpenSite] = useState<string | null>(null);
   const agents = directory.data?.agents ?? [];
+  const mayAdd = agents.length > 0 || assistant !== undefined;
   return (
     <section
       className="tourtois-settings-content tourtois-websites grid gap-md"
       aria-label="Channels"
     >
-      <header className="grid gap-xs">
-        <SectionHeading>Channels</SectionHeading>
-        <SettingsSectionHead title="Website" />
-        {copy.intro}
-      </header>
-      {directory.isPending ? <p role="status">Loading Channels…</p> : null}
-      {directory.isError ? (
-        <div role="alert">
-          <p>
-            Channels could not be loaded. Your saved settings have not changed.
+      <SettingsPageHead
+        title="Channels"
+        intro="Where people outside can talk to your Agents."
+      />
+      <SettingsGroup
+        title="Website"
+        note={copy.intro}
+        aside={
+          directory.data === undefined ||
+          adding ||
+          creatingAssistant ||
+          !mayAdd ? undefined : (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                if (agents.length === 0) {
+                  setCreatingAssistant(true);
+                  setGuided(true);
+                } else setAdding(true);
+              }}
+            >
+              {agents.length === 0
+                ? "Set up a website assistant"
+                : "Add website"}
+            </Button>
+          )
+        }
+      >
+        {directory.isPending ? (
+          <p role="status" className="tourtois-settings-group-body">
+            Loading Channels…
           </p>
-          <Button
-            onClick={() => {
-              void directory.refetch();
-            }}
-          >
-            Retry Channels
-          </Button>
-        </div>
-      ) : null}
-      {directory.data ? (
-        <>
-          {directory.data.sites.length > 0 ? (
-            <DataList aria-label="Saved websites">
-              {directory.data.sites.map((site) => (
-                <WebsiteRow
-                  key={site.bindingId}
-                  port={port}
-                  copy={copy}
-                  site={site}
-                  notice={siteNotice?.(site)}
-                  embedOrigin={directory.data.embedOrigin}
-                  hostKind={directory.data.missing.host}
-                  missing={[
-                    ...directory.data.missing.chat,
-                    ...(site.selector.turnstile === true
-                      ? directory.data.missing.check
-                      : []),
-                  ]}
-                  open={openSite === site.bindingId}
-                  justCreated={createdSite === site.bindingId}
-                  onOpenChange={(open) => {
-                    setOpenSite(open ? site.bindingId : null);
-                  }}
-                  agentName={
-                    agents.find((agent) => agent.agentId === site.agentId)
-                      ?.name ?? "Unavailable Agent"
-                  }
-                />
-              ))}
-            </DataList>
-          ) : adding ? null : (
-            <EmptyState
-              variant="quiet"
-              headingLevel={3}
-              title="No websites yet"
-              description="Websites you connect appear here."
-            />
-          )}
-          {creatingAssistant && assistant !== undefined ? (
-            assistant(
+        ) : null}
+        {directory.isError ? (
+          <div role="alert" className="tourtois-settings-group-body">
+            <p>
+              Channels could not be loaded. Your saved settings have not
+              changed.
+            </p>
+            <Button
+              onClick={() => {
+                void directory.refetch();
+              }}
+            >
+              Retry Channels
+            </Button>
+          </div>
+        ) : null}
+        {directory.data === undefined ? null : directory.data.sites.length >
+          0 ? (
+          <DataList aria-label="Saved websites">
+            {directory.data.sites.map((site) => (
+              <WebsiteRow
+                key={site.bindingId}
+                port={port}
+                copy={copy}
+                site={site}
+                notice={siteNotice?.(site)}
+                embedOrigin={directory.data.embedOrigin}
+                hostKind={directory.data.missing.host}
+                missing={[
+                  ...directory.data.missing.chat,
+                  ...(site.selector.turnstile === true
+                    ? directory.data.missing.check
+                    : []),
+                ]}
+                open={openSite === site.bindingId}
+                justCreated={createdSite === site.bindingId}
+                onOpenChange={(open) => {
+                  setOpenSite(open ? site.bindingId : null);
+                }}
+                agentName={
+                  agents.find((agent) => agent.agentId === site.agentId)
+                    ?.name ?? "Unavailable Agent"
+                }
+              />
+            ))}
+            {mayAdd ? null : <SettingsEmpty>{needsAgent}</SettingsEmpty>}
+          </DataList>
+        ) : adding || creatingAssistant ? null : (
+          <DataList density="compact" aria-label="Saved websites">
+            <SettingsEmpty>
+              {mayAdd ? "No websites yet." : needsAgent}
+            </SettingsEmpty>
+          </DataList>
+        )}
+        {creatingAssistant && assistant !== undefined ? (
+          <div className="tourtois-settings-group-body">
+            {assistant(
               () => {
                 // The new Agent must be in the list the form chooses from.
                 void directory.refetch().then(() => {
@@ -389,12 +426,15 @@ export function WebsiteChannels({
                 setCreatingAssistant(false);
                 setGuided(false);
               },
-            )
-          ) : adding ? (
+            )}
+          </div>
+        ) : adding ? (
+          <div className="tourtois-settings-group-body">
             <AddWebsite
               port={port}
               agents={agents}
               guided={guided}
+              cost={copy.cost}
               onDone={(bindingId) => {
                 setAdding(false);
                 setGuided(false);
@@ -404,33 +444,9 @@ export function WebsiteChannels({
                 }
               }}
             />
-          ) : agents.length === 0 && assistant === undefined ? (
-            <p className="text-sm">
-              Create an Agent first; a website needs one to talk to visitors.
-            </p>
-          ) : (
-            <div className="flex justify-end">
-              {/* Like Discord: the main action until a website exists, then
-                  the quiet way to add another. */}
-              <Button
-                variant={
-                  directory.data.sites.length === 0 ? "primary" : "outline"
-                }
-                onClick={() => {
-                  if (agents.length === 0) {
-                    setCreatingAssistant(true);
-                    setGuided(true);
-                  } else setAdding(true);
-                }}
-              >
-                {agents.length === 0
-                  ? "Set up a website assistant"
-                  : "Add website"}
-              </Button>
-            </div>
-          )}
-        </>
-      ) : null}
+          </div>
+        ) : null}
+      </SettingsGroup>
       {children}
     </section>
   );
@@ -517,11 +533,13 @@ function AddWebsite({
   port,
   agents,
   guided,
+  cost,
   onDone,
 }: {
   port: WebsiteChannelsPort;
   agents: readonly WebsiteAgent[];
   guided: boolean;
+  cost: string | undefined;
   onDone: (bindingId: string | null) => void;
 }) {
   const cache = useQueryClient();
@@ -635,7 +653,6 @@ function AddWebsite({
   return (
     <SchemaForm
       model={model}
-      layout="columns"
       aria-label="Add a website"
       disabled={create.isPending}
       footer={
@@ -660,8 +677,13 @@ function AddWebsite({
               Retry saved request
             </Button>
           ) : null}
-          <Button type="submit">
-            {create.isPending ? "Adding website…" : "Add website"}
+          {cost === undefined ? null : <p className="text-sm">{cost}</p>}
+          <Button
+            type="submit"
+            loading={create.isPending}
+            loadingLabel="Adding website…"
+          >
+            Add website
           </Button>
         </FormFooter>
       }
@@ -697,6 +719,8 @@ function WebsiteRow({
 }) {
   const cache = useQueryClient();
   const guideId = useId();
+  const conversations = port.conversations?.bind(port);
+  const transcript = port.transcript?.bind(port);
   const key = tourtoisQueryKeys.websiteChannels(port.scope);
   const [confirmingKey, setConfirmingKey] = useState(false);
   const patch = useMutation({
@@ -724,14 +748,14 @@ function WebsiteRow({
   const closed = active && missing.length > 0;
   const hosts = origins.map(siteHost).join(", ");
   return (
-    <DataRow>
+    <DataRow className="tourtois-website-row">
       <div className="tourtois-connector-row grid gap-md">
         <div className="tourtois-website-summary">
-          <Sigil name="agent" size={28} />
-          <div className="min-w-0 flex-1">
-            <SettingsSectionHead title={agentName} />
-            <p className="tourtois-website-hosts text-sm">{hosts}</p>
-          </div>
+          <Sigil name="agent" size={20} />
+          <h3 className="tourtois-website-name">{agentName}</h3>
+          <p className="tourtois-website-hosts" title={hosts}>
+            {hosts}
+          </p>
           <Status
             appearance="chip"
             label={closed ? "Not ready" : active ? "Active" : "Paused"}
@@ -740,7 +764,7 @@ function WebsiteRow({
           />
           <Button
             variant="outline"
-            size="sm"
+            size="xs"
             aria-controls={guideId}
             aria-expanded={open}
             aria-label={`${open ? "Close" : "Set up"} ${agentName} on ${hosts}`}
@@ -760,7 +784,7 @@ function WebsiteRow({
             <Prose className="tourtois-website-doc">
               <h4>
                 {justCreated
-                  ? "3. Install and test chat"
+                  ? "Install and test chat"
                   : "Add it to your website"}
               </h4>
               <ol>
@@ -769,6 +793,7 @@ function WebsiteRow({
                     <strong>Copy this code.</strong>
                   </p>
                   <CopyField
+                    className="not-prose"
                     layout="block"
                     title="HTML"
                     label="Copy snippet"
@@ -941,25 +966,27 @@ function WebsiteRow({
               </FactRow>
             </DataList>
             {notice}
-            <ChannelConversations
-              keys={{
-                list: tourtoisQueryKeys.websiteConversations(
-                  port.scope,
-                  site.bindingId,
-                ),
-                transcript: (sessionId) =>
-                  tourtoisQueryKeys.websiteTranscript(
+            {conversations && transcript ? (
+              <ChannelConversations
+                keys={{
+                  list: tourtoisQueryKeys.websiteConversations(
                     port.scope,
                     site.bindingId,
-                    sessionId,
                   ),
-              }}
-              load={() => port.conversations(site)}
-              read={(sessionId) => port.transcript(site, sessionId)}
-              speaker="Visitor"
-              empty="No visitor has written yet."
-              label="Website conversations"
-            />
+                  transcript: (sessionId) =>
+                    tourtoisQueryKeys.websiteTranscript(
+                      port.scope,
+                      site.bindingId,
+                      sessionId,
+                    ),
+                }}
+                load={() => conversations(site)}
+                read={(sessionId) => transcript(site, sessionId)}
+                speaker="Visitor"
+                empty="No visitor has written yet."
+                label="Website conversations"
+              />
+            ) : null}
           </div>
         ) : null}
       </div>

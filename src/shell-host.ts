@@ -7,6 +7,7 @@ import {
   type WorkbenchChildHandle,
   type WorkbenchChildLaunch,
   type WorkbenchPlatformDestination,
+  type WorkbenchPlatformDestinationGroup,
   type WorkbenchGillRequest,
   type WorkbenchGillWatch,
 } from "@fungi.computer/nacre/workbench";
@@ -33,6 +34,7 @@ import {
   workbenchComputerDirectorySchema,
   type WorkbenchDirectory,
 } from "@fungi.computer/nacre/workbench-directory";
+import { showShellFailure } from "./app-toast.js";
 
 const teamIdentitySchema = z.strictObject({
   team: z.strictObject({
@@ -76,6 +78,14 @@ const platformDestinationsSchema = z
     }),
   )
   .max(8);
+const platformDestinationGroupsSchema = z
+  .array(
+    z.strictObject({
+      label: z.string().min(1).max(80),
+      destinations: platformDestinationsSchema,
+    }),
+  )
+  .max(8);
 
 function childLaunch(launch: AppLaunchDescriptor): WorkbenchChildLaunch {
   return {
@@ -104,6 +114,10 @@ export type TourtoisShell = Readonly<{
   }): Promise<TeamComputerPage>;
   directory(): Promise<WorkbenchDirectory>;
   platformDestinations(): Promise<readonly WorkbenchPlatformDestination[]>;
+  /** Destinations under a heading; none on a host that offers no such group. */
+  platformDestinationGroups(): Promise<
+    readonly WorkbenchPlatformDestinationGroup[]
+  >;
   settingsSections(): Promise<readonly string[] | null>;
   openPlatformDestination(id: string): Promise<void>;
   takeAppOpenRequest(): Promise<AppOpenInput | null>;
@@ -118,6 +132,14 @@ export type TourtoisShell = Readonly<{
   ): Promise<WorkbenchGillWatch>;
   host: TourtoisAppSurfaceHost;
 }>;
+
+function appForksOf(
+  workbench: TeamWorkbenchHostHandle,
+): PlatformControls["appForks"] {
+  const fork = workbench.forkApp?.bind(workbench);
+  const forkable = workbench.forkableApps?.bind(workbench);
+  return fork && forkable ? { fork, forkable } : undefined;
+}
 
 /** The reserved chord id that opens the leader list. */
 const leaderChordId = commandPaletteReservedChordForUserAgent("").id;
@@ -285,6 +307,7 @@ export function createTourtoisShell(
   let watching: Promise<void> | undefined;
   const platform: PlatformControls = {
     setup: workbench.setup,
+    appForks: appForksOf(workbench),
     retryInstall: workbench.retryInstall?.bind(workbench),
     registerDesktopSettings: (handler) =>
       workbench.registerDesktopSettings(handler),
@@ -305,7 +328,7 @@ export function createTourtoisShell(
           if (invoker?.isConnected) invoker.focus();
         })
         .catch((cause: unknown) => {
-          console.error("Tourtois shell operation failed", cause);
+          showShellFailure("Settings did not open", cause);
           return undefined;
         });
     },
@@ -334,6 +357,10 @@ export function createTourtoisShell(
       workbenchDirectorySchema.parse(await workbench.directory()),
     platformDestinations: async () =>
       platformDestinationsSchema.parse(await workbench.platformDestinations()),
+    platformDestinationGroups: async () =>
+      platformDestinationGroupsSchema.parse(
+        (await workbench.platformDestinationGroups?.()) ?? [],
+      ),
     settingsSections: async () =>
       z
         .array(z.string())

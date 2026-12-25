@@ -1,25 +1,14 @@
 import type {
   ConnectionAccess,
-  ConnectionDraft,
   ConnectionRecord,
   ConnectionsPort,
   ConnectionsView,
 } from "./connections-contract.js";
-import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
-import {
-  DataList,
-  DataRow,
-  FactRow,
-} from "@fungi.computer/caps/components/data-list";
-import { FieldSet, FormFooter } from "@fungi.computer/caps/components/field";
-import {
-  CheckKey,
-  CheckKeys,
-} from "@fungi.computer/caps/components/icon-checkbox";
-import { KeycapButton } from "@fungi.computer/caps/components/keycap";
-import { SchemaForm, field, useSchemaForm } from "@fungi.computer/caps/form";
+import { Checkbox } from "@fungi.computer/caps/components/checkbox";
+import { DataList } from "@fungi.computer/caps/components/data-list";
+import { Select } from "@fungi.computer/caps/components/select";
+import { Status } from "@fungi.computer/caps/components/status";
 import { Sigil } from "@fungi.computer/sigils";
 import {
   queryOptions,
@@ -27,7 +16,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { Plug } from "lucide-react";
+import { Fragment, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,8 +25,13 @@ import {
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
 import type { ConnectorsTarget, Navigate } from "./settings-sections.js";
-import * as z from "zod";
-import { SettingsItem, SettingsSectionHead } from "./settings-item.js";
+import { SettingsConfirm } from "./settings-confirm.js";
+import {
+  SettingsGroup,
+  SettingsEmpty,
+  SettingsPageHead,
+  SettingsRow,
+} from "./settings-item.js";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
@@ -52,22 +47,27 @@ const toolsQuery = (port: ConnectionsPort, connectionId: string) =>
 const authText = {
   none: "No token",
   token: "Token sealed",
-  oauth: "Signed in",
+  oauth: "Sign-in",
 } as const;
-const stateText = {
-  connected: "",
-  pending: " · Waiting for sign-in",
-  reconnect_required: " · Sign in again",
+const stateStatus = {
+  connected: { label: "Connected", tone: "success" },
+  pending: { label: "Waiting for sign-in", tone: "warning" },
+  reconnect_required: { label: "Sign in again", tone: "warning" },
 } as const;
-const accessText = (access: ConnectionAccess) =>
+const accessText = (
+  kind: ConnectionRecord["kind"],
+  access: ConnectionAccess,
+) =>
   access === "all"
-    ? "All tools"
+    ? kind === "mcp"
+      ? "All tools"
+      : "All operations"
     : access === "read"
       ? "Read only"
       : `${String(access.length)} selected`;
 
 /**
- * Connections settings: what this instance reaches outside, which Agents may
+ * Connections: what this instance reaches outside, which Agents may
  * use it, and how much. Secrets stay with the owner, never with an Agent.
  */
 export function Connections({
@@ -80,106 +80,89 @@ export function Connections({
   onNavigate: Navigate;
 }) {
   const client = useQueryClient();
-  const view = useQuery({ queryKey, queryFn: () => port.list() });
+  const view = useQuery({
+    queryKey,
+    queryFn: () => port.list(),
+    // A sign-in finishes in another tab: look again when the person is back.
+    refetchOnWindowFocus: "always",
+  });
   const refresh = () => client.invalidateQueries({ queryKey });
   const remove = useMutation({
     mutationFn: (connectionId: string) => port.remove(connectionId),
-    onSuccess: refresh,
+    // A failed change may have been saved all the same: read what holds now.
+    onSettled: refresh,
     onError: (cause) => {
-      toast.error(failureMessage("The connector could not be removed", cause), {
-        toasterId: WORKBENCH_NOTICES,
-      });
+      toast.error(
+        failureMessage("The connection could not be removed", cause),
+        {
+          toasterId: WORKBENCH_NOTICES,
+        },
+      );
     },
   });
   const agents = view.data?.agents ?? [];
   const connections = view.data?.connections ?? [];
-  // A fresh form after each connection, so the token field empties.
-  const [formKey, setFormKey] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<ConnectionRecord | null>(null);
   const HostSections = port.hostSections;
+  const manage = port.canManage;
+  const askHost = useMutation({
+    mutationFn: () => port.addInHost(),
+    onSettled: refresh,
+    onError: (cause) => {
+      toast.error(failureMessage("The connection could not be added", cause), {
+        toasterId: WORKBENCH_NOTICES,
+      });
+    },
+  });
+  const startAdding = () => {
+    askHost.mutate();
+  };
   return (
     <section
       className="tourtois-settings-content tourtois-connectors"
-      aria-label="Connectors"
+      aria-label="Connections"
     >
-      <div className="tourtois-connectors-head">
-        <SectionHeading>Connectors</SectionHeading>
-        {view.isSuccess && !adding ? (
-          port.hostAdd ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="primary" size="sm" />}
-              >
-                Add connector
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setAdding(true);
-                  }}
+      <SettingsPageHead
+        title="Connections"
+        intro="Connect outside services, then choose which Agents may use them."
+        action={
+          manage && view.isSuccess ? (
+            port.hostAdd ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="primary" size="xs" />}
                 >
-                  Remote MCP server
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (port.hostAdd)
-                      onNavigate({
-                        category: "connectors",
-                        target: port.hostAdd.target,
-                      });
-                  }}
-                >
-                  {port.hostAdd.label}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              Add connector
-            </Button>
-          )
-        ) : null}
-      </div>
-      <SettingsSectionHead
-        title="Remote MCP servers"
-        note="Connect a remote MCP server, then choose which Agents may use it. A token is sealed by this host, never given to an Agent, and never shown again."
+                  Add connection
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={startAdding}>
+                    Remote MCP server
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      if (port.hostAdd)
+                        onNavigate({
+                          category: "connectors",
+                          target: port.hostAdd.target,
+                        });
+                    }}
+                  >
+                    {port.hostAdd.label}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button variant="primary" size="xs" onClick={startAdding}>
+                Add connection
+              </Button>
+            )
+          ) : undefined
+        }
       />
-      {view.data?.callbackUrl ? (
-        <div className="tourtois-settings-fact">
-          <DataList density="compact" aria-label="Sign-in redirect URL">
-            <FactRow
-              icon={<Sigil name="internet" />}
-              label="Sign-in redirect URL"
-            >
-              <code>
-                {view.data.callbackUrl.split("/").map((part, index) => (
-                  <span key={index}>
-                    {index > 0 ? (
-                      <>
-                        /<wbr />
-                      </>
-                    ) : null}
-                    {part}
-                  </span>
-                ))}
-              </code>
-            </FactRow>
-          </DataList>
-          <p className="tourtois-settings-hint">
-            Paste this into the service's OAuth app settings.
-          </p>
-        </div>
-      ) : null}
-      {view.isPending ? <p>Loading connectors…</p> : null}
+      {view.isPending ? <p role="status">Loading connections…</p> : null}
       {view.isError ? (
-        <div role="status" className="tourtois-settings-notice">
-          <p>Connectors could not be loaded.</p>
+        <div role="alert" className="tourtois-settings-notice">
+          <p>{failureMessage("Connections could not be loaded", view.error)}</p>
           <Button
             size="sm"
             variant="outline"
@@ -191,96 +174,109 @@ export function Connections({
       ) : null}
       {view.isSuccess ? (
         <>
-          {connections.length === 0 ? (
-            <EmptyState
-              variant="quiet"
-              headingLevel={3}
-              title="No remote servers yet"
-              description="Remote MCP servers you connect appear here."
-            />
-          ) : (
-            <DataList aria-label="Remote MCP servers">
-              {connections.map((connection) => (
-                <DataRow key={connection.connectionId}>
-                  <SettingsItem
-                    icon={<Sigil name="connected" />}
+          <SettingsGroup
+            title="Remote services"
+            aside={
+              <small>
+                {connections.length}{" "}
+                {connections.length === 1 ? "connection" : "connections"}
+              </small>
+            }
+          >
+            {connections.length === 0 ? (
+              <DataList density="compact" aria-label="Remote services">
+                <SettingsEmpty>
+                  {manage
+                    ? "No remote services yet. MCP servers you connect appear here."
+                    : "No remote services yet. An owner or admin connects them."}
+                </SettingsEmpty>
+              </DataList>
+            ) : (
+              <DataList density="compact" aria-label="Remote services">
+                {connections.map((connection) => (
+                  <SettingsRow
+                    key={connection.connectionId}
+                    icon={<Plug size={14} />}
                     title={connection.label}
-                    detail={
+                    detail={`${connection.url} · ${authText[connection.auth]} · ${usersText(connection, agents)}`}
+                    end={
                       <>
-                        <p>
-                          {connection.url} · {authText[connection.auth]}
-                          {stateText[connection.state]}
-                        </p>
-                        <AgentAccess
-                          connection={connection}
-                          agents={agents}
-                          port={port}
-                          onChanged={refresh}
+                        <Status
+                          size="compact"
+                          {...stateStatus[connection.state]}
                         />
-                        <div className="tourtois-settings-item-keys mt-sm">
-                          {port.editor?.(connection) ? (
-                            <KeycapButton
-                              density="compact"
-                              label="Edit"
-                              aria-label={`Edit ${connection.label}`}
-                              onClick={() => {
-                                const target = port.editor?.(connection);
-                                if (target)
-                                  onNavigate({
-                                    category: "connectors",
-                                    target,
-                                  });
-                              }}
-                            />
-                          ) : null}
-                          <KeycapButton
-                            density="compact"
-                            tone="destructive"
-                            label="Remove"
+                        {manage && port.editor?.(connection) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Edit ${connection.label}`}
+                            onClick={() => {
+                              const target = port.editor?.(connection);
+                              if (target)
+                                onNavigate({ category: "connectors", target });
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        ) : null}
+                        {manage ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
                             aria-label={`Remove ${connection.label}`}
                             disabled={remove.isPending}
                             onClick={() => {
-                              remove.mutate(connection.connectionId);
+                              setRemoving(connection);
                             }}
-                          />
-                        </div>
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
                       </>
                     }
                   />
-                </DataRow>
-              ))}
-            </DataList>
-          )}
-          {adding ? (
-            <div className="tourtois-connection-add">
-              <AddConnection
-                key={formKey}
-                signIn={view.data.callbackUrl !== null}
-                onAdd={async (draft) => {
-                  const added = await port.add(draft);
-                  // OAuth servers finish at the authorization server, then return here.
-                  if (added.authorizeUrl !== null) {
-                    window.location.assign(added.authorizeUrl);
-                    return;
+                ))}
+              </DataList>
+            )}
+            {manage && view.data.callbackUrl ? (
+              <DataList density="compact" aria-label="Sign-in redirect URL">
+                <SettingsRow
+                  icon={<Sigil name="internet" size={16} />}
+                  title="Sign-in redirect URL"
+                  detail="Paste it into the service's OAuth app."
+                  end={
+                    <code title={view.data.callbackUrl}>
+                      {view.data.callbackUrl}
+                    </code>
                   }
-                  await refresh();
-                  setFormKey((current) => current + 1);
-                  setAdding(false);
-                }}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setAdding(false);
-                }}
-              >
-                Cancel
-              </Button>
-            </div>
-          ) : null}
+                />
+              </DataList>
+            ) : null}
+          </SettingsGroup>
+          {connections.map((connection) => (
+            <AgentAccess
+              key={connection.connectionId}
+              connection={connection}
+              agents={agents}
+              port={port}
+              manage={manage}
+              onChanged={refresh}
+            />
+          ))}
         </>
       ) : null}
+      <SettingsConfirm
+        open={removing !== null}
+        title={`Remove ${removing?.label ?? "this connection"}?`}
+        description="Agents using it lose access at once, and its sealed token is deleted. To use it again you connect it again."
+        confirmLabel="Remove connection"
+        onClose={() => {
+          setRemoving(null);
+        }}
+        onConfirm={() => {
+          if (removing !== null) remove.mutate(removing.connectionId);
+        }}
+      />
       {HostSections ? (
         <HostSections target={target} onNavigate={onNavigate} />
       ) : null}
@@ -288,16 +284,33 @@ export function Connections({
   );
 }
 
+/** Which Agents already use a connection, in the row's own words. */
+function usersText(
+  connection: ConnectionRecord,
+  agents: ConnectionsView["agents"],
+) {
+  const names = agents
+    .filter((agent) =>
+      connection.grants.some(
+        (grant) => grant.agentId === agent.agentId && grant.ended !== true,
+      ),
+    )
+    .map((agent) => agent.name);
+  return names.length === 0 ? "no Agents yet" : names.join(", ");
+}
+
 /** Who may use one connection, and how much; each change takes effect on the Agent's next call. */
 function AgentAccess({
   connection,
   agents,
   port,
+  manage,
   onChanged,
 }: {
   connection: ConnectionRecord;
   agents: ConnectionsView["agents"];
   port: ConnectionsPort;
+  manage: boolean;
   onChanged: () => Promise<void>;
 }) {
   const change = useMutation({
@@ -314,84 +327,149 @@ function AgentAccess({
           access: next.access,
         });
     },
-    onSuccess: onChanged,
+    onSettled: onChanged,
     onError: (cause) => {
       toast.error(failureMessage("The access could not be changed", cause), {
         toasterId: WORKBENCH_NOTICES,
       });
     },
   });
-  if (agents.length === 0) return <p>Create an Agent to share this.</p>;
-  const grantFor = (agentId: string) =>
-    connection.grants.find((grant) => grant.agentId === agentId);
+  const busy = !manage || change.isPending;
+  const locked = busy || connection.state !== "connected";
   return (
-    <FieldSet
-      legend={`Agents using ${connection.label}`}
-      icon={<Sigil name="agent" />}
-      disabled={change.isPending || connection.state !== "connected"}
-    >
-      <CheckKeys>
-        {agents.map((agent) => (
-          <CheckKey
-            key={agent.agentId}
-            name={`${connection.connectionId}:${agent.agentId}`}
-            label={agent.name}
-            icon={<Sigil name="agent" />}
-            hint={
-              grantFor(agent.agentId) === undefined
-                ? "No access"
-                : accessText(grantFor(agent.agentId)?.access ?? "all")
-            }
-            checked={grantFor(agent.agentId) !== undefined}
-            onChange={(event) => {
-              change.mutate({
-                agentId: agent.agentId,
-                access: event.currentTarget.checked ? "all" : null,
-              });
-            }}
-          />
-        ))}
-      </CheckKeys>
-      {agents.flatMap((agent) => {
-        const grant = grantFor(agent.agentId);
-        return grant === undefined
-          ? []
-          : [
-              <ChooseAccess
-                key={agent.agentId}
-                connection={connection}
-                agentName={agent.name}
-                access={grant.access}
-                port={port}
-                onChoose={(access) => {
-                  change.mutate({ agentId: agent.agentId, access });
-                }}
-              />,
-            ];
-      })}
-    </FieldSet>
+    <SettingsGroup title={`Who can use ${connection.label}`}>
+      {agents.length === 0 ? (
+        <DataList
+          density="compact"
+          aria-label={`Agents using ${connection.label}`}
+        >
+          <SettingsEmpty>Create an Agent to share this.</SettingsEmpty>
+        </DataList>
+      ) : (
+        <DataList
+          density="compact"
+          aria-label={`Agents using ${connection.label}`}
+        >
+          {agents.map((agent) => {
+            const grant = connection.grants.find(
+              (candidate) => candidate.agentId === agent.agentId,
+            );
+            return (
+              <Fragment key={agent.agentId}>
+                <SettingsRow
+                  icon={<Sigil name="agent" size={16} />}
+                  title={agent.name}
+                  detail={
+                    grant === undefined
+                      ? "No access"
+                      : grant.ended === true
+                        ? "Access ended: the person who allowed it is no longer an admin."
+                        : accessText(connection.kind, grant.access)
+                  }
+                  end={
+                    // Ended access is allowed again or cleared, never ticked.
+                    grant?.ended === true ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Remove ${agent.name} from ${connection.label}`}
+                          // Clearing it asks nothing of the service.
+                          disabled={busy}
+                          onClick={() => {
+                            change.mutate({
+                              agentId: agent.agentId,
+                              access: null,
+                            });
+                          }}
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Allow ${agent.name} to use ${connection.label}`}
+                          disabled={locked}
+                          onClick={() => {
+                            change.mutate({
+                              agentId: agent.agentId,
+                              access: grant.access,
+                            });
+                          }}
+                        >
+                          Allow
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {grant === undefined ? null : (
+                          <AccessMode
+                            connection={connection}
+                            agentName={agent.name}
+                            access={grant.access}
+                            disabled={locked}
+                            onChoose={(access) => {
+                              change.mutate({ agentId: agent.agentId, access });
+                            }}
+                          />
+                        )}
+                        <Checkbox
+                          aria-label={`${agent.name} can use ${connection.label}`}
+                          name={`${connection.connectionId}:${agent.agentId}`}
+                          checked={grant !== undefined}
+                          disabled={locked}
+                          onChange={(event) => {
+                            change.mutate({
+                              agentId: agent.agentId,
+                              access: event.currentTarget.checked
+                                ? "all"
+                                : null,
+                            });
+                          }}
+                        />
+                      </>
+                    )
+                  }
+                />
+                {manage &&
+                connection.kind === "mcp" &&
+                grant !== undefined &&
+                grant.ended !== true &&
+                Array.isArray(grant.access) ? (
+                  <ChooseTools
+                    connection={connection}
+                    agentName={agent.name}
+                    access={grant.access}
+                    port={port}
+                    disabled={locked}
+                    onChoose={(access) => {
+                      change.mutate({ agentId: agent.agentId, access });
+                    }}
+                  />
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </DataList>
+      )}
+    </SettingsGroup>
   );
 }
 
 /** Narrow one Agent's access: everything, reads only, or the tools you pick. */
-function ChooseAccess({
+function AccessMode({
   connection,
   agentName,
   access,
-  port,
+  disabled,
   onChoose,
 }: {
   connection: ConnectionRecord;
   agentName: string;
   access: ConnectionAccess;
-  port: ConnectionsPort;
+  disabled: boolean;
   onChoose: (access: ConnectionAccess) => void;
 }) {
-  const selecting = Array.isArray(access);
-  const tools = useQuery({
-    ...toolsQuery(port, connection.connectionId),
-    enabled: selecting && connection.kind === "mcp",
-  });
   const modes =
     connection.kind === "mcp"
       ? ([
@@ -401,264 +479,91 @@ function ChooseAccess({
       : ([
           ["all", "All operations"],
           ["read", "Read only"],
+          // Named elsewhere, so it is shown but can't be started here.
+          ...(Array.isArray(access)
+            ? ([["pick", "Selected operations"]] as const)
+            : []),
         ] as const);
-  const mode = selecting ? "pick" : access;
   return (
-    <div className="tourtois-connection-access">
-      <FactRow icon={<Sigil name="agent" />} label={agentName}>
-        <label>
-          <span className="sr-only">{`Access for ${agentName}`}</span>
-          <select
-            aria-label={`Access for ${agentName}`}
-            value={mode}
-            onChange={(event) => {
-              const next = event.currentTarget.value;
-              onChoose(next === "pick" ? [] : next === "read" ? "read" : "all");
-            }}
+    <span className="tourtois-settings-row-select">
+      <Select
+        aria-label={`Access for ${agentName}`}
+        value={Array.isArray(access) ? "pick" : access}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          onChoose(next === "pick" ? [] : next === "read" ? "read" : "all");
+        }}
+      >
+        {modes.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </Select>
+    </span>
+  );
+}
+
+/** One row per tool the server offers, for an Agent on selected tools. */
+function ChooseTools({
+  connection,
+  agentName,
+  access,
+  port,
+  disabled,
+  onChoose,
+}: {
+  connection: ConnectionRecord;
+  agentName: string;
+  access: readonly string[];
+  port: ConnectionsPort;
+  disabled: boolean;
+  onChoose: (access: ConnectionAccess) => void;
+}) {
+  const tools = useQuery(toolsQuery(port, connection.connectionId));
+  if (tools.isPending)
+    return <SettingsRow title={<span role="status">Loading tools…</span>} />;
+  if (tools.isError)
+    return (
+      <SettingsRow
+        title={
+          <span role="alert">
+            {failureMessage("The tools could not be listed", tools.error)}
+          </span>
+        }
+        end={
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-label={`Retry tools for ${agentName}`}
+            onClick={() => void tools.refetch()}
           >
-            {modes.map(([value, text]) => (
-              <option key={value} value={value}>
-                {text}
-              </option>
-            ))}
-          </select>
-        </label>
-      </FactRow>
-      {selecting ? (
-        tools.isPending ? (
-          <p>Loading tools…</p>
-        ) : tools.isError ? (
-          <p role="alert">The tools could not be listed.</p>
-        ) : (
-          <CheckKeys>
-            {tools.data.map((tool) => (
-              <CheckKey
-                key={tool}
-                name={`${connection.connectionId}:${agentName}:${tool}`}
-                label={tool}
-                icon={<Sigil name="write" />}
-                checked={access.includes(tool)}
-                onChange={(event) => {
-                  onChoose(
-                    event.currentTarget.checked
-                      ? [...access, tool]
-                      : access.filter((name) => name !== tool),
-                  );
-                }}
-              />
-            ))}
-          </CheckKeys>
-        )
-      ) : null}
-    </div>
-  );
-}
-
-const nameField = z
-  .string()
-  .regex(
-    /^[a-z][a-z0-9_]{0,31}$/u,
-    "Lowercase letters, digits and _, starting with a letter",
-  )
-  .meta(
-    field({
-      label: "Name",
-      icon: <Sigil name="write" />,
-      help: "The Agent calls its tools as env.mcp.<name>.",
-      maxLength: 32,
-      placeholder: "linear",
-    }),
-  );
-const urlField = z
-  .string()
-  .max(2_048)
-  .refine(
-    (value) => URL.canParse(value) && new URL(value).protocol === "https:",
-    "Use the server's https:// address",
-  )
-  .meta(
-    field({
-      label: "Server URL",
-      icon: <Sigil name="internet" />,
-      kind: "url",
-      placeholder: "https://mcp.example.com/mcp",
-    }),
-  );
-const bearerField = z
-  .string()
-  .max(4_096)
-  .meta(
-    field({
-      label: "Bearer token",
-      icon: <Sigil name="restricted" />,
-      help: "Optional: only if the server asks for one.",
-      kind: "secret",
-    }),
-  );
-
-/** Add a connection; a host with no sign-in page offers a token or none. */
-function AddConnection({
-  onAdd,
-  signIn,
-}: {
-  onAdd: (draft: ConnectionDraft) => Promise<void>;
-  signIn: boolean;
-}) {
-  return signIn ? (
-    <AddWithSignIn onAdd={onAdd} />
-  ) : (
-    <AddWithToken onAdd={onAdd} />
-  );
-}
-
-function AddWithToken({
-  onAdd,
-}: {
-  onAdd: (draft: ConnectionDraft) => Promise<void>;
-}) {
-  const schema = z.object({
-    name: nameField,
-    url: urlField,
-    bearer: bearerField,
-  });
-  const add = useMutation({
-    mutationFn: (draft: ConnectionDraft) => onAdd(draft),
-  });
-  const model = useSchemaForm({
-    schema,
-    defaultValues: { name: "", url: "", bearer: "" },
-    onSubmit: async (value) => {
-      try {
-        await add.mutateAsync({
-          name: value.name,
-          url: value.url,
-          bearer: value.bearer.length === 0 ? null : value.bearer,
-        });
-        return { kind: "saved" };
-      } catch (cause) {
-        return {
-          kind: "refused",
-          error:
-            cause instanceof Error
-              ? cause.message
-              : "The connector could not be added.",
-        };
-      }
-    },
-  });
-  return (
-    <SchemaForm
-      model={model}
-      layout="columns"
-      aria-label="Add remote MCP server"
-      disabled={add.isPending}
-      footer={
-        <FormFooter divider={false} error={model.error}>
-          <Button type="submit">
-            {add.isPending ? "Connecting…" : "Add server"}
+            Retry
           </Button>
-        </FormFooter>
+        }
+      />
+    );
+  return tools.data.map((tool) => (
+    <SettingsRow
+      key={tool}
+      icon={<Sigil name="write" size={16} />}
+      title={tool}
+      end={
+        <Checkbox
+          aria-label={`${agentName} can use ${tool}`}
+          name={`${connection.connectionId}:${agentName}:${tool}`}
+          checked={access.includes(tool)}
+          disabled={disabled}
+          onChange={(event) => {
+            onChoose(
+              event.currentTarget.checked
+                ? [...access, tool]
+                : access.filter((name) => name !== tool),
+            );
+          }}
+        />
       }
     />
-  );
-}
-
-function AddWithSignIn({
-  onAdd,
-}: {
-  onAdd: (draft: ConnectionDraft) => Promise<void>;
-}) {
-  const schema = z.object({
-    name: nameField,
-    url: urlField,
-    bearer: bearerField,
-    signIn: z.string().meta(
-      field({
-        label: "Authorization",
-        icon: <Sigil name="restricted" />,
-        kind: "select",
-        options: {
-          token: "Bearer token, or none",
-          oauth: "Sign in with OAuth",
-        },
-      }),
-    ),
-    clientId: z
-      .string()
-      .max(512)
-      .meta(
-        field({
-          label: "Client ID",
-          icon: <Sigil name="write" />,
-          help: "Optional: your own OAuth app. Otherwise the server registers one.",
-        }),
-      ),
-    clientSecret: z
-      .string()
-      .max(4_096)
-      .meta(
-        field({
-          label: "Client secret",
-          icon: <Sigil name="restricted" />,
-          help: "Optional: sealed by this host.",
-          kind: "secret",
-        }),
-      ),
-  });
-  const add = useMutation({
-    mutationFn: (draft: ConnectionDraft) => onAdd(draft),
-  });
-  const model = useSchemaForm({
-    schema,
-    defaultValues: {
-      name: "",
-      url: "",
-      bearer: "",
-      signIn: "token",
-      clientId: "",
-      clientSecret: "",
-    },
-    onSubmit: async (value) => {
-      try {
-        const oauth = {
-          clientId: value.clientId.length > 0 ? value.clientId : undefined,
-          clientSecret:
-            value.clientSecret.length > 0 ? value.clientSecret : undefined,
-        };
-        const draft: ConnectionDraft =
-          value.signIn === "oauth"
-            ? { name: value.name, url: value.url, bearer: null, oauth }
-            : {
-                name: value.name,
-                url: value.url,
-                bearer: value.bearer.length === 0 ? null : value.bearer,
-              };
-        await add.mutateAsync(draft);
-        return { kind: "saved" };
-      } catch (cause) {
-        return {
-          kind: "refused",
-          error:
-            cause instanceof Error
-              ? cause.message
-              : "The connector could not be added.",
-        };
-      }
-    },
-  });
-  return (
-    <SchemaForm
-      model={model}
-      layout="columns"
-      aria-label="Add remote MCP server"
-      disabled={add.isPending}
-      footer={
-        <FormFooter divider={false} error={model.error}>
-          <Button type="submit">
-            {add.isPending ? "Connecting…" : "Add server"}
-          </Button>
-        </FormFooter>
-      }
-    />
-  );
+  ));
 }

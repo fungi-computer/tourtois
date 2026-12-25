@@ -6,15 +6,16 @@ import {
 import { createMemoryHistory } from "@tanstack/history";
 import type { RouterCore } from "@tanstack/router-core";
 import * as z from "zod";
+import type { AppOpenRequest } from "@fungi.computer/agar";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 
 const appKey = z.string().min(1).max(256);
 const connectorId = z.string().min(1).max(260);
-const section = z.enum(["permissions", "desktop", "advanced"]);
+/** `fork` is choosing an App to copy: its list, then its Advanced tab. */
+const section = z.enum(["permissions", "desktop", "advanced", "fork"]);
 
 /** Host requests name a settings destination, never a browser URL. */
 export const settingsLocationSchema = z.discriminatedUnion("category", [
-  z.strictObject({ category: z.literal("home") }),
   z.strictObject({
     category: z.literal("apps"),
     appKey: appKey.nullable(),
@@ -33,36 +34,103 @@ export const settingsLocationSchema = z.discriminatedUnion("category", [
   z.strictObject({ category: z.literal("computers") }),
   z.strictObject({
     category: z.literal("keys"),
-    target: z.enum(["all", "media"]),
+    target: z.literal("all"),
   }),
-  /** Every stored key and credential; `model` opens on the model-key form. */
+  /** Every stored key; `model` opens at the provider, `media` at image models. */
   z.strictObject({
     category: z.literal("vault"),
-    target: z.enum(["all", "model"]),
+    target: z.enum(["all", "model", "media"]),
   }),
   z.strictObject({ category: z.literal("defaults") }),
-  z.strictObject({ category: z.literal("channels") }),
+  z.strictObject({
+    category: z.literal("channels"),
+    /** Back from Discord: how its own window ended. */
+    discordResult: z.string().max(64).exactOptional(),
+  }),
   z.strictObject({ category: z.literal("sites") }),
   z.strictObject({ category: z.literal("selling"), appId: appKey.nullable() }),
+  z.strictObject({ category: z.literal("team") }),
+  z.strictObject({
+    category: z.literal("billing"),
+    /** Back from Stripe: which payment to look up. */
+    checkout: z
+      .strictObject({
+        outcome: z.enum(["success", "canceled"]),
+        sessionId: z.string().max(255).nullable(),
+      })
+      .exactOptional(),
+  }),
 ]);
 export type SettingsLocation = z.output<typeof settingsLocationSchema>;
+
+const pageValue = z
+  .string()
+  .transform((text, context) => {
+    try {
+      return z.json().parse(JSON.parse(text));
+    } catch {
+      context.addIssue({ code: "custom", message: "Not a Settings page" });
+      return z.NEVER;
+    }
+  })
+  .pipe(settingsLocationSchema);
+
+/** Where each page opens when nothing more exact is asked for, in sidebar order. */
+export const settingsPageLocations = [
+  { category: "apps", appKey: null, section: "permissions" },
+  { category: "vault", target: "all" },
+  { category: "connectors", target: { kind: "list" } },
+  { category: "computers" },
+  { category: "team" },
+  { category: "defaults" },
+  { category: "channels" },
+  { category: "sites" },
+  { category: "selling", appId: null },
+  { category: "keys", target: "all" },
+  { category: "billing" },
+  { category: "avatar" },
+] as const satisfies readonly SettingsLocation[];
+
+/** The page an address names, or null. */
+export function parseSettingsAddress(page: string): SettingsLocation | null {
+  const parsed = pageValue.safeParse(page);
+  return parsed.success ? parsed.data : null;
+}
+
+const pageParam = "page";
+/** The open request that takes the Settings App to a page. */
+export const settingsOpenRequest = (
+  location: SettingsLocation,
+  requestId: string,
+) => ({
+  kind: "navigate" as const,
+  requestId,
+  params: [{ key: pageParam, value: JSON.stringify(location) }],
+});
+/**
+ * The page a delivered request names, or null. It only ever opens a page: a
+ * request can come from another App or an Agent, so it carries no change.
+ */
+export function requestedSettingsPage(
+  request: AppOpenRequest | null,
+): SettingsLocation | null {
+  if (request?.kind !== "navigate") return null;
+  const page = request.params.find(({ key }) => key === pageParam)?.value;
+  return page === undefined ? null : parseSettingsAddress(page);
+}
+
 export const parseSettingsLocation = (
   value: WhistleJsonValue,
 ): SettingsLocation => settingsLocationSchema.parse(value);
 
-/** One host's dialog history; settings never replace the Team's browser URL. */
+/** One host's Settings history; settings never replace the Team's browser URL. */
 export function createSettingsRouter() {
-  // The dialog retains its editors while the router selects their destination.
+  // The window retains its editors while the router selects their destination.
   const root = createRootRoute({ component: () => null });
   const closed = createRoute({
     getParentRoute: () => root,
     path: "/closed",
     loader: () => null,
-  });
-  const home = createRoute({
-    getParentRoute: () => root,
-    path: "/",
-    loader: () => ({ category: "home" }) satisfies SettingsLocation,
   });
   const apps = createRoute({
     getParentRoute: () => root,
@@ -72,6 +140,16 @@ export function createSettingsRouter() {
         category: "apps",
         appKey: null,
         section: "permissions",
+      }) satisfies SettingsLocation,
+  });
+  const forkChoice = createRoute({
+    getParentRoute: () => root,
+    path: "/apps/fork",
+    loader: () =>
+      ({
+        category: "apps",
+        appKey: null,
+        section: "fork",
       }) satisfies SettingsLocation,
   });
   const app = createRoute({
@@ -153,9 +231,9 @@ export function createSettingsRouter() {
   });
   const imageSetup = createRoute({
     getParentRoute: () => root,
-    path: "/keys/media",
+    path: "/vault/media",
     loader: () =>
-      ({ category: "keys", target: "media" }) satisfies SettingsLocation,
+      ({ category: "vault", target: "media" }) satisfies SettingsLocation,
   });
   const vault = createRoute({
     getParentRoute: () => root,
@@ -192,12 +270,24 @@ export function createSettingsRouter() {
     loader: ({ params }) =>
       ({ category: "selling", appId: params.appId }) satisfies SettingsLocation,
   });
+  const team = createRoute({
+    getParentRoute: () => root,
+    path: "/team",
+    loader: () => ({ category: "team" }) satisfies SettingsLocation,
+  });
+  const billing = createRoute({
+    getParentRoute: () => root,
+    path: "/billing",
+    loader: () => ({ category: "billing" }) satisfies SettingsLocation,
+  });
   const routeTree = root.addChildren([
     selling,
     sellApp,
     closed,
-    home,
+    team,
+    billing,
     apps,
+    forkChoice,
     app,
     avatar,
     defaults,
@@ -236,8 +326,10 @@ export function navigateSettings(
             to: "/selling/apps/$appId",
             params: { appId: location.appId },
           });
-    case "home":
-      return router.navigate({ to: "/" });
+    case "team":
+      return router.navigate({ to: "/team" });
+    case "billing":
+      return router.navigate({ to: "/billing" });
     case "avatar":
       return router.navigate({ to: "/avatar" });
     case "defaults":
@@ -266,19 +358,19 @@ export function navigateSettings(
     case "computers":
       return router.navigate({ to: "/computers" });
     case "keys":
-      return router.navigate({
-        to: location.target === "all" ? "/keys" : "/keys/media",
-      });
+      return router.navigate({ to: "/keys" });
     case "vault":
       return router.navigate({
-        to: location.target === "all" ? "/vault" : "/vault/model",
+        to: location.target === "all" ? "/vault" : `/vault/${location.target}`,
       });
     case "apps":
-      return location.appKey === null
-        ? router.navigate({ to: "/apps" })
-        : router.navigate({
-            to: "/apps/$appKey/$section",
-            params: { appKey: location.appKey, section: location.section },
-          });
+      if (location.appKey === null)
+        return router.navigate({
+          to: location.section === "fork" ? "/apps/fork" : "/apps",
+        });
+      return router.navigate({
+        to: "/apps/$appKey/$section",
+        params: { appKey: location.appKey, section: location.section },
+      });
   }
 }

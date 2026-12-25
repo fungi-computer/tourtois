@@ -1,17 +1,10 @@
-import { SectionHeading } from "@fungi.computer/caps/blocks/section-heading";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
   DataList,
   DataRow,
   FactRow,
 } from "@fungi.computer/caps/components/data-list";
-import {
-  Field,
-  FieldSet,
-  FormFooter,
-} from "@fungi.computer/caps/components/field";
-import { Checkbox } from "@fungi.computer/caps/components/checkbox";
-import { Input } from "@fungi.computer/caps/components/input";
+import { FieldSet, FormFooter } from "@fungi.computer/caps/components/field";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { Select } from "@fungi.computer/caps/components/select";
 import { Status } from "@fungi.computer/caps/components/status";
@@ -22,7 +15,6 @@ import {
   SchemaForm,
   field,
   useSchemaForm,
-  type FieldRenderProps,
 } from "@fungi.computer/caps/form";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,29 +22,38 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ChangeEvent,
   type ReactNode,
 } from "react";
 import * as z from "zod";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
-import { SettingsItem, SettingsSectionHead } from "./settings-item.js";
+import {
+  SettingsItem,
+  SettingsEmpty,
+  SettingsGroup,
+  SettingsPageHead,
+} from "./settings-item.js";
 
 import {
-  VaultRefusal,
-  vaultMethods as methods,
-  type VaultMethod,
+  AddModelKey,
+  AddSecret,
+  Choice,
+  failure,
+  ReplaceValue,
+  SitesForm,
+  type Notice,
+} from "@fungi.computer/nacre/settings-forms";
+import {
   type VaultDestination,
   type VaultPlacement,
   type VaultSubject,
   type VaultCredential,
   type VaultView,
   type VaultUse,
-  type VaultSecretDraft,
-  type VaultModelKeyDraft,
   type AgentModelsView,
   type AgentModelChoiceDraft,
   type VaultPort,
-} from "./vault-contract.js";
+} from "@fungi.computer/nacre/settings-forms";
 export {
   vaultViewSchema,
   agentModelsViewSchema,
@@ -71,25 +72,20 @@ export {
   type AgentModelsView,
   type AgentModelChoiceDraft,
   type VaultPort,
-} from "./vault-contract.js";
+} from "@fungi.computer/nacre/settings-forms";
 
-/** One through eight rules per secret (adr-vault-v1). */
-const destinationLimit = 8;
 /** What the page can scope a secret to. Apps hold no Vault power. */
 type ScopeKind = "agent" | "computer";
 
 const vaultQueryKey = ["tourtois", "vault"] as const;
 
-/** What the Vault is, in the one sentence pair every host opens it with. */
-export const vaultLede =
-  "Every key and credential your Agents use, in one place. A value goes in once and is never shown again, to you or to an Agent.";
+/** What this page is, in the one sentence pair every host opens it with. */
+const vaultLede =
+  "The keys your Agents use. A key's value is never shown here.";
 const defaultSource = "default";
 
 const providerLabel = (providers: VaultView["providers"], id: string) =>
   providers.find((choice) => choice.id === id)?.label ?? id;
-
-const failure = (cause: unknown, fallback: string) =>
-  cause instanceof VaultRefusal ? cause.message : fallback;
 
 const dateText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, {
@@ -134,26 +130,6 @@ function subjectsText(subjects: readonly VaultSubject[], connection: boolean) {
   ].filter((part) => part !== null);
   if (parts.length > 0) return `Used by ${parts.join(", ")}`;
   return connection ? "No Agent has it yet" : "Nobody can use it yet";
-}
-
-/** One choice in a short multi-select: a Caps checkbox and its name. */
-function Choice({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-}) {
-  return (
-    <label className="tourtois-vault-choice">
-      <Checkbox checked={checked} disabled={disabled} onChange={onChange} />
-      <span>{label}</span>
-    </label>
-  );
 }
 
 /**
@@ -214,32 +190,7 @@ function AddDisclosure({
 }
 
 /**
- * A value field with no way to show what was typed: a write-only password
- * input. The Vault never offers a reveal, even of the draft.
- */
-function writeOnly(props: FieldRenderProps<string>) {
-  return (
-    <Input
-      id={props.id}
-      name={props.name}
-      type="password"
-      autoComplete="off"
-      spellCheck={false}
-      className="caps-field-secret"
-      aria-describedby={props["aria-describedby"]}
-      aria-invalid={props["aria-invalid"]}
-      disabled={props.disabled}
-      value={props.value}
-      onBlur={props.onBlur}
-      onChange={(event) => {
-        props.onChange(event.currentTarget.value);
-      }}
-    />
-  );
-}
-
-/**
- * Vault: every key and credential this owner holds, in one place. Add one,
+ * Model keys: every key and credential this owner holds, in one place. Add one,
  * replace its value, choose where and by whom it may be used, revoke it and
  * see each use. A value goes in once and is never shown again.
  */
@@ -247,15 +198,12 @@ export function Vault({
   port,
   focus = false,
   toasterId = WORKBENCH_NOTICES,
-  heading = true,
 }: {
   port: VaultPort;
   /** Open on the model-key form, as a setup step that needs a model does. */
   focus?: boolean;
   /** The toaster this page's notices go to. */
   toasterId?: string;
-  /** False where the host's own page header already names the Vault. */
-  heading?: boolean;
 }) {
   const client = useQueryClient();
   const view = useQuery({
@@ -293,21 +241,16 @@ export function Vault({
       className="tourtois-settings-stack tourtois-vault"
       aria-label="Vault"
     >
-      {heading ? (
-        <>
-          <SectionHeading>Vault</SectionHeading>
-          <p className="tourtois-settings-lede">{vaultLede}</p>
-        </>
-      ) : null}
+      <SettingsPageHead title="Model keys" intro={vaultLede} />
       {view.isPending ? (
         <p role="status" className="tourtois-settings-empty">
-          Loading the Vault…
+          Loading keys…
         </p>
       ) : null}
       {view.isError ? (
         <div role="alert" className="tourtois-settings-notice">
           <Status glyph="dot" tone="error" size="compact" />
-          <p>The Vault could not be loaded.</p>
+          <p>{failureMessage("Your keys could not be loaded", view.error)}</p>
           <Button
             size="sm"
             variant="outline"
@@ -358,10 +301,6 @@ export function Vault({
   );
 }
 
-type Notice = Readonly<{
-  error: (message: string) => void;
-  done: (message: string) => void;
-}>;
 type Panel = "rotate" | "scope" | "usage" | "revoke";
 
 const unprotected = (
@@ -415,16 +354,16 @@ function ModelKeys({
     );
   };
   return (
-    <section className="tourtois-settings-stack" aria-label="Model keys">
-      <SettingsSectionHead
-        title="Model keys"
-        note="The provider keys your Agents chat on. Each is checked with its provider when you add it."
-      />
+    <SettingsGroup
+      title="Provider keys"
+      label="Model keys"
+      note="Each key is checked with its provider when you add it."
+    >
       <DataList density="compact" aria-label="Model keys">
         {view.modelKeys.length === 0 ? (
-          <DataRow className="tourtois-settings-empty">
+          <SettingsEmpty>
             <NoModelKeys port={port.agentModels} />
-          </DataRow>
+          </SettingsEmpty>
         ) : null}
         {view.modelKeys.map((key) => {
           const manage = may(key.scope);
@@ -498,20 +437,22 @@ function ModelKeys({
                   }
                 />
                 {panel === "rotate" && port.modelKeys.rotate !== undefined ? (
-                  <RotatePanel
-                    name={key.label}
-                    hint="Agents that run on this key keep it. The old value stops working here at once."
-                    onCancel={() => {
-                      setOpen(null);
-                    }}
-                    onRotate={async (value) => {
-                      await port.modelKeys.rotate?.(key.keyId, value);
-                      setOpen(null);
-                      notice.done(`${key.label} now uses the new value.`);
-                      await refresh();
-                    }}
-                    notice={notice}
-                  />
+                  <RowPanel label={`Rotating ${key.label}`}>
+                    <ReplaceValue
+                      name={key.label}
+                      hint="Agents that run on this key keep it. The old value stops working here at once."
+                      onCancel={() => {
+                        setOpen(null);
+                      }}
+                      onRotate={async (value) => {
+                        await port.modelKeys.rotate?.(key.keyId, value);
+                        setOpen(null);
+                        notice.done(`${key.label} now uses the new value.`);
+                        await refresh();
+                      }}
+                      notice={notice}
+                    />
+                  </RowPanel>
                 ) : null}
                 {panel === "usage" && port.modelKeys.usage !== undefined ? (
                   <UsagePanel
@@ -583,192 +524,7 @@ function ModelKeys({
           Only Team owners and admins can add model keys here.
         </p>
       )}
-    </section>
-  );
-}
-
-function AddModelKey({
-  providers,
-  offered,
-  scopes,
-  notice,
-  onCancel,
-  onAdd,
-}: {
-  providers: VaultView["providers"];
-  /** The scopes this host offers; the viewer may manage only `scopes`. */
-  offered: VaultView["scopes"];
-  scopes: readonly ("user" | "team")[];
-  notice: Notice;
-  /** Absent while the form is the only way forward (an empty list). */
-  onCancel: (() => void) | undefined;
-  onAdd: (draft: VaultModelKeyDraft) => Promise<void>;
-}) {
-  const choice = (id: string) => providers.find((item) => item.id === id);
-  const schema = useMemo(
-    () =>
-      z.object({
-        provider: z.string().meta(
-          field({
-            label: "Provider",
-            kind: "select",
-            options: Object.fromEntries(
-              providers.map((item) => [item.id, item.label]),
-            ),
-          }),
-        ),
-        scope: z.enum(["user", "team"]).meta(
-          field({
-            label: "Who can use it",
-            kind: "radio",
-            options: {
-              user: {
-                label: "Just me",
-                description:
-                  "You and your own Agents. If someone else in the Team messages one of your Agents, it uses this key too.",
-                disabled: !scopes.includes("user"),
-              },
-              team: {
-                label: "The whole Team",
-                description: "Every Agent in this Team.",
-                disabled: !scopes.includes("team"),
-              },
-            },
-          }),
-        ),
-        label: z
-          .string()
-          .trim()
-          .min(1, "Name this key")
-          .max(64)
-          .meta(
-            field({
-              label: "Name",
-              maxLength: 64,
-              placeholder: "Work key",
-            }),
-          ),
-        accountId: z
-          .string()
-          .max(32)
-          .meta(
-            field({
-              label: "Account ID",
-              help: "Find this in your Cloudflare dashboard. The token needs Workers AI access for this account.",
-              maxLength: 32,
-            }),
-          ),
-        baseUrl: z
-          .string()
-          .max(2048)
-          .meta(
-            field({
-              label: "Base URL",
-              placeholder: "https://llm.example.com/v1",
-            }),
-          ),
-        apiKey: z
-          .string()
-          .min(1, "Paste the key")
-          .max(16_384)
-          .meta(
-            field({
-              label: "API key",
-              help: "Checked with the provider, then never shown again.",
-              render: writeOnly,
-            }),
-          ),
-      }),
-    [providers, scopes],
-  );
-  const [pending, setPending] = useState(false);
-  const blank = {
-    provider: providers[0]?.id ?? "",
-    scope: scopes[0] ?? "user",
-    label: "",
-    accountId: "",
-    baseUrl: "",
-    apiKey: "",
-  };
-  const model = useSchemaForm({
-    schema,
-    defaultValues: blank,
-    onSubmit: async (value) => {
-      const provider = choice(value.provider);
-      if (
-        provider?.accountId === true &&
-        !/^[a-f0-9]{32}$/u.test(value.accountId)
-      )
-        return {
-          kind: "refused",
-          fields: {
-            accountId: "Enter your 32-character Cloudflare account ID.",
-          },
-        };
-      if (provider?.baseUrl === true && !URL.canParse(value.baseUrl))
-        return {
-          kind: "refused",
-          fields: { baseUrl: "Enter the server's https:// address." },
-        };
-      setPending(true);
-      try {
-        await onAdd({
-          provider: value.provider,
-          scope: value.scope,
-          label: value.label,
-          apiKey: value.apiKey,
-          accountId: provider?.accountId === true ? value.accountId : undefined,
-          baseUrl: provider?.baseUrl === true ? value.baseUrl : undefined,
-        });
-        return { kind: "saved", values: blank };
-      } catch (cause) {
-        notice.error(failure(cause, "The model key could not be stored."));
-        return { kind: "refused" };
-      } finally {
-        setPending(false);
-      }
-    },
-  });
-  return (
-    <SchemaForm
-      model={model}
-      layout="columns"
-      aria-label="Add model key"
-      disabled={pending}
-      footer={
-        <FormFooter divider={false}>
-          {onCancel === undefined ? null : (
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-          <Button type="submit" disabled={pending}>
-            {pending ? "Checking…" : "Add model key"}
-          </Button>
-        </FormFooter>
-      }
-    >
-      <model.form.Subscribe selector={(state) => state.values.provider}>
-        {(provider) => (
-          <FormFields
-            model={model}
-            names={[
-              "provider",
-              ...(offered.length > 1 ? (["scope"] as const) : []),
-              "label",
-              ...(choice(provider)?.accountId === true
-                ? (["accountId"] as const)
-                : []),
-              ...(choice(provider)?.baseUrl === true
-                ? (["baseUrl"] as const)
-                : []),
-              "apiKey",
-            ]}
-            layout="columns"
-          />
-        )}
-      </model.form.Subscribe>
-    </SchemaForm>
+    </SettingsGroup>
   );
 }
 
@@ -840,11 +596,10 @@ function AgentModels({
     }
   }, [client, data, notice]);
   return (
-    <section className="tourtois-settings-stack" aria-label="Agent models">
-      <SettingsSectionHead
-        title="Agent models"
-        note="The model each Agent chats on, and the key it runs on."
-      />
+    <SettingsGroup
+      title="Agent models"
+      note="The model each Agent chats on, and the key it runs on."
+    >
       {models.isError ? (
         <div role="alert" className="tourtois-settings-notice">
           <Status glyph="dot" tone="error" size="compact" />
@@ -868,9 +623,7 @@ function AgentModels({
         <>
           <DataList density="compact" aria-label="Agent models">
             {data.agents.length === 0 ? (
-              <DataRow className="tourtois-settings-empty">
-                Create an Agent first.
-              </DataRow>
+              <SettingsEmpty>Create an Agent first.</SettingsEmpty>
             ) : null}
             {data.agents.map((agent) => {
               const selectedKey = keys.find(
@@ -926,7 +679,7 @@ function AgentModels({
           ) : null}
         </>
       ) : null}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -1007,8 +760,8 @@ function ChooseAgentModel({
       disabled={pending}
       footer={
         <FormFooter divider={false}>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save model"}
+          <Button type="submit" loading={pending} loadingLabel="Saving…">
+            Save model
           </Button>
         </FormFooter>
       }
@@ -1111,14 +864,13 @@ function Secrets({
   const secrets = view.credentials.filter((item) => item.kind === "secret");
   const [formKey, setFormKey] = useState(0);
   return (
-    <section className="tourtois-settings-stack" aria-label="Secrets">
-      <SettingsSectionHead
-        title="Secrets"
-        note="An API key or token bound to the exact sites that may receive it. It is added to a request on the way out, only for the Agents and Computers you choose."
-      />
+    <SettingsGroup
+      title="Secrets"
+      note="A key or token that is sent only to the sites you name, for the Agents and Computers you choose."
+    >
       <DataList density="compact" aria-label="Secrets">
         {secrets.length === 0 ? (
-          <DataRow className="tourtois-settings-empty">No secrets yet.</DataRow>
+          <SettingsEmpty>No secrets yet.</SettingsEmpty>
         ) : null}
         {secrets.map((credential) => (
           <CredentialRow
@@ -1157,7 +909,7 @@ function Secrets({
           Only Team owners and admins can add or change secrets.
         </p>
       )}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -1174,19 +926,13 @@ function ConnectionCredentials({
 }) {
   const connections = view.credentials.filter((item) => item.kind !== "secret");
   return (
-    <section
-      className="tourtois-settings-stack"
-      aria-label="Connection credentials"
+    <SettingsGroup
+      title="Connection credentials"
+      note="Values your Connections signed in with or were given. Rotate or revoke them here."
     >
-      <SettingsSectionHead
-        title="Connection credentials"
-        note="Values your Connections signed in with or were given. Rotate or revoke them here."
-      />
       <DataList density="compact" aria-label="Connection credentials">
         {connections.length === 0 ? (
-          <DataRow className="tourtois-settings-empty">
-            No Connection holds a credential yet.
-          </DataRow>
+          <SettingsEmpty>No Connection holds a credential yet.</SettingsEmpty>
         ) : null}
         {connections.map((credential) => (
           <CredentialRow
@@ -1199,13 +945,13 @@ function ConnectionCredentials({
           />
         ))}
       </DataList>
-    </section>
+    </SettingsGroup>
   );
 }
 
 const credentialText = {
   value: "Pasted value",
-  "sign-in": "Signed in",
+  "sign-in": "Sign-in",
   none: "No credential",
 } as const;
 const stateText = {
@@ -1327,27 +1073,29 @@ function CredentialRow({
           }
         />
         {panel === "rotate" ? (
-          <RotatePanel
-            name={name}
-            hint={
-              secret
-                ? "Who may use it and where it is sent stay the same. The old value stops working here at once."
-                : "The Connection and its Agents stay the same. The old value stops working here at once."
-            }
-            notice={notice}
-            onCancel={() => {
-              setPanel(null);
-            }}
-            onRotate={async (value) => {
-              await port.updateCredential(credential.connectionId, {
-                expectedVersion: credential.version,
-                secret: value,
-              });
-              setPanel(null);
-              notice.done(`${name} now uses the new value.`);
-              await refresh();
-            }}
-          />
+          <RowPanel label={`Rotating ${name}`}>
+            <ReplaceValue
+              name={name}
+              hint={
+                secret
+                  ? "Who may use it and where it is sent stay the same. The old value stops working here at once."
+                  : "The Connection and its Agents stay the same. The old value stops working here at once."
+              }
+              notice={notice}
+              onCancel={() => {
+                setPanel(null);
+              }}
+              onRotate={async (value) => {
+                await port.updateCredential(credential.connectionId, {
+                  expectedVersion: credential.version,
+                  secret: value,
+                });
+                setPanel(null);
+                notice.done(`${name} now uses the new value.`);
+                await refresh();
+              }}
+            />
+          </RowPanel>
         ) : null}
         {panel === "scope" && secret ? (
           <ScopePanel
@@ -1413,74 +1161,6 @@ function RowPanel({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function RotatePanel({
-  name,
-  hint,
-  notice,
-  onCancel,
-  onRotate,
-}: {
-  name: string;
-  hint: string;
-  notice: Notice;
-  onCancel: () => void;
-  onRotate: (value: string) => Promise<void>;
-}) {
-  const schema = useMemo(
-    () =>
-      z.object({
-        value: z
-          .string()
-          .min(1, "Paste the new value")
-          .max(16_384)
-          .meta(
-            field({
-              label: "New value",
-              help: hint,
-              render: writeOnly,
-            }),
-          ),
-      }),
-    [hint],
-  );
-  const [pending, setPending] = useState(false);
-  const model = useSchemaForm({
-    schema,
-    defaultValues: { value: "" },
-    onSubmit: async ({ value }) => {
-      setPending(true);
-      try {
-        await onRotate(value);
-        return { kind: "saved", values: { value: "" } };
-      } catch (cause) {
-        notice.error(failure(cause, `${name} could not be replaced.`));
-        return { kind: "refused" };
-      } finally {
-        setPending(false);
-      }
-    },
-  });
-  return (
-    <RowPanel label={`Rotating ${name}`}>
-      <SchemaForm
-        model={model}
-        aria-label={`New value for ${name}`}
-        disabled={pending}
-        footer={
-          <FormFooter divider={false}>
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={pending}>
-              {pending ? "Replacing…" : "Replace value"}
-            </Button>
-          </FormFooter>
-        }
-      />
-    </RowPanel>
-  );
-}
-
 function RevokePanel({
   name,
   action,
@@ -1514,12 +1194,11 @@ function RevokePanel({
           type="button"
           variant="destructive"
           size="sm"
-          disabled={disabled}
+          loading={disabled}
+          loadingLabel={action === "Revoke" ? "Revoking…" : "Removing…"}
           onClick={() => void onConfirm()}
         >
-          {disabled
-            ? `${action === "Revoke" ? "Revoking" : "Removing"}…`
-            : action}
+          {action}
         </Button>
       </FormFooter>
     </RowPanel>
@@ -1706,7 +1385,7 @@ function ScopePanel({
         <p className="tourtois-vault-panel-copy">
           A grant to an Agent never reaches the visitors its channels talk to.
         </p>
-        <EditDestinations
+        <SitesForm
           key={credential.version}
           initial={credential.destinations ?? []}
           disabled={!manage}
@@ -1727,387 +1406,5 @@ function ScopePanel({
         />
       </div>
     </RowPanel>
-  );
-}
-
-/** One site row being edited; `key` names the row, never the site. */
-type DestinationDraft = {
-  key: string;
-  host: string;
-  pathPrefix: string;
-  methods: VaultMethod[];
-};
-let draftSerial = 0;
-const draftKey = () => {
-  draftSerial += 1;
-  return `site-${String(draftSerial)}`;
-};
-const blankDestination = (): DestinationDraft => ({
-  key: draftKey(),
-  host: "",
-  pathPrefix: "",
-  methods: ["GET", "POST"],
-});
-const draftOf = (destination: VaultDestination): DestinationDraft => ({
-  key: draftKey(),
-  host: destination.host,
-  pathPrefix: destination.pathPrefix ?? "",
-  methods: [...destination.methods],
-});
-
-type SitesResult =
-  | { kind: "sites"; destinations: VaultDestination[] }
-  | { kind: "refused"; reason: string };
-const refused = (reason: string): SitesResult => ({ kind: "refused", reason });
-
-/** Exact hosts only: the owner's sites, checked again by the server. */
-function destinationsFrom(drafts: readonly DestinationDraft[]): SitesResult {
-  if (drafts.length === 0) return refused("Bind it to at least one site.");
-  const out: VaultDestination[] = [];
-  for (const draft of drafts) {
-    const host = draft.host.trim().toLowerCase();
-    if (host.length === 0)
-      return refused("Enter each site's host, like api.stripe.com.");
-    if (host.includes("*") || host.includes("/") || host.includes(":"))
-      return refused(
-        "Enter an exact host, like api.stripe.com, with no wildcard, scheme or port.",
-      );
-    if (draft.methods.length === 0)
-      return refused(`Choose at least one method for ${host}.`);
-    const pathPrefix = draft.pathPrefix.trim();
-    if (pathPrefix.length > 0 && !pathPrefix.startsWith("/"))
-      return refused(`Start the path for ${host} with /.`);
-    const destination: VaultDestination = { host, methods: draft.methods };
-    if (pathPrefix.length > 0) destination.pathPrefix = pathPrefix;
-    out.push(destination);
-  }
-  return { kind: "sites", destinations: out };
-}
-
-function DestinationsEditor({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: readonly DestinationDraft[];
-  onChange: (next: DestinationDraft[]) => void;
-  disabled: boolean;
-}) {
-  const update = (index: number, patch: Partial<DestinationDraft>) => {
-    onChange(
-      value.map((draft, at) => (at === index ? { ...draft, ...patch } : draft)),
-    );
-  };
-  return (
-    <div className="tourtois-vault-destinations">
-      {value.map((draft, index) => {
-        const which = value.length > 1 ? ` ${String(index + 1)}` : "";
-        return (
-          <FieldSet
-            key={draft.key}
-            legend={`Site${which}`}
-            disabled={disabled}
-            className="tourtois-vault-destination"
-          >
-            <Field label="Host" description="Exact host, like api.stripe.com.">
-              <Input
-                value={draft.host}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="api.example.com"
-                onChange={(event) => {
-                  update(index, { host: event.currentTarget.value });
-                }}
-              />
-            </Field>
-            <Field
-              label="Path"
-              optional
-              description="Only paths that start with this."
-            >
-              <Input
-                value={draft.pathPrefix}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="/v1/"
-                onChange={(event) => {
-                  update(index, { pathPrefix: event.currentTarget.value });
-                }}
-              />
-            </Field>
-            <div
-              role="group"
-              aria-label={`Methods for site${which}`}
-              className="tourtois-vault-choices tourtois-vault-methods"
-            >
-              {methods.map((method) => (
-                <Choice
-                  key={method}
-                  label={method}
-                  checked={draft.methods.includes(method)}
-                  onChange={(event) => {
-                    const on = event.currentTarget.checked;
-                    update(index, {
-                      methods: methods.filter((item) =>
-                        item === method ? on : draft.methods.includes(item),
-                      ),
-                    });
-                  }}
-                />
-              ))}
-            </div>
-            {value.length > 1 ? (
-              <div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    onChange(value.filter((_, at) => at !== index));
-                  }}
-                >
-                  Remove site{which}
-                </Button>
-              </div>
-            ) : null}
-          </FieldSet>
-        );
-      })}
-      {value.length < destinationLimit ? (
-        <div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => {
-              onChange([...value, blankDestination()]);
-            }}
-          >
-            Add another site
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function EditDestinations({
-  initial,
-  disabled,
-  notice,
-  onSave,
-}: {
-  initial: readonly VaultDestination[];
-  disabled: boolean;
-  notice: Notice;
-  onSave: (destinations: VaultDestination[]) => Promise<void>;
-}) {
-  const [drafts, setDrafts] = useState<DestinationDraft[]>(() =>
-    initial.length === 0 ? [blankDestination()] : initial.map(draftOf),
-  );
-  const [pending, setPending] = useState(false);
-  return (
-    <form
-      className="tourtois-vault-sites"
-      aria-label="Sites it may be sent to"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const sites = destinationsFrom(drafts);
-        if (sites.kind === "refused") {
-          notice.error(sites.reason);
-          return;
-        }
-        setPending(true);
-        void onSave(sites.destinations).finally(() => {
-          setPending(false);
-        });
-      }}
-    >
-      <DestinationsEditor
-        value={drafts}
-        onChange={setDrafts}
-        disabled={disabled || pending}
-      />
-      {disabled ? null : (
-        <FormFooter divider={false}>
-          <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Saving…" : "Save sites"}
-          </Button>
-        </FormFooter>
-      )}
-    </form>
-  );
-}
-
-const placementKinds = {
-  bearer: "Authorization: Bearer",
-  basic: "Basic sign-in (user:password)",
-  header: "A named header",
-  query: "A query parameter",
-} as const;
-
-function AddSecret({
-  notice,
-  onCancel,
-  onAdd,
-}: {
-  notice: Notice;
-  /** Absent while the form is the only way forward (an empty list). */
-  onCancel: (() => void) | undefined;
-  onAdd: (draft: VaultSecretDraft) => Promise<void>;
-}) {
-  const schema = useMemo(
-    () =>
-      z.object({
-        label: z
-          .string()
-          .trim()
-          .min(1, "Name this secret")
-          .max(128)
-          .meta(
-            field({
-              label: "Name",
-              placeholder: "Stripe",
-              maxLength: 128,
-            }),
-          ),
-        name: z
-          .string()
-          .regex(
-            /^[a-z][a-z0-9_]{0,31}$/u,
-            "Lowercase letters, digits and _, starting with a letter",
-          )
-          .meta(
-            field({
-              label: "Reference",
-              placeholder: "stripe",
-              maxLength: 32,
-              help: "How commands refer to it. Lowercase letters, digits and _.",
-            }),
-          ),
-        placement: z.enum(["bearer", "basic", "header", "query"]).meta(
-          field({
-            label: "Sent as",
-            kind: "select",
-            options: placementKinds,
-          }),
-        ),
-        field: z
-          .string()
-          .max(64)
-          .meta(
-            field({
-              label: "Header or parameter",
-              placeholder: "X-Api-Key",
-              maxLength: 64,
-            }),
-          ),
-        secret: z
-          .string()
-          .min(1, "Paste the value")
-          .max(16_384)
-          .meta(
-            field({
-              label: "Value",
-              help: "Stored sealed and never shown again.",
-              render: writeOnly,
-            }),
-          ),
-      }),
-    [],
-  );
-  const [drafts, setDrafts] = useState<DestinationDraft[]>(() => [
-    blankDestination(),
-  ]);
-  const [pending, setPending] = useState(false);
-  const blank = {
-    label: "",
-    name: "",
-    placement: "bearer" as const,
-    field: "",
-    secret: "",
-  };
-  const model = useSchemaForm({
-    schema,
-    defaultValues: blank,
-    onSubmit: async (value) => {
-      const sites = destinationsFrom(drafts);
-      if (sites.kind === "refused") {
-        notice.error(sites.reason);
-        return { kind: "refused" };
-      }
-      const destinations = sites.destinations;
-      const named = value.placement === "header" || value.placement === "query";
-      if (named && !/^[A-Za-z0-9_.-]{1,64}$/u.test(value.field))
-        return {
-          kind: "refused",
-          fields: { field: "Name the header or parameter it goes in." },
-        };
-      const placement: VaultPlacement =
-        value.placement === "header"
-          ? { header: value.field }
-          : value.placement === "query"
-            ? { query: value.field }
-            : value.placement;
-      setPending(true);
-      try {
-        await onAdd({
-          name: value.name,
-          label: value.label,
-          destinations,
-          placement,
-          secret: value.secret,
-        });
-        return { kind: "saved", values: blank };
-      } catch (cause) {
-        notice.error(failure(cause, "The secret could not be stored."));
-        return { kind: "refused" };
-      } finally {
-        setPending(false);
-      }
-    },
-  });
-  return (
-    <SchemaForm
-      model={model}
-      layout="columns"
-      aria-label="Add secret"
-      disabled={pending}
-      footer={
-        <FormFooter divider={false}>
-          {onCancel === undefined ? null : (
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-          <Button type="submit" disabled={pending}>
-            {pending ? "Storing…" : "Add secret"}
-          </Button>
-        </FormFooter>
-      }
-    >
-      <FormFields model={model} names={["label", "name"]} layout="columns" />
-      <DestinationsEditor
-        value={drafts}
-        onChange={setDrafts}
-        disabled={pending}
-      />
-      <model.form.Subscribe selector={(state) => state.values.placement}>
-        {(placement) => (
-          <FormFields
-            model={model}
-            names={[
-              "placement",
-              ...(placement === "header" || placement === "query"
-                ? (["field"] as const)
-                : []),
-              "secret",
-            ]}
-            layout="columns"
-          />
-        )}
-      </model.form.Subscribe>
-    </SchemaForm>
   );
 }

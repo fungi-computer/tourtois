@@ -10,7 +10,7 @@ import {
   type OysterComputersPort,
   type StopAgreement,
 } from "../src/OysterComputers.js";
-import { SystemSettings } from "../src/SystemSettings.js";
+import { SettingsWindow } from "../src/SettingsWindow.js";
 import type { SettingsLocation } from "../src/settings-routes.js";
 import "./workbench.css";
 
@@ -58,6 +58,7 @@ function computerStory(
     | "hub"
     | "team-off"
     | "queued"
+    | "made-room"
     | "pool-full"
     | "start-refused",
 ): Story {
@@ -241,6 +242,20 @@ function computerStory(
             );
           },
         };
+      if (host === "made-room")
+        return {
+          ...shared,
+          state: (id: string) =>
+            Promise.resolve(
+              id === first.computerId
+                ? {
+                    state: "sleeping" as const,
+                    reason:
+                      "a paying Team needed the room on its full server, so it was put to sleep. Your files were saved. Programs that were running have ended. Start it again when you like: it starts when there is room, and with added credit it goes first.",
+                  }
+                : { state: "sleeping" as const },
+            ),
+        };
       // A full host: Studio's start waits behind two others.
       return host === "pool-full"
         ? {
@@ -273,7 +288,7 @@ function computerStory(
       <QueryClientProvider client={client}>
         <div className="tourtois-study" data-computer-host={host}>
           <Toaster id={WORKBENCH_NOTICES} closeButton />
-          <SystemSettings
+          <SettingsWindow
             location={location}
             sections={["computers"]}
             onNavigate={setLocation}
@@ -302,6 +317,7 @@ function computerStory(
                   />
                   {/* Proof scaffolding for the Internet access readback; the queued story shows only the real settings. */}
                   {host === "queued" ||
+                  host === "made-room" ||
                   host === "pool-full" ||
                   host === "frozen" ||
                   host === "frozen-unsaved" ||
@@ -342,6 +358,8 @@ export const Standalone = computerStory("standalone");
 export const Hub = computerStory("hub");
 export const HubTeamOff = computerStory("team-off");
 export const HubQueued = computerStory("queued");
+
+export const HubMadeRoom = computerStory("made-room");
 
 export const HubPoolFull = computerStory("pool-full");
 

@@ -7,7 +7,12 @@ import type {
   MountShell,
   ShellMountInput,
 } from "@fungi.computer/nacre/shell-module";
-import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
+import {
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+} from "@fungi.computer/caps/components/dropdown-menu";
+import type { WorkbenchPlatformDestination } from "@fungi.computer/nacre/workbench";
 import { tourtoisLaunchers } from "./desktop/own-launchers.js";
 import { Sigil } from "@fungi.computer/sigils";
 import {
@@ -18,7 +23,9 @@ import {
 import { TeamTourtois } from "./TeamDesktop.js";
 import { AppSurfaceHostProvider } from "./app-surface.js";
 import { accountAvatarQuery, MemberAvatarSource } from "./member-avatar.js";
+import { followTeamName } from "./team-name.js";
 import { createTourtoisShell, readWorkbenchComputers } from "./shell-host.js";
+import { showShellFailure } from "./app-toast.js";
 
 function CanonicalStatus({ message }: { message: string }): React.JSX.Element {
   return (
@@ -33,7 +40,7 @@ function CanonicalStatus({ message }: { message: string }): React.JSX.Element {
 /** Tourtois's own settings page for the Team's role defaults. */
 const settingsLaunchers = tourtoisLaunchers.map((launcher) => ({
   ...launcher,
-  icon: <Sigil name={launcher.icon} />,
+  icon: <Sigil name="settings" />,
 }));
 
 /** Read the host's Team and offered destinations before mounting the desktop. */
@@ -48,9 +55,10 @@ function ConnectedTourtois({
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const workbench = createTourtoisShell(shell.workbench);
-      const [team, destinations, sections] = await Promise.all([
+      const [team, destinations, groups, sections] = await Promise.all([
         workbench.team(),
         workbench.platformDestinations(),
+        workbench.platformDestinationGroups(),
         workbench.settingsSections(),
       ]);
       signal.throwIfAborted();
@@ -58,6 +66,7 @@ function ConnectedTourtois({
       return {
         team,
         destinations,
+        groups,
         sections,
         workbench,
       };
@@ -65,7 +74,8 @@ function ConnectedTourtois({
   });
   const connection = directory.data;
   const client = useQueryClient();
-  const platform = connection?.workbench.platform;
+  const workbench = connection?.workbench;
+  const platform = workbench?.platform;
   // Avatar edits happen in host-rendered Settings; re-read the saved avatar.
   useEffect(
     () =>
@@ -73,6 +83,10 @@ function ConnectedTourtois({
         void client.invalidateQueries({ queryKey: accountAvatarQuery });
       }),
     [client, platform],
+  );
+  useEffect(
+    () => (workbench ? followTeamName(client, workbench) : undefined),
+    [client, workbench],
   );
   if (directory.isError)
     return <CanonicalStatus message="This Team dashboard is unavailable." />;
@@ -84,6 +98,22 @@ function ConnectedTourtois({
         data-tourtois-shell
       />
     );
+  /** One of the host's own pages, as a row of the Team menu. */
+  const hostPage = ({ id, label }: WorkbenchPlatformDestination) => (
+    <DropdownMenuItem
+      key={id}
+      onSelect={() => {
+        void connection.workbench
+          .openPlatformDestination(id)
+          .catch((cause: unknown) => {
+            showShellFailure(`${label} did not open`, cause);
+            return undefined;
+          });
+      }}
+    >
+      {label}
+    </DropdownMenuItem>
+  );
   return (
     <AppSurfaceHostProvider value={connection.workbench.host}>
       <MemberAvatarSource read={() => connection.workbench.memberAvatar()}>
@@ -106,21 +136,17 @@ function ConnectedTourtois({
               connection.sections === null ||
               connection.sections.includes(launcher.location.category),
           )}
-          systemMenuItems={connection.destinations.map(({ id, label }) => (
-            <DropdownMenuItem
-              key={id}
-              onSelect={() => {
-                void connection.workbench
-                  .openPlatformDestination(id)
-                  .catch((cause: unknown) => {
-                    console.error("Tourtois host operation failed", cause);
-                    return undefined;
-                  });
-              }}
-            >
-              {label}
-            </DropdownMenuItem>
-          ))}
+          systemMenuItems={
+            <>
+              {connection.destinations.map(hostPage)}
+              {connection.groups.map(({ label, destinations }) => (
+                <DropdownMenuGroup key={label}>
+                  <DropdownMenuLabel>{label}</DropdownMenuLabel>
+                  {destinations.map(hostPage)}
+                </DropdownMenuGroup>
+              ))}
+            </>
+          }
         />
       </MemberAvatarSource>
     </AppSurfaceHostProvider>

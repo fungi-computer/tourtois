@@ -66,7 +66,7 @@ export function GillParamPicker({
                 if (accepted) onClose();
                 else
                   setError(
-                    "The host did not accept your widget, and gave no reason.",
+                    "Your widget wasn't added, and we don't know why. Try again.",
                   );
               })
               .catch((cause: unknown) => {

@@ -116,6 +116,8 @@ export const desktopArrangeResultSchema = z.discriminatedUnion("kind", [
       "quota_exceeded",
       "params_invalid",
     ]),
+    /** The storage host's own sentence, when it said more than the code. */
+    message: z.string().optional(),
   }),
 ]);
 export type DesktopArrangeResult = z.output<typeof desktopArrangeResultSchema>;
@@ -205,18 +207,54 @@ export function initialDesktopLayout(
       ...(inbox
         ? [
             {
-              id: "inbox",
+              id: inboxPlacement.id,
               surfaceId: inbox.surfaceId,
               gillId: inbox.gillId,
               size: inbox.sizes.includes("M") ? "M" : "L",
-              col: 2,
-              row: 0,
+              col: inboxPlacement.col,
+              row: inboxPlacement.row,
             } satisfies DesktopLayout["items"][number],
           ]
         : []),
     ],
     launcher: { pinned: [], hidden: [] },
   };
+}
+
+/** The cell the default desktop gives its Inbox. */
+export const inboxPlacement: BentoPlacement = {
+  id: "inbox",
+  col: 2,
+  row: 0,
+  w: 2,
+  h: 1,
+};
+
+/**
+ * Whether the default desktop keeps the Inbox's cell free: the App that brings
+ * it is still being set up, or is here while the layout that shows it is still
+ * being read. The Launcher then starts beside that cell and never moves over.
+ */
+export function awaitsInbox({
+  layout,
+  catalog,
+  saved,
+  inboxSurfaceId,
+  settingUp,
+}: {
+  layout: DesktopLayout;
+  catalog: readonly DesktopGill[];
+  /** A person or Team arranged this desktop, so it is shown as they left it. */
+  saved: boolean;
+  inboxSurfaceId: string | null;
+  /** Starter Apps are still arriving. */
+  settingUp: boolean;
+}): boolean {
+  if (saved || layout.items.some((item) => item.id === inboxPlacement.id))
+    return false;
+  return inboxSurfaceId === null
+    ? settingUp
+    : !catalog.some((gill) => gill.surfaceId === inboxSurfaceId);
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { HostNavigation } from "@fungi.computer/agar";
 import { useHostNavigation } from "@fungi.computer/agar/react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
+import { Button } from "@fungi.computer/caps/components/button";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { SectionCard } from "@fungi.computer/caps/blocks/section-card";
 import {
@@ -51,9 +52,13 @@ function useCanGoForward(history: RouterHistory): boolean {
 function HostBack({
   navigation,
   history,
+  sharing,
+  onShare,
 }: {
   navigation: HostNavigation;
   history: RouterHistory;
+  sharing: boolean;
+  onShare: () => void;
 }) {
   const canGoBack = useCanGoBack();
   const canGoForward = useCanGoForward(history);
@@ -74,6 +79,8 @@ function HostBack({
       return true;
     },
     title,
+    primary: [{ id: "share", label: "Share", expanded: sharing }],
+    onAction: onShare,
     onBack: () => {
       if (!history.canGoBack()) return false;
       history.back();
@@ -120,15 +127,55 @@ function SeedDetail() {
   );
 }
 
+const audiences = ["Only me", "Only your Team", "Anyone with the link"];
+
+/** The seeds, and a column at the window's right edge that Share opens. */
+function SeedPacket({
+  navigation,
+  history,
+}: {
+  navigation: HostNavigation;
+  history: RouterHistory;
+}) {
+  const [sharing, setSharing] = useState(false);
+  const [audience, setAudience] = useState("Only your Team");
+  return (
+    <div className="tourtois-pages-demo flex gap-md">
+      <HostBack
+        navigation={navigation}
+        history={history}
+        sharing={sharing}
+        onShare={() => {
+          setSharing((open) => !open);
+        }}
+      />
+      <div className="min-w-0 flex-1">
+        <Outlet />
+      </div>
+      {sharing ? (
+        <div role="group" aria-label="Who can open this" className="grid w-80">
+          {audiences.map((name) => (
+            <Button
+              key={name}
+              variant="ghost"
+              aria-pressed={name === audience}
+              onClick={() => {
+                setAudience(name);
+              }}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function createPagesRouter(navigation: HostNavigation) {
   const history = createMemoryHistory({ initialEntries: ["/"] });
   const root = createRootRoute({
-    component: () => (
-      <div className="tourtois-pages-demo">
-        <HostBack navigation={navigation} history={history} />
-        <Outlet />
-      </div>
-    ),
+    component: () => <SeedPacket navigation={navigation} history={history} />,
   });
   const list = createRoute({
     getParentRoute: () => root,

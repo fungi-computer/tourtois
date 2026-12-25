@@ -1,4 +1,8 @@
-import { SettingsSectionHead } from "./settings-item.js";
+import {
+  SettingsEmpty,
+  SettingsGroup,
+  SettingsSectionHead,
+} from "./settings-item.js";
 import { AppError } from "@fungi.computer/agar";
 import {
   DataList,
@@ -7,21 +11,14 @@ import {
 } from "@fungi.computer/caps/components/data-list";
 import { Button } from "@fungi.computer/caps/components/button";
 import { CopyField } from "@fungi.computer/caps/components/copy-field";
-import { FormFooter } from "@fungi.computer/caps/components/field";
 import { InlineCode } from "@fungi.computer/caps/components/inline-code";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { Prose } from "@fungi.computer/caps/components/prose";
 import { Status } from "@fungi.computer/caps/components/status";
-import {
-  SchemaForm,
-  field,
-  sections,
-  useSchemaForm,
-} from "@fungi.computer/caps/form";
 import { Sigil } from "@fungi.computer/sigils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as z from "zod";
@@ -35,12 +32,15 @@ import { ChannelConversations } from "./ChannelConversations.js";
 import { WORKBENCH_NOTICES } from "./app-toast.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { tourtoisQueryKeys } from "./queries.js";
-import { requestIds } from "./team-directory.js";
+import {
+  AddDiscord,
+  snowflake,
+  type DiscordAgent,
+  type NewDiscord,
+} from "@fungi.computer/nacre/settings-forms";
 
-/** An Agent a Discord application can be bound to. */
-export type DiscordAgent = Readonly<{ agentId: string; name: string }>;
+export type { DiscordAgent, NewDiscord };
 
-const snowflake = z.string().regex(/^\d{17,20}$/u);
 const discordBindingWire = z.object({
   bindingId: z.string(),
   agentId: z.string(),
@@ -66,17 +66,6 @@ export type DiscordDirectory = Readonly<{
   bindings: readonly DiscordBinding[];
 }>;
 
-/** A new Discord application: its Agent, identity, token, places and brief. */
-export type NewDiscord = Readonly<{
-  agentId: string;
-  applicationId: string;
-  publicKey: string;
-  botToken: string;
-  guildIds: readonly string[];
-  channelIds: readonly string[];
-  persona: string;
-}>;
-
 /** What an owner may change about one Discord application. */
 export type DiscordChange = Readonly<{
   lifecycle?: "active" | "suspended";
@@ -94,7 +83,16 @@ export type DiscordChannelsPort = Readonly<{
   /** Names this host's data; two hosts never share a cache entry. */
   scope: string;
   read(): Promise<DiscordDirectory>;
-  create(input: NewDiscord, requestId: string): Promise<DiscordBinding>;
+  /**
+   * Add an application: here, or in a window of the host's own that takes the
+   * bot token and answers with the new binding, or null when nothing was added.
+   */
+  add:
+    | Readonly<{
+        kind: "form";
+        create(input: NewDiscord, requestId: string): Promise<DiscordBinding>;
+      }>
+    | Readonly<{ kind: "host"; ask(): Promise<string | null> }>;
   update(
     bindingId: string,
     expectedVersion: number,
@@ -119,26 +117,6 @@ export type DiscordUndelivered = Readonly<{
   state: "expired" | "failed";
   closedAt: number;
 }>;
-
-/** What the owner typed in an id list, read the way the host will. */
-type DiscordIds =
-  { kind: "parsed"; ids: string[] } | { kind: "invalid"; message: string };
-
-function parseIds(text: string, what: string, least: number): DiscordIds {
-  const entries = text.split(/[\s,]+/u).filter(Boolean);
-  if (entries.length < least)
-    return { kind: "invalid", message: `Enter at least one ${what} ID.` };
-  const ids: string[] = [];
-  for (const entry of entries) {
-    if (!snowflake.safeParse(entry).success)
-      return {
-        kind: "invalid",
-        message: `“${entry}” is not a Discord ID. It is 17 to 20 digits.`,
-      };
-    if (!ids.includes(entry)) ids.push(entry);
-  }
-  return { kind: "parsed", ids };
-}
 
 const directoryWire = z.object({
   interactionsOrigin: z.url(),
@@ -236,13 +214,16 @@ export function createOysterDiscordChannelsPort(
         bindings: wire.discords,
       };
     },
-    create: async (input, requestId) => {
-      const response = await send("/api/discord", {
-        method: "POST",
-        headers: { "x-request-id": requestId },
-        body: JSON.stringify(input),
-      });
-      return bindingChange.parse(await response.json()).binding;
+    add: {
+      kind: "form",
+      create: async (input, requestId) => {
+        const response = await send("/api/discord", {
+          method: "POST",
+          headers: { "x-request-id": requestId },
+          body: JSON.stringify(input),
+        });
+        return bindingChange.parse(await response.json()).binding;
+      },
     },
     update: async (bindingId, expectedVersion, change) => {
       const response = await send(binding(bindingId), {
@@ -289,21 +270,58 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
     retry: false,
     queryFn: () => port.read(),
   });
+  const cache = useQueryClient();
+  const { add } = port;
   const [adding, setAdding] = useState(false);
   const [createdBinding, setCreatedBinding] = useState<string | null>(null);
   const [openBinding, setOpenBinding] = useState<string | null>(null);
   const agents = directory.data?.agents ?? [];
+  const readAgain = () =>
+    cache.invalidateQueries({
+      queryKey: tourtoisQueryKeys.discordChannels(port.scope),
+    });
+  const added = (bindingId: string | null) => {
+    setAdding(false);
+    if (bindingId === null) return;
+    setOpenBinding(bindingId);
+    setCreatedBinding(bindingId);
+  };
+  const ask = useMutation({
+    mutationFn: () => (add.kind === "host" ? add.ask() : Promise.resolve(null)),
+    onSuccess: added,
+    onError: (cause) => {
+      toast.error(failureMessage("Couldn't add Discord", cause), {
+        toasterId: WORKBENCH_NOTICES,
+        closeButton: true,
+      });
+    },
+    // A window that lost its answer may still have added one.
+    onSettled: readAgain,
+  });
   return (
-    <section className="tourtois-websites grid gap-md" aria-label="Discord">
-      <header className="grid gap-xs">
-        <SettingsSectionHead title="Discord" />
-        <p className="text-sm">
-          Let people in your Discord server talk to one of your Agents. You
-          bring your own Discord application; Fungi holds no Discord account.
-          Members choose Ask from Discord’s command menu, and the Agent answers
-          in the channel.
-        </p>
-      </header>
+    <SettingsGroup
+      title="Discord"
+      note="Let people in your Discord server talk to one of your Agents. You bring your own Discord application; Fungi holds no Discord account. Members choose Ask from Discord’s command menu, and the Agent answers in the channel."
+      aside={
+        directory.data === undefined ||
+        agents.length === 0 ||
+        (adding && add.kind === "form") ? undefined : (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={ask.isPending}
+            onClick={() => {
+              if (add.kind === "form") setAdding(true);
+              else ask.mutate();
+            }}
+          >
+            {directory.data.bindings.length === 0
+              ? "Add Discord"
+              : "Add another application"}
+          </Button>
+        )
+      }
+    >
       {directory.isPending ? <p role="status">Loading Discord…</p> : null}
       {directory.isError ? (
         <div role="alert">
@@ -342,260 +360,30 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
               ))}
             </DataList>
           ) : adding ? null : (
-            <p className="tourtois-settings-empty">
-              No Discord applications yet.
-            </p>
+            <DataList density="compact" aria-label="Discord applications">
+              <SettingsEmpty>No Discord applications yet.</SettingsEmpty>
+            </DataList>
           )}
-          {adding ? (
+          {adding && add.kind === "form" ? (
             <AddDiscord
-              port={port}
               agents={agents}
-              onDone={(bindingId) => {
-                setAdding(false);
-                if (bindingId) {
-                  setOpenBinding(bindingId);
-                  setCreatedBinding(bindingId);
-                }
+              create={async (input, requestId) => {
+                const { bindingId } = await add.create(input, requestId);
+                added(bindingId);
+                void readAgain();
+              }}
+              onCancel={() => {
+                added(null);
               }}
             />
           ) : agents.length === 0 ? (
-            <p className="text-sm">
+            <SettingsEmpty>
               Create an Agent first; Discord needs one to answer members.
-            </p>
-          ) : (
-            <div className="flex justify-end">
-              {/* Nothing here saves an edit: pausing saves at once, and this opens
-                  a new application. So it is the main action only until there
-                  is one; after that it is the quiet way to add another. */}
-              <Button
-                variant={
-                  directory.data.bindings.length === 0 ? "primary" : "outline"
-                }
-                onClick={() => {
-                  setAdding(true);
-                }}
-              >
-                {directory.data.bindings.length === 0
-                  ? "Add Discord"
-                  : "Add another application"}
-              </Button>
-            </div>
-          )}
+            </SettingsEmpty>
+          ) : null}
         </>
       ) : null}
-    </section>
-  );
-}
-
-function AddDiscord({
-  port,
-  agents,
-  onDone,
-}: {
-  port: DiscordChannelsPort;
-  agents: readonly DiscordAgent[];
-  onDone: (bindingId: string | null) => void;
-}) {
-  const cache = useQueryClient();
-  const schema = useMemo(
-    () =>
-      z
-        .object({
-          agentId: z.string().meta(
-            field({
-              label: "Agent",
-              help: "Members talk to this Agent.",
-              kind: "select",
-              section: "discord",
-              options: Object.fromEntries(
-                agents.map((agent) => [agent.agentId, agent.name]),
-              ),
-            }),
-          ),
-          applicationId: snowflake.meta(
-            field({
-              label: "Application ID",
-              help: "From General Information in the Discord developer portal.",
-              placeholder: "1234567890123456789",
-              required: true,
-              section: "discord",
-            }),
-          ),
-          publicKey: z
-            .string()
-            .regex(/^[0-9a-fA-F]{64}$/u, "Paste the 64-character public key")
-            .meta(
-              field({
-                label: "Public key",
-                help: "Also on General Information. Discord signs every request with it.",
-                required: true,
-                section: "discord",
-              }),
-            ),
-          botToken: z
-            .string()
-            .min(1, "Paste the bot token")
-            .max(256)
-            .meta(
-              field({
-                label: "Bot token",
-                icon: <Sigil name="restricted" />,
-                help: "From Bot in the developer portal. Sealed on this instance and never shown again.",
-                kind: "secret",
-                required: true,
-                section: "discord",
-              }),
-            ),
-          guilds: z
-            .string()
-            .transform((text, context) => {
-              const parsed = parseIds(text, "server", 1);
-              if (parsed.kind === "parsed") return parsed.ids;
-              context.addIssue({ code: "custom", message: parsed.message });
-              return z.NEVER;
-            })
-            .meta(
-              field({
-                label: "Server IDs",
-                help: "Turn on Developer Mode in Discord, then right-click your server and Copy Server ID. Separate more than one with commas.",
-                placeholder: "2345678901234567890",
-                required: true,
-                section: "discord",
-              }),
-            ),
-          channels: z
-            .string()
-            .transform((text, context) => {
-              const parsed = parseIds(text, "channel", 0);
-              if (parsed.kind === "parsed") return parsed.ids;
-              context.addIssue({ code: "custom", message: parsed.message });
-              return z.NEVER;
-            })
-            .meta(
-              field({
-                label: "Channel IDs",
-                help: "Leave empty to answer in every channel of those servers.",
-                optional: true,
-                section: "discord",
-              }),
-            ),
-          persona: z
-            .string()
-            .max(4_000)
-            .meta(
-              field({
-                label: "What should the Agent do here?",
-                help: "Its brief for Discord. Members don't see it.",
-                kind: "textarea",
-                optional: true,
-                rows: 3,
-                maxLength: 4_000,
-                placeholder: "Answer questions about our community.",
-                section: "discord",
-              }),
-            ),
-        })
-        .meta(
-          sections({
-            discord: {
-              title: "Add a Discord application",
-              description:
-                "Create an application in the Discord developer portal, add its bot to your server, then paste its details here. You get the address to give Discord next.",
-            },
-          }),
-        ),
-    [agents],
-  );
-  const create = useMutation({
-    mutationFn: (input: { requestId: string } & NewDiscord) =>
-      port.create(
-        {
-          agentId: input.agentId,
-          applicationId: input.applicationId,
-          publicKey: input.publicKey,
-          botToken: input.botToken,
-          guildIds: input.guildIds,
-          channelIds: input.channelIds,
-          persona: input.persona,
-        },
-        input.requestId,
-      ),
-    onSuccess: async (binding) => {
-      await cache.invalidateQueries({
-        queryKey: tourtoisQueryKeys.discordChannels(port.scope),
-      });
-      onDone(binding.bindingId);
-    },
-  });
-  const model = useSchemaForm({
-    schema,
-    defaultValues: {
-      agentId: agents[0]?.agentId ?? "",
-      applicationId: "",
-      publicKey: "",
-      botToken: "",
-      guilds: "",
-      channels: "",
-      persona: "",
-    },
-    onSubmit: async (value) => {
-      try {
-        await create.mutateAsync({
-          requestId: requestIds.request.generate(),
-          agentId: value.agentId,
-          applicationId: value.applicationId,
-          publicKey: value.publicKey,
-          botToken: value.botToken,
-          guildIds: value.guilds,
-          channelIds: value.channels,
-          persona: value.persona,
-        });
-        return { kind: "saved" };
-      } catch (cause) {
-        return {
-          kind: "refused",
-          error:
-            cause instanceof Error
-              ? cause.message
-              : "Discord could not be added. Try the saved request again.",
-        };
-      }
-    },
-  });
-  return (
-    <SchemaForm
-      model={model}
-      layout="columns"
-      aria-label="Add a Discord application"
-      disabled={create.isPending}
-      footer={
-        <FormFooter error={create.error?.message ?? model.error}>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              onDone(null);
-            }}
-          >
-            Cancel
-          </Button>
-          {create.isError ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                create.mutate(create.variables);
-              }}
-            >
-              Retry saved request
-            </Button>
-          ) : null}
-          <Button type="submit">
-            {create.isPending ? "Adding Discord…" : "Add Discord"}
-          </Button>
-        </FormFooter>
-      }
-    />
+    </SettingsGroup>
   );
 }
 

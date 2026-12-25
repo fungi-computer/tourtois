@@ -1,0 +1,1114 @@
+/* Settings: one window, a sidebar of pages, then the page. Every bar and every
+   row is 32px; a page is a title, one quiet sentence, then bordered cards. */
+/* The box that holds the pages: an App's page or a dialog.
+   Pages answer to its width, never to the screen's. */
+.tourtois-settings-surface {
+  container: tourtois-settings / size;
+  width: 100%;
+  height: 100%;
+}
+.tourtois-settings-window {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 13px;
+}
+.tourtois-settings-dialog {
+  width: min(1120px, calc(100vw - 64px));
+  max-width: none;
+  height: min(800px, calc(100dvh - 64px));
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.tourtois-settings-dialog > .caps-window-header {
+  flex: 0 0 32px;
+}
+.tourtois-settings-dialog > .tourtois-settings-surface {
+  flex: 1;
+  min-height: 0;
+}
+@media (max-width: 800px) {
+  .tourtois-settings-dialog {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}
+.tourtois-settings-layout:focus {
+  outline: none;
+}
+.tourtois-settings-layout {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.tourtois-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior-x: none;
+  border-inline-end: 1px solid var(--color-base-300);
+  background: var(--color-base-200);
+}
+.tourtois-settings-nav > .btn {
+  flex: 0 0 32px;
+  height: 32px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.tourtois-settings-nav > .btn > svg {
+  flex: none;
+}
+.tourtois-settings-nav > .btn[aria-current="page"] {
+  background: var(--color-base-100);
+  box-shadow: var(--shadow-sm);
+}
+.tourtois-settings-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-settings-nav-count {
+  margin-inline-start: auto;
+  font-size: 11px;
+}
+.tourtois-settings-nav-team {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-block-end: 12px;
+  padding-inline: 4px;
+}
+.tourtois-settings-nav-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-field);
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+  font-weight: 700;
+}
+.tourtois-settings-section-picker {
+  display: none;
+}
+
+.tourtois-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior-x: none;
+}
+.tourtois-settings-content[hidden] {
+  display: none;
+}
+/* The page scrolls as one; its cards keep their own height. */
+.tourtois-settings-content > * {
+  flex-shrink: 0;
+}
+
+.tourtois-settings-page-head {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.tourtois-settings-page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+}
+.tourtois-settings-window .hub-page-header-title > h1,
+.tourtois-settings-page-title > h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 24px;
+}
+.tourtois-avatar-settings {
+  display: grid;
+  gap: 12px;
+}
+.tourtois-settings-page-title > h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-settings-page-icon {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.tourtois-settings-page-icon > :is(svg, .caps-monogram) {
+  width: 100%;
+  height: 100%;
+}
+.tourtois-settings-page-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.tourtois-settings-window .hub-page-lead,
+.tourtois-settings-lede,
+.tourtois-vault-section-head > .tourtois-vault-note {
+  max-width: 88ch;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+
+/* A card, and every bare list inside the window: border, title bar, rows. */
+.tourtois-settings-group,
+.tourtois-settings-window
+  :is(.tourtois-settings-content, .tourtois-settings-stack)
+  .list:not(.tourtois-settings-group .list, .list .list) {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+.tourtois-settings-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 8px;
+  border-block-end: 1px solid var(--color-base-300);
+  background: var(--color-base-200);
+}
+.tourtois-settings-group-head > h3 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-settings-group-aside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.tourtois-settings-group-aside small {
+  font-size: 11px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-group-note {
+  margin: 0;
+  padding: 8px 8px 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+/* Rows bring no space of their own, so the note keeps it. */
+.tourtois-settings-group-note:has(+ .list) {
+  padding-block-end: 8px;
+}
+.tourtois-settings-group-body {
+  padding: 8px;
+}
+/* What a panel puts in a card beside its rows keeps the rows' edge. */
+.tourtois-settings-group
+  > :is(
+    .tourtois-vault-add,
+    .tourtois-vault-add-form,
+    .tourtois-settings-note,
+    .tourtois-settings-notice,
+    form
+  ) {
+  margin: 0;
+  padding: 8px;
+}
+.tourtois-settings-group > :is(.alert, .skeleton) {
+  width: auto;
+  margin: 8px;
+}
+/* One size for every plain sentence in a card. */
+.tourtois-settings-group
+  > :is(p.tourtois-settings-empty, p.tourtois-settings-note) {
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+/* An empty list says so on one centred line, with at most one step. */
+.tourtois-settings-window .list > .list-row.tourtois-settings-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+/* How to reinstall an App lines up with the App's name above it. */
+.tourtois-settings-window
+  .list
+  > .list-row:is(.tourtois-app-reinstall-hint, .tourtois-app-reinstall) {
+  padding-inline-start: 32px;
+}
+/* One setting changed in its own row: the field, then its Save. */
+.tourtois-settings-row-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Two such fields under each other start and end together. */
+.tourtois-settings-row-form > .input,
+.tourtois-settings-address > div {
+  width: 22rem;
+}
+.tourtois-settings-row-form > .input {
+  padding-inline: 8px;
+}
+.tourtois-settings-address {
+  justify-content: flex-end;
+  min-width: 0;
+}
+.tourtois-settings-address > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.tourtois-settings-address > [role] {
+  font-size: 11px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-address > [role="alert"] {
+  color: var(--color-error);
+}
+.tourtois-settings-address .input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding-inline: 8px;
+  font-size: 12px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.tourtois-settings-address .input + span {
+  padding-inline: 8px;
+  border: 1px solid var(--color-base-300);
+  border-inline-start: 0;
+  border-start-end-radius: var(--radius-field);
+  border-end-end-radius: var(--radius-field);
+  background: var(--color-base-200);
+  font-size: 11px;
+  line-height: 26px;
+}
+/* A refused address explains itself, so its row may grow. */
+.tourtois-settings-window
+  .list
+  > .list-row.tourtois-settings-row:has(.tourtois-settings-address) {
+  height: auto;
+}
+.tourtois-settings-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.tourtois-settings-columns > :only-child {
+  grid-column: 1 / -1;
+}
+.tourtois-settings-columns:empty {
+  display: none;
+}
+
+/* Rows. */
+.tourtois-settings-window .list {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+.tourtois-settings-window .list > .list-row {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 0;
+  border-block-end: 1px solid
+    color-mix(in oklab, var(--color-base-300) 60%, transparent);
+}
+.tourtois-settings-window .list > .list-row::after {
+  display: none;
+}
+.tourtois-settings-window .list > .list-row:last-child {
+  border-block-end: 0;
+}
+.tourtois-settings-window .list > .list-row.tourtois-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+}
+/* An owned App's ways on wrap under its line without a gap. */
+.tourtois-settings-window .list > .list-row.tourtois-settings-step {
+  row-gap: 0;
+}
+/* A row's choices read at the size of its title. */
+.tourtois-settings-row .tourtois-vault-choice {
+  font-size: 12px;
+}
+.tourtois-settings-row-icon {
+  display: grid;
+  flex: 0 0 16px;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.tourtois-settings-row-icon > :is(svg, .caps-monogram, img) {
+  max-width: 100%;
+  max-height: 100%;
+}
+/* An App without a mark of its own takes no more room than one with it. */
+.tourtois-settings-row-icon > .caps-monogram {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.tourtois-settings-row-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: start;
+}
+.tourtois-settings-row-label > :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-settings-row-label > small {
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-row-end {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.tourtois-settings-row-end > * {
+  flex: none;
+}
+.tourtois-settings-row-end > code {
+  flex: 0 1 auto;
+  max-width: 28rem;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A long address gives way before the words that say what it is. */
+.tourtois-settings-row:has(> .tourtois-settings-row-end > code)
+  > .tourtois-settings-row-label {
+  flex: 1 0 auto;
+  max-width: 60%;
+}
+.tourtois-settings-row-end small {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-row-select {
+  width: 124px;
+}
+/* A value where other rows have a choice stands where that choice's text does. */
+.tourtois-settings-row-value {
+  padding-inline-start: 13px;
+  line-height: 1;
+}
+/* The place of a button only some rows have, so the rest stays in line. */
+.tourtois-settings-row-action {
+  display: flex;
+  justify-content: flex-end;
+  width: 60px;
+}
+/* A badge's words differ in length: they start under each other. */
+.tourtois-settings-row-status {
+  display: flex;
+  width: 76px;
+}
+/* A row that opens a page reads like the rows that don't. */
+.tourtois-settings-window .caps-action-row-label {
+  font-size: 12px;
+}
+.tourtois-settings-window .caps-action-row-trailing small {
+  font-size: 11px;
+  color: var(--stipe-fg-muted);
+}
+/* Days start under each other; a longer line pushes its row's label instead. */
+.tourtois-settings-row-end > .tourtois-settings-row-date {
+  min-width: 112px;
+  line-height: 1;
+}
+.tourtois-settings-window .caps-status {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* SettingsItem: the same line for rows that also open a panel beneath. */
+.tourtois-settings-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+}
+.list-row > .tourtois-settings-item {
+  grid-column: 1 / -1;
+}
+.tourtois-settings-item-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.tourtois-settings-item-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 15px;
+}
+.tourtois-settings-item-icon {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.tourtois-settings-item-icon > :is(svg, .caps-monogram) {
+  width: 100%;
+  height: 100%;
+}
+.tourtois-settings-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-settings-item-detail {
+  min-width: 0;
+  padding-inline-start: 22px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-item[data-plain] .tourtois-settings-item-detail {
+  padding-inline-start: 0;
+}
+/* A row states its facts on one line, whatever the panel split them into. */
+.tourtois-settings-item-detail > p {
+  display: inline;
+  margin: 0;
+}
+.tourtois-settings-item-detail > p + p::before {
+  content: " · ";
+}
+.tourtois-settings-item-keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The Apps: a searchable card, and the same list beside one App's page. */
+.tourtois-settings-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+}
+.tourtois-settings-search > svg {
+  flex: none;
+}
+.tourtois-settings-search > small {
+  flex: none;
+  font-size: 11px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-search .input {
+  width: 100%;
+  height: 28px;
+  min-height: 0;
+  font-size: 12px;
+}
+.tourtois-settings-window .list > .list-row.tourtois-settings-app-row {
+  display: block;
+  height: 32px;
+  padding: 0;
+}
+.tourtois-settings-app-row > .btn {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 0;
+  font-weight: 400;
+}
+.tourtois-settings-app-row > .btn[aria-current="page"] {
+  background: var(--color-base-200);
+}
+.tourtois-settings-app-summary {
+  flex: none;
+  margin-inline-start: auto;
+}
+.tourtois-settings-app-summary small {
+  font-size: 11px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-settings-app:not([hidden]) {
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.tourtois-settings-app > .caps-tabs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tourtois-settings-app-tabs {
+  justify-self: start;
+}
+
+/* A section title inside a panel reads as a card title. */
+.tourtois-settings-window
+  :is(.caps-form-section-title, .caps-subsection-title) {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+.tourtois-settings-window .caps-form-section-description {
+  max-width: 60ch;
+  font-size: 12px;
+}
+
+@media (pointer: fine) {
+  /* The windows a host draws for a page have the page's own sizes. */
+  :is(.tourtois-settings-window, .tourtois-settings-question) {
+    --caps-keycap-height: 28px;
+  }
+  :is(.tourtois-settings-window, .tourtois-settings-question)
+    .caps-button:not(.btn-xs, .btn-sm, .btn-lg) {
+    --size: 28px;
+  }
+  :is(.tourtois-settings-window, .tourtois-settings-question)
+    :is(.input, .select, .caps-input, .caps-select) {
+    --size: 28px;
+    height: 28px;
+    min-height: 28px;
+    font-size: 12px;
+  }
+  .tourtois-settings-window
+    :is(.tourtois-settings-row, .tourtois-settings-item)
+    :is(.select, .caps-select, .caps-keycap-button, .btn) {
+    height: 24px;
+    min-height: 24px;
+    padding-block: 0;
+  }
+}
+
+@container tourtois-settings (max-width: 720px) {
+  .tourtois-settings-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .tourtois-settings-nav,
+  .tourtois-settings-app-index {
+    display: none;
+  }
+  .tourtois-settings-section-picker {
+    display: flex;
+    flex: 0 0 32px;
+    align-items: center;
+    padding-inline: 8px;
+    border-block-end: 1px solid var(--color-base-300);
+    background: var(--color-base-200);
+  }
+  .tourtois-settings-window .tourtois-settings-section-picker .select {
+    height: 24px;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .tourtois-settings-content {
+    flex: 1;
+    padding: 10px;
+  }
+  .tourtois-settings-app:not([hidden]) {
+    display: flex;
+  }
+  .tourtois-settings-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tourtois-settings-window
+    :is(.tourtois-settings-page-title, .hub-page-header-title)
+    > :is(h1, h2) {
+    font-size: 16px;
+  }
+  /* A field or a long address goes under its label. */
+  .tourtois-settings-window
+    .list
+    > .list-row.tourtois-settings-row:has(
+      > .tourtois-settings-row-end > :is(code, .tourtois-settings-row-form)
+    ) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 6px;
+  }
+  .tourtois-settings-row
+    > .tourtois-settings-row-end:has(> :is(code, .tourtois-settings-row-form)) {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+  .tourtois-settings-row-end > .tourtois-settings-row-date {
+    display: none;
+  }
+  .tourtois-settings-row-end > .tourtois-settings-row-form {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .tourtois-settings-row-form > .input {
+    flex: 1;
+    width: auto;
+  }
+  /* These words are the whole explanation, so they are never cut off. */
+  .tourtois-settings-window .list > .list-row.tourtois-settings-row:has(small) {
+    height: auto;
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .tourtois-settings-row-label > small {
+    white-space: normal;
+  }
+  .tourtois-settings-window .list > .list-row.tourtois-settings-field-row {
+    padding-block: 8px;
+  }
+  /* The longest address fits beside Save; what we know about it follows. */
+  .tourtois-settings-address {
+    flex-wrap: wrap;
+  }
+  .tourtois-settings-address > div {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .tourtois-settings-address > [role]:not(:empty) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  .tourtois-settings-address > [role]:empty {
+    position: absolute;
+  }
+  .tourtois-settings-address .input {
+    flex: 1;
+    width: auto;
+  }
+  .tourtois-settings-address .input + span {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+}
+
+.tourtois-connectors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+@media (max-width: 640px) {
+  .tourtois-github-connection-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tourtois-github-connection-controls {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* A section's title stands apart from the card before it. */
+.tourtois-settings-content
+  > .tourtois-connectors:not(:first-child)
+  > .tourtois-vault-section-head:first-child {
+  margin-block-start: 12px;
+}
+
+/* Nested sections flow in the pane's one scroll; they never scroll alone. */
+.tourtois-connectors {
+  flex-shrink: 0;
+}
+
+.tourtois-connector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+.tourtois-connector-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+.tourtois-connector-row-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-xs);
+  width: 10rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.tourtois-connector-row[data-computer="true"] .tourtois-connector-row-controls {
+  width: 20rem;
+}
+.tourtois-connector-select-slot {
+  flex: 1;
+  min-width: 0;
+}
+.tourtois-connector-row-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.tourtois-connector-row[data-stacked="true"] .tourtois-connector-row-controls {
+  width: 100%;
+}
+
+/* Websites: each saved site is a summary line that opens into a short,
+   readable install guide. The guide is Caps Prose; the code is a Caps
+   CopyField block, so this file only lays the pieces out. */
+.tourtois-websites .list-row.tourtois-website-row {
+  padding-block: 0;
+  padding-inline: 8px;
+}
+.tourtois-website-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-width: 0;
+}
+.tourtois-website-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-website-hosts {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-website-guide {
+  display: grid;
+  gap: var(--spacing-md);
+  min-width: 0;
+  border-top: var(--border) solid var(--stipe-hairline);
+  padding-top: var(--spacing-md);
+}
+.tourtois-website-doc {
+  max-width: 44rem;
+  min-width: 0;
+}
+.tourtois-website-doc > :first-child {
+  margin-top: 0;
+}
+/* The install steps read at the size of the rest of Settings. */
+.tourtois-website-doc.prose {
+  font-size: 12px;
+  line-height: 18px;
+}
+.tourtois-website-doc.prose h4 {
+  margin-block: 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.tourtois-website-doc.prose :is(p, ol, details) {
+  margin-block: 8px;
+}
+.tourtois-website-doc.prose li,
+.tourtois-website-doc.prose li > p {
+  margin-block: 4px;
+}
+.tourtois-website-guide
+  :is(.text-sm, .caps-fact-label, .caps-fact-value, .caps-inline-code) {
+  font-size: 12px;
+  line-height: 18px;
+}
+.tourtois-website-note {
+  color: var(--stipe-fg-muted);
+}
+/* A fact's value: its sentence, then a key that keeps its own width. */
+.tourtois-website-fact {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+
+/* A conversation is one column: its line, then its transcript when open. */
+.tourtois-conversation {
+  display: grid;
+  flex: 1;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+/* On a phone the control that reads a transcript is a full touch target. */
+@media (max-width: 40rem) {
+  .tourtois-conversation-row button {
+    min-height: 44px;
+  }
+}
+
+/* A conversation line: its name gets the room, its date and button wrap below
+   when the line is narrow. */
+.tourtois-conversation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-xs) var(--spacing-md);
+  min-width: 0;
+}
+/* An open transcript sits inside its own row, under the name it belongs to. */
+.tourtois-conversation-transcript {
+  display: grid;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-sm);
+  min-width: 0;
+}
+.tourtois-conversation-name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+/* The Settings panel owns scrolling; its GitHub contents retain their natural
+   height rather than shrinking the form and feedback inside the flex column. */
+.tourtois-github-settings > * {
+  flex-shrink: 0;
+}
+
+/* Site actions stay on one compact line; names give way before controls. */
+.tourtois-site-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  height: 32px;
+  padding-block: 0;
+}
+.tourtois-site-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A share link's address is long: it stays on one line, and Copy has it all. */
+.tourtois-site-address {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tourtois-site-visibility {
+  font-size: var(--text-xs);
+  color: var(--stipe-fg-muted);
+}
+.tourtois-site-row .caps-keycap-button[data-density="compact"] {
+  flex: none;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding-block: 0;
+}
+
+/* A desktop widget's size picker keeps its width beside its add key. */
+.tourtois-gill-size {
+  flex: none;
+  width: 7rem;
+}
+
+.tourtois-settings-hint {
+  margin: 0;
+  color: var(--stipe-fg-muted);
+  font-size: var(--text-xs);
+}
+
+/* The Danger zone sits apart from the cards above it. */
+.tourtois-settings-window .tourtois-settings-danger {
+  margin-top: var(--spacing-md);
+}
+
+/* The rest of a Computer: named lists beneath its settings. */
+.tourtois-settings-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin: 0;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tourtois-settings-subhead > h4 {
+  margin: 0;
+  font: inherit;
+}
+.tourtois-computer-details .tourtois-settings-note {
+  margin: 0;
+  padding: 0 8px 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-program-output {
+  max-height: 50vh;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-field);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tourtois-avatar-picker {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.7fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--spacing-lg);
+}
+.tourtois-avatar-preview {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: var(--spacing-md);
+}
+.tourtois-avatar-preview p {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-avatar-large {
+  display: block;
+  width: 10rem;
+  height: 10rem;
+  max-width: 100%;
+}
+.tourtois-avatar-controls {
+  display: grid;
+  gap: var(--spacing-md);
+  min-width: 0;
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Sprite previews fill their icon key's art box. */
+.tourtois-avatar-key-art {
+  width: 100%;
+  height: 100%;
+}
+.tourtois-avatar-custom-colors {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+.tourtois-avatar-custom-colors input {
+  width: 4rem;
+  min-height: 2.25rem;
+  padding: 0.25rem;
+}
+.tourtois-avatar-agents-panel {
+  display: grid;
+  gap: var(--spacing-sm);
+  min-width: 0;
+}
+.tourtois-avatar-agents {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 20rem;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--stipe-fg-muted);
+}
+.tourtois-avatar-agent-preview {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+}
+@media (max-width: 700px) {
+  .tourtois-avatar-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tourtois-avatar-large {
+    width: 7rem;
+    height: 7rem;
+  }
+}

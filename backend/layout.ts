@@ -135,7 +135,7 @@ export async function layoutWrite(
     case "conflict":
     case "too_large":
     case "quota_exceeded":
-      return { kind: "rejected", code: result.code };
+      return { ...result, code: result.code };
     default:
       throw new Error(`Desktop storage update failed: ${result.code}`);
   }

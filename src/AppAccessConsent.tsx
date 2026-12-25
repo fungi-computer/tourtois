@@ -102,8 +102,6 @@ export type AppAccessRequest = Readonly<{
   computers: readonly ComputerAccessOperation[];
   /** Git, Workflow, event and generation rights asked for in the same request. */
   others?: AppPermissionRequest | undefined;
-  /** A host refusal is visible and cannot be converted into an Allow. */
-  refusal?: Readonly<{ code: string; message: string }>;
   /** Save the grant through the owner's own authority; rejects with why it failed. */
   allow: () => Promise<boolean>;
   settle: (outcome: AppPermissionOutcome) => void;
@@ -190,14 +188,7 @@ export function AppAccessConsent({
               ))}
             </ul>
           ) : null}
-          <p className="text-sm">
-            You can change this later in System Settings.
-          </p>
-          {request?.refusal !== undefined ? (
-            <p role="alert" data-refusal-code={request.refusal.code}>
-              {request.refusal.message}
-            </p>
-          ) : null}
+          <p className="text-sm">You can change this later in Settings.</p>
           <DialogFooter className="tourtois-app-consent-footer">
             <Button
               variant="ghost"
@@ -221,11 +212,9 @@ export function AppAccessConsent({
                 Not now
               </Button>
               <Button
-                disabled={
-                  saving || request === null || request.refusal !== undefined
-                }
+                disabled={saving || request === null}
                 onClick={() => {
-                  if (request === null || request.refusal !== undefined) return;
+                  if (request === null) return;
                   if (performance.now() < pointerReadyAt.current) return;
                   setSavingFor(request);
                   void request.allow().then(
@@ -242,8 +231,10 @@ export function AppAccessConsent({
                     },
                   );
                 }}
+                loading={saving}
+                loadingLabel="Approving…"
               >
-                {saving ? "Approving…" : "Approve"}
+                Approve
               </Button>
             </div>
           </DialogFooter>

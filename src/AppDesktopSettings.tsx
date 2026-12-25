@@ -20,6 +20,45 @@ export type AppDesktopSettingsApp = Pick<
   Readonly<{ gills: readonly AppDirectoryGill[] }>;
 const sizeLabels = { S: "Small", M: "Medium", L: "Large" };
 
+/** What a person must choose before this widget can be placed, if anything. */
+function requiredChoice(gill: AppDirectoryGill): string | undefined {
+  if (gill.view === "surface") return undefined;
+  return gill.params?.find((param) => param.required)?.label;
+}
+
+/** Whether the widget is on the member's desktop, in one line. */
+function GillState({
+  saved,
+  unavailable,
+  choice,
+}: {
+  saved: Awaited<ReturnType<WorkbenchDesktopSettings["readGill"]>> | null;
+  unavailable: boolean;
+  choice: string | undefined;
+}) {
+  if (saved === null)
+    return (
+      <p>
+        {unavailable ? "Your desktop is unavailable." : "Reading your desktop…"}
+      </p>
+    );
+  if (saved.length > 0)
+    return (
+      <p>
+        <span role="status">
+          On your desktop · {saved.map((value) => sizeLabels[value]).join(", ")}
+        </span>
+      </p>
+    );
+  return (
+    <p>
+      {choice === undefined
+        ? "Not on your desktop yet."
+        : `Choose its ${choice} on your desktop: Layout, then Add widget.`}
+    </p>
+  );
+}
+
 function GillOption({
   app,
   gill,
@@ -84,6 +123,8 @@ function GillOption({
     };
   }, [app.surfaceId, gill.id, desktop]);
   const onDesktop = !!saved?.length;
+  // The desktop asks for these; adding it here could only be refused.
+  const choice = requiredChoice(gill);
   const change = async () => {
     if (busy.current || saved === null || Date.now() < consentReadyAt)
       return { kind: "busy" };
@@ -118,54 +159,46 @@ function GillOption({
       <SettingsItem
         title={gill.title}
         detail={
-          <p>
-            {saved === null && !unavailable && "Reading your desktop…"}
-            {saved === null && unavailable && "Your desktop is unavailable."}
-            {saved !== null && onDesktop && (
-              <span role="status">
-                On your desktop ·{" "}
-                {saved.map((value) => sizeLabels[value]).join(", ")}
-              </span>
-            )}
-            {saved !== null && !onDesktop && "Not on your desktop yet."}
-          </p>
+          <GillState saved={saved} unavailable={unavailable} choice={choice} />
         }
         actions={
-          <>
-            {!onDesktop ? (
-              <div className="tourtois-gill-size">
-                <Select
-                  aria-label={`Size for ${gill.title}`}
-                  value={size}
-                  disabled={pending || saved === null || !consentReady}
-                  onChange={(event) => {
-                    const next = sizes.find(
-                      (value) => value === event.currentTarget.value,
-                    );
-                    if (next) setSize(next);
-                  }}
-                >
-                  {sizes.map((value) => (
-                    <option key={value} value={value}>
-                      {sizeLabels[value]}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              loading={pending}
-              disabled={pending || saved === null || !consentReady}
-              onClick={(event) => {
-                if (event.detail > 1) return;
-                void change();
-              }}
-            >
-              {onDesktop ? "Remove from desktop" : "Add to desktop"}
-            </Button>
-          </>
+          !onDesktop && choice !== undefined ? undefined : (
+            <>
+              {!onDesktop ? (
+                <div className="tourtois-gill-size">
+                  <Select
+                    aria-label={`Size for ${gill.title}`}
+                    value={size}
+                    disabled={pending || saved === null || !consentReady}
+                    onChange={(event) => {
+                      const next = sizes.find(
+                        (value) => value === event.currentTarget.value,
+                      );
+                      if (next) setSize(next);
+                    }}
+                  >
+                    {sizes.map((value) => (
+                      <option key={value} value={value}>
+                        {sizeLabels[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                loading={pending}
+                disabled={pending || saved === null || !consentReady}
+                onClick={(event) => {
+                  if (event.detail > 1) return;
+                  void change();
+                }}
+              >
+                {onDesktop ? "Remove from desktop" : "Add to desktop"}
+              </Button>
+            </>
+          )
         }
       />
     </DataRow>

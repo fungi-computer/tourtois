@@ -7,7 +7,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       ...hangLimits,
-      setupFiles: ["./test/vitest.setup.ts"],
+      setupFiles: [...hangLimits.setupFiles, "./test/vitest.setup.ts"],
     },
   }),
 );

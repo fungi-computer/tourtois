@@ -11,8 +11,13 @@ import {
 } from "./app-windows.js";
 
 export type WindowEvents = Required<
-  Pick<TourtoisAppMountEvents, "onNavigation" | "onAppOpen" | "onAppRole">
+  Pick<TourtoisAppMountEvents, "onAppOpen" | "onAppRole">
 > & {
+  /** An App window asked for a file to be opened in the Team's editor. */
+  onNavigation: (
+    input: Parameters<NonNullable<TourtoisAppMountEvents["onNavigation"]>>[0],
+    callerWindowId: string,
+  ) => Promise<void>;
   onSelectionChanged: (launch: AppLaunchDescriptor) => Promise<boolean>;
   /** An App window created a Computer: offer it to the window and open it there. */
   onComputerCreated: (
@@ -62,7 +67,8 @@ function mountWithShellEvents(
         host.reportAgentSessionSelection(teamId, launch.windowId, selection),
       ).then(() => undefined);
     },
-    onNavigation: (input) => latest.current.onNavigation(input),
+    onNavigation: (input) =>
+      latest.current.onNavigation(input, launch.windowId),
     onAppOpen: (input) => latest.current.onAppOpen(input),
     onAppRole: (role) => latest.current.onAppRole(role),
     onSelectionChanged: () => latest.current.onSelectionChanged(launch),

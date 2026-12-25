@@ -32,6 +32,7 @@ const mutation = {
 const ops = desktopArrangeSchema.shape.ops.element.options;
 const requires = ["app.storage", "team.shell"] as const;
 export const appBackend = defineAppBackend<LayoutContext>({
+  app: "tourtois",
   methods: {
     "layout.get": defineAppMethod({
       description: "Read the resolved desktop and layer revisions.",

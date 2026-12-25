@@ -3,21 +3,12 @@ import { memberStorageFixture } from "../test/window-session-storage.fixture.js"
 import type { AppSetup } from "@fungi.computer/agar";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { Story, StoryDefault } from "@ladle/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
-import { toast } from "@fungi.computer/caps/components/toaster";
-import { TeamTourtois } from "../src/TeamDesktop.js";
 import {
   clearDesktopNotice,
   reportDesktopNotice,
   showAppToast,
 } from "../src/desktop-notices.js";
-import { AppSurfaceHostProvider } from "../src/app-surface.js";
-import {
-  createPlatformControls,
-  PlatformControlsView,
-} from "../src/platform-controls.js";
 import {
   createDesktopFixture,
   createInkcapComputerChoiceFixture,
@@ -31,142 +22,10 @@ import {
 } from "../src/desktop/surface-gill.js";
 import { useAppWindowManager } from "../src/useAppWindowManager.js";
 import { attachWindowComputer } from "../src/app-launch.js";
-import {
-  workbenchComputers,
-  workbenchDirectory,
-  workbenchPorts,
-} from "./host-ports.js";
+import { Desktop } from "./desktop-frame.js";
 import "./workbench.css";
 
 export default { title: "Desktop" } satisfies StoryDefault;
-
-function Desktop({
-  fixture,
-  setup,
-  demo = false,
-  noticeProof = false,
-  versionProof = false,
-  openingProof = false,
-  clean = false,
-  teamName = "Local workbench",
-}: {
-  fixture: ReturnType<typeof createDesktopFixture>;
-  /** The Team's setup status; a first launch opens Grove while it is pending. */
-  setup?: WorkbenchSetupPort;
-  demo?: boolean;
-  noticeProof?: boolean;
-  versionProof?: boolean;
-  openingProof?: boolean;
-  /** Hide the study's home tiles so only the open windows show. */
-  clean?: boolean;
-  /** The Team name the top bar shows, as a signed-in member sees it. */
-  teamName?: string;
-}) {
-  const [client] = useState(() => {
-    fixture.reset();
-    return new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, refetchOnWindowFocus: false },
-      },
-    });
-  });
-  const [host] = useState(fixture.host);
-  const [destination, setDestination] = useState<string | null>(null);
-  // The workbench stands in for Hub: it renders the platform controls on its
-  // own (mocked) origin beside the desktop, as Hub does for the dashboard.
-  const [controls] = useState(createPlatformControls);
-  const platform = useMemo(() => ({ ...controls, setup }), [controls, setup]);
-  return (
-    <div className="tourtois-study" data-clean={clean ? "" : undefined}>
-      {clean ? (
-        <style>
-          {".tourtois-study[data-clean] .tourtois-desktop-tile { visibility: hidden; } " +
-            // The layout's own 8px tile gutter, below the windows.
-            ".tourtois-study[data-clean] { box-sizing: border-box; padding-bottom: 8px; }"}
-        </style>
-      ) : null}
-      <QueryClientProvider client={client}>
-        <AppSurfaceHostProvider value={host}>
-          <TeamTourtois
-            teamId="workbench"
-            teamName={teamName}
-            platform={platform}
-            directoryReader={workbenchDirectory}
-            computersReader={workbenchComputers}
-            desktopStorage={fixture.storage}
-            desktopMethods={fixture.methods}
-            gills={fixture.gills}
-            children={
-              <PlatformControlsView
-                teamId="workbench"
-                controls={controls}
-                data={{ directory: workbenchDirectory, ...workbenchPorts }}
-              />
-            }
-            systemMenuItems={
-              openingProof ? (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    fixture.activateNewVersion("prints");
-                  }}
-                >
-                  Promote Prints quietly
-                </DropdownMenuItem>
-              ) : versionProof ? (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    fixture.activateNewVersion();
-                    controls.changed();
-                  }}
-                >
-                  Activate new version
-                </DropdownMenuItem>
-              ) : noticeProof ? (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    toast("App selection changed. Your window stays open.", {
-                      toasterId: "workbench-notices",
-                      duration: Infinity,
-                    });
-                  }}
-                >
-                  Show layer notice
-                </DropdownMenuItem>
-              ) : demo ? (
-                <>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDestination("/teams");
-                    }}
-                  >
-                    Switch Team…
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDestination("/teams/workbench/members");
-                    }}
-                  >
-                    Members
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDestination("/account");
-                    }}
-                  >
-                    Account…
-                  </DropdownMenuItem>
-                </>
-              ) : undefined
-            }
-          />
-          {destination ? (
-            <output data-demo-destination={destination} hidden />
-          ) : null}
-        </AppSurfaceHostProvider>
-      </QueryClientProvider>
-    </div>
-  );
-}
 
 const workspace = createDesktopFixture();
 export const Workspace: Story = () => <Desktop fixture={workspace} />;
@@ -273,6 +132,7 @@ export const UnattachedInkcap: Story = () => {
                   onFloats={() => undefined}
                   onError={setError}
                   focusWindow={() => undefined}
+                  onFrameFocus={() => undefined}
                   afterHide={() => undefined}
                   onBack={() => undefined}
                   onForward={() => undefined}
@@ -377,6 +237,20 @@ export const FirstLaunch: Story = () => (
   <Desktop fixture={firstLaunch} setup={pendingSetup} />
 );
 FirstLaunch.msw = firstLaunch.handlers;
+
+// Grove floats on the desktop of a Team that has the Settings App.
+const settingsApp = createDesktopFixture("settings-app");
+export const SettingsApp: Story = () => (
+  <Desktop fixture={settingsApp} setup={pendingSetup} settingsApp />
+);
+SettingsApp.msw = settingsApp.handlers;
+
+// The same Team seconds after it was made: Settings is not installed yet.
+const settingsLate = createDesktopFixture("settings-late");
+export const SettingsLate: Story = () => (
+  <Desktop fixture={settingsLate} setup={pendingSetup} settingsApp />
+);
+SettingsLate.msw = settingsLate.handlers;
 
 // A hosted (Hub) Team's first launch: every setup fact is unknown and completion
 // is `unknown` until the Team's starter Agent is made, moments after the page

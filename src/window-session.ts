@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
+import { defineIdFamily } from "@fungi.computer/cairn/id";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
@@ -113,6 +114,23 @@ export function sessionWhileRestoring(
     active: current.active ?? stored.active,
     windows: merged.slice(0, 16),
   });
+}
+
+/** The stored session without the windows the person has since closed. */
+function withoutClosed(
+  stored: WindowSession,
+  closed: ReadonlySet<string>,
+): WindowSession {
+  return closed.size === 0
+    ? stored
+    : {
+        ...stored,
+        active:
+          stored.active !== null && closed.has(stored.active)
+            ? null
+            : stored.active,
+        windows: stored.windows.filter((item) => !closed.has(item.surfaceId)),
+      };
 }
 
 /** Launches for the stored windows whose Apps are still installed, in order. */
@@ -248,16 +266,16 @@ function retiredChatOf(stored: unknown): RetiredChat | null {
 }
 
 const groveSize = { width: 480, height: 640 };
-const groveMargin = 16;
+const centeredMargin = 16;
 
-/** Where Quick chat opens Grove: centred in the workspace, floating. */
-export function centeredFrame(bounds: {
-  width: number;
-  height: number;
-}): WindowPlacement {
+/** The centre of the workspace, where Quick chat opens Grove, floating. */
+export function centeredFrame(
+  bounds: { width: number; height: number },
+  size = groveSize,
+): WindowPlacement {
   if (bounds.width <= 0 || bounds.height <= 0) return cascade(0);
-  const width = Math.min(groveSize.width, bounds.width - 2 * groveMargin);
-  const height = Math.min(groveSize.height, bounds.height - 2 * groveMargin);
+  const width = Math.min(size.width, bounds.width - 2 * centeredMargin);
+  const height = Math.min(size.height, bounds.height - 2 * centeredMargin);
   return {
     x: Math.max(0, Math.round((bounds.width - width) / 2)),
     y: Math.max(0, Math.round((bounds.height - height) / 2)),
@@ -277,7 +295,7 @@ export function firstLaunchFrame(bounds: {
   const frame = centeredFrame(bounds);
   return {
     ...frame,
-    x: Math.max(0, bounds.width - frame.width - groveMargin),
+    x: Math.max(0, bounds.width - frame.width - centeredMargin),
   };
 }
 
@@ -338,37 +356,45 @@ export function withGroveWindow(
 
 /** How long onboarding waits for the Team's setup status before opening Grove anyway. */
 const setupWaitMs = 3_000;
+/** How long a status that never answered holds Grove back before it opens. */
+const setupOpenMs = 10_000;
+/** The longest pause between two reads of a status that has not answered. */
+const setupRetryMs = 30_000;
 
 /**
  * Where the Team's setup stands, for a first launch:
  * - `pending`: setup is waiting for its first prompt (a status that cannot be
- *   read, or does not answer in time, is reported with its cause and counts as
- *   pending, so a first launch is never left without Grove);
+ *   read is reported with its cause and counts as pending, so a first launch is
+ *   never left without Grove);
  * - `finished`: nothing to open;
  * - `unknown`: the host does not know yet. A hosted Team's setup begins when its
  *   starter Agent is created, moments after the Team page first loads, so the
  *   first reads say unknown and the next one says pending;
+ * - `silent`: nothing answered in time. It is logged and read again, and Grove
+ *   opens anyway once it has been silent for too long;
  * - `none`: the host has no setup status.
  */
 async function setupStatus(
   setup: WorkbenchSetupPort | undefined,
   onError: (message: string) => void,
-): Promise<"pending" | "finished" | "unknown" | "none"> {
+): Promise<"pending" | "finished" | "unknown" | "silent" | "none"> {
   if (setup === undefined) return "none";
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const facts = await Promise.race([
       setup.read(),
-      new Promise<never>((_resolve, reject) => {
+      new Promise<null>((resolve) => {
         timer = setTimeout(() => {
-          reject(
-            new Error(
-              `The setup status did not answer within ${String(setupWaitMs / 1000)} seconds`,
-            ),
-          );
+          resolve(null);
         }, setupWaitMs);
       }),
     ]);
+    if (facts === null) {
+      console.warn(
+        `The setup status did not answer within ${String(setupWaitMs / 1000)} seconds`,
+      );
+      return "silent";
+    }
     return facts.completion === "pending" || facts.completion === "finished"
       ? facts.completion
       : "unknown";
@@ -469,6 +495,19 @@ function mergeWindowSession(
   return parsed.data;
 }
 
+const writeIds = defineIdFamily({
+  family: "tourtois-window-session",
+  version: 1,
+  kinds: { write: { prefix: "write" } },
+});
+
+/** Whether a write's outcome is unknown: it was sent and no answer came back. */
+function answerLost(cause: unknown): boolean {
+  return (
+    cause instanceof Error && "code" in cause && cause.code === "unavailable"
+  );
+}
+
 /**
  * Another tab or device saved first. The Hub's desktop bundles its storage
  * client apart from this shell, so its error is not this module's class: the
@@ -477,6 +516,33 @@ function mergeWindowSession(
 function savedElsewhere(cause: unknown): boolean {
   return cause instanceof Error && "code" in cause && cause.code === "conflict";
 }
+
+/** The storage client's refusal, as far as it names the fields it refused. */
+const refusedFields = z.object({
+  code: z.literal("invalid"),
+  cause: z.object({
+    issue: z.object({
+      issues: z.array(z.object({ path: z.array(z.unknown()) })),
+    }),
+  }),
+});
+
+/**
+ * A host from before writes were named refuses the name itself. Trying again
+ * cannot help: the host needs updating.
+ */
+function refusedByOlderHost(cause: unknown): boolean {
+  const refusal = refusedFields.safeParse(cause);
+  return (
+    refusal.success &&
+    refusal.data.cause.issue.issues.some(
+      ({ path }) => path[0] === "writeId" || path[0] === "follows",
+    )
+  );
+}
+
+const olderHostMessage =
+  "This Oyster is older than its desktop, so window changes aren't kept. Update Oyster.";
 
 /** How often one save reads and merges again because another tab was first. */
 const conflictRetries = 5;
@@ -489,6 +555,17 @@ export function createWindowSessionStore(storage: AppStorage) {
   let local: WindowSession | null = null;
   let canonical: WindowSession | null = null;
   let queue: Promise<void> = Promise.resolve();
+  // The newest write sent without an answer: it may or may not have landed.
+  let unanswered: Readonly<{
+    id: string;
+    current: WindowSession;
+    value: WindowSession;
+  }> | null = null;
+  // Saves by the order they were asked for: the newest one sent and answered.
+  let asked = 0;
+  let sent = 0;
+  let answered = 0;
+  let sendNewest: (() => Promise<void>) | null = null;
   return {
     async load(): Promise<LoadedSession | null> {
       const resolved = await storage.read(windowSessionKey);
@@ -511,17 +588,42 @@ export function createWindowSessionStore(storage: AppStorage) {
         return Promise.reject(parsedSeed.error);
       const initial = parsedSeed?.data ?? null;
       const current = parsedInput.data;
+      const order = ++asked;
       const write = async () => {
+        // A newer save left first, and it carries everything this one does.
+        if (order < sent) return;
+        sent = order;
         const attempt = async () => {
-          const value = canonical
-            ? mergeWindowSession(local ?? initial, current, canonical)
+          const before = unanswered;
+          const base = before?.current ?? local ?? initial;
+          const remote = before?.value ?? canonical;
+          const value = remote
+            ? mergeWindowSession(base, current, remote)
             : current;
-          const result = await storage.write({
+          const id = writeIds.write.generate();
+          const input = {
             key: windowSessionKey,
-            scope: "member",
+            scope: "member" as const,
             basedOn: revision,
             value: z.json().parse(value),
-          });
+            writeId: id,
+          };
+          const mine = { id, current, value };
+          unanswered = mine;
+          let result;
+          try {
+            result = await storage.write(
+              before === null ? input : { ...input, follows: before.id },
+            );
+          } catch (cause) {
+            // A refusal settles this write: it did not land.
+            if (unanswered === mine && !answerLost(cause))
+              unanswered = savedElsewhere(cause) ? null : before;
+            throw cause;
+          }
+          if (unanswered === mine) unanswered = null;
+          if (order < answered) return;
+          answered = order;
           revision = result.revision;
           local = current;
           canonical = value;
@@ -531,10 +633,14 @@ export function createWindowSessionStore(storage: AppStorage) {
             await attempt();
             return;
           } catch (cause) {
-            if (!savedElsewhere(cause) || refused === conflictRetries)
-              throw cause;
+            if (!savedElsewhere(cause)) throw cause;
+            // Refused because a newer save of this tab arrived first.
+            if (order < sent) return;
+            if (refused === conflictRetries) throw cause;
           }
           const resolved = await storage.read(windowSessionKey);
+          // A newer save left while this one was reading; it carries this one.
+          if (order < sent) return;
           revision = resolved.member?.revision ?? null;
           const parsed = windowSessionSchema.safeParse(resolved.member?.value);
           canonical = parsed.success ? parsed.data : null;
@@ -550,9 +656,28 @@ export function createWindowSessionStore(storage: AppStorage) {
         }
       };
       // A refused save remains visible to its caller and never poisons the queue.
-      const saving = queue.then(write, write);
-      queue = saving;
-      return saving;
+      let deliver: (outcome: Promise<void>) => void = () => undefined;
+      const answer = new Promise<void>((resolve) => {
+        deliver = resolve;
+      });
+      let dispatched = false;
+      const send = () => {
+        if (!dispatched) {
+          dispatched = true;
+          deliver(write());
+        }
+        return Promise.allSettled([answer]).then(() => undefined);
+      };
+      sendNewest = send;
+      queue = queue.then(send);
+      return answer;
+    },
+    /**
+     * Send the newest save now, ahead of any still unanswered: a page that is
+     * leaving gets no later chance.
+     */
+    flush(): void {
+      void sendNewest?.();
     },
   };
 }
@@ -563,7 +688,25 @@ export type RestorableApp = Readonly<{
   roles: readonly string[];
 }>;
 
-/** Changes settle this long before a save; a failed save waits longer each time. */
+/**
+ * What a person changes in one act: the tiling choice, which windows are open
+ * and in what order, and whether each floats or is minimized. Frames and focus
+ * move continuously and are not part of it.
+ */
+const arrangementOf = (session: WindowSession): string =>
+  JSON.stringify([
+    session.tiled,
+    session.windows.map((item) => [
+      item.surfaceId,
+      item.floats,
+      item.minimized,
+    ]),
+  ]);
+
+/**
+ * Frames and focus settle this long before a save (a new arrangement is saved
+ * at once); a failed save waits longer each time.
+ */
 const saveDelay = (failures: number): number =>
   failures === 0 ? 400 : Math.min(5_000 * 2 ** (failures - 1), 60_000);
 
@@ -621,6 +764,10 @@ export function useWindowSession<App extends RestorableApp>(
   const [awaitingGrove, setAwaitingGrove] = useState(false);
   // A first launch on a host that does not know yet whether setup begins.
   const [awaitingSetup, setAwaitingSetup] = useState(false);
+  // A first launch whose setup status has not answered at all yet.
+  const [setupSilent, setSetupSilent] = useState(false);
+  const awaitingSetupRef = useRef(awaitingSetup);
+  awaitingSetupRef.current = awaitingSetup;
   const groveRequested = useRef(false);
   const preferredTiled = useRef(true);
   // Which windows float over the tiles: seeded from the stored session, then
@@ -633,12 +780,34 @@ export function useWindowSession<App extends RestorableApp>(
     setChosenFloats((current) => new Map(current).set(windowId, floats));
   }, []);
   const ready = input.apps !== undefined;
+  // The stored session is read at once: a window closed while the host still
+  // reads what the Apps need must be saved as closed.
+  const reading = useRef<Promise<LoadedSession | null> | null>(null);
+  // Set while the stored windows wait for the Apps: what is stored, and how.
+  const [waiting, setWaiting] = useState<WindowSession | null>(null);
+  // The surfaces this page has shown, and those of them since closed.
+  const openHere = useRef(new Set<string>());
+  const closedHere = useRef(new Set<string>());
+  useEffect(() => {
+    reading.current ??= store.load();
+    reading.current.then(
+      (read) => {
+        if (read?.retiredChat !== null || started.current) return;
+        pendingStored.current = read.session;
+        sentArrangement.current ??= arrangementOf(read.session);
+        setWaiting(read.session);
+      },
+      // The restore reads the same promise and reports why it failed.
+      () => undefined,
+    );
+  }, [store]);
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
     void (async () => {
       try {
-        const read = await store.load();
+        reading.current ??= store.load();
+        const read = await reading.current;
         const status =
           read === null
             ? await setupStatus(latest.current.setup, (message) => {
@@ -647,19 +816,21 @@ export function useWindowSession<App extends RestorableApp>(
             : "none";
         const firstLaunch = status === "pending";
         // Not spent: the first launch waits for the host's setup to begin.
-        if (status === "unknown") setAwaitingSetup(true);
+        if (status === "unknown" || status === "silent") setAwaitingSetup(true);
+        if (status === "silent") setSetupSilent(true);
         const current = latest.current;
         // Grove installs in the background on a new trial: a first launch
         // that finds no Grove yet opens it once it is there.
         const onboarding = firstLaunch && current.inboxSurfaceId !== null;
         if (firstLaunch && !onboarding) setAwaitingGrove(true);
-        const stored = withGroveWindow(
+        const wanted = withGroveWindow(
           read,
           current.inboxSurfaceId === null
             ? null
             : { surfaceId: current.inboxSurfaceId, bounds: current.bounds },
           onboarding,
         );
+        const stored = wanted && withoutClosed(wanted, closedHere.current);
         pendingStored.current = stored;
         if (read === null) automaticSeed.current = stored;
         setLoaded(true);
@@ -704,13 +875,77 @@ export function useWindowSession<App extends RestorableApp>(
       }
     })();
   }, [ready, store]);
+  // The arrangement last handed to the store: at first, the stored one.
+  const sentArrangement = useRef<string | null>(null);
   const { snapshot, interacting, phone } = input;
   const { inboxSurfaceId, apps, launchFor, manager, bounds } = input;
   // The host's setup begins after the page loads (a hosted Team's starter is
   // made a moment later): hear it, then open Grove as for any pending setup.
   const setupPort = input.setup;
   useEffect(() => {
-    if (!awaitingSetup || !restored || setupPort === undefined) return;
+    if (!setupSilent || !restored || setupPort === undefined) return;
+    let current = true;
+    let failure: unknown;
+    let late = false;
+    let told = false;
+    let pause = 1_000;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const openGrove = () => {
+      // The person who opened something meanwhile is no longer waiting.
+      if (!awaitingSetupRef.current) return;
+      setAwaitingSetup(false);
+      setAwaitingGrove(true);
+    };
+    // Slow is not broken: only a read that failed is worth telling, once.
+    const tell = () => {
+      if (!late || told || failure === undefined) return;
+      told = true;
+      latest.current.onError(
+        `${failureMessage("Couldn't read setup status", failure)} Retrying.`,
+      );
+    };
+    const deadline = setTimeout(() => {
+      late = true;
+      openGrove();
+      tell();
+    }, setupOpenMs - setupWaitMs);
+    // A read that hangs does not hold back the next one.
+    const read = () => {
+      retry = setTimeout(read, pause);
+      pause = Math.min(pause * 2, setupRetryMs);
+      setupPort.read().then(
+        (facts) => {
+          if (!current) return;
+          current = false;
+          clearTimeout(retry);
+          clearTimeout(deadline);
+          if (facts.completion === "pending") openGrove();
+          else if (facts.completion === "finished") {
+            setAwaitingSetup(false);
+            // Grove may still be installing after the deadline asked for it.
+            setAwaitingGrove(false);
+          }
+          // Still unknown: the host's own change signal is heard from here.
+          setSetupSilent(false);
+        },
+        (cause: unknown) => {
+          if (!current) return;
+          failure = cause;
+          console.error("Setup status could not be read", cause);
+          tell();
+        },
+      );
+    };
+    read();
+    return () => {
+      current = false;
+      clearTimeout(retry);
+      clearTimeout(deadline);
+    };
+  }, [setupSilent, restored, setupPort]);
+  useEffect(() => {
+    if (!awaitingSetup || setupSilent) return;
+    if (!restored || setupPort === undefined) return;
     let current = true;
     let reported = false;
     const check = () =>
@@ -739,7 +974,7 @@ export function useWindowSession<App extends RestorableApp>(
       current = false;
       stop();
     };
-  }, [awaitingSetup, restored, setupPort]);
+  }, [awaitingSetup, setupSilent, restored, setupPort]);
   useEffect(() => {
     if (!awaitingGrove || !restored || inboxSurfaceId === null) return;
     // The person's window can arrive before the cancellation effect below.
@@ -797,6 +1032,13 @@ export function useWindowSession<App extends RestorableApp>(
     },
     [],
   );
+  const openNow = new Set(snapshot.windows.map((item) => item.surfaceId));
+  for (const id of openHere.current)
+    if (!openNow.has(id)) closedHere.current.add(id);
+  for (const id of openNow) {
+    openHere.current.add(id);
+    closedHere.current.delete(id);
+  }
   const session = windowSessionFrom({
     ...snapshot,
     frames: new Map([...seeds.current, ...reported]),
@@ -804,8 +1046,17 @@ export function useWindowSession<App extends RestorableApp>(
     tiled: phone ? preferredTiled.current : snapshot.tiled,
   });
   // Until the stored windows are back, store them beside the open ones.
-  const stored = restored ? null : pendingStored.current;
-  const toSave = stored ? sessionWhileRestoring(session, stored) : session;
+  const stored =
+    restored || pendingStored.current === null
+      ? null
+      : withoutClosed(pendingStored.current, closedHere.current);
+  const toSave = stored
+    ? {
+        ...sessionWhileRestoring(session, stored),
+        // The stored tiling choice stands until the restore has applied it.
+        tiled: loaded ? session.tiled : stored.tiled,
+      }
+    : session;
   const body = JSON.stringify(toSave);
   const saved = useRef<string | null>(null);
   const hasWindows = toSave.windows.length > 0;
@@ -814,13 +1065,19 @@ export function useWindowSession<App extends RestorableApp>(
     // The person opened something meanwhile: setup no longer waits on them.
     if (awaitingSetup && hasWindows) setAwaitingSetup(false);
   }, [awaitingGrove, awaitingSetup, hasWindows]);
+  const arrangement = arrangementOf(toSave);
   // A first launch still waiting for Grove has nothing to save yet, and must
-  // not spend the member's first launch on an empty session.
-  const savable = loaded && (hasWindows || !(awaitingGrove || awaitingSetup));
+  // not spend the member's first launch on an empty session. Before the Apps
+  // are ready, only a change the person made is saved over what is stored.
+  const savable = loaded
+    ? hasWindows || !(awaitingGrove || awaitingSetup)
+    : waiting !== null && arrangement !== arrangementOf(waiting);
   const [failures, setFailures] = useState(0);
+  const toldOlderHost = useRef(false);
   const save = () => {
     if (!savable || saved.current === body) return;
     saved.current = body;
+    sentArrangement.current = arrangement;
     store.save(toSave, automaticSeed.current ?? undefined).then(
       () => {
         setFailures(0);
@@ -828,8 +1085,13 @@ export function useWindowSession<App extends RestorableApp>(
       (cause: unknown) => {
         saved.current = null;
         console.error("Open windows were not saved", cause);
+        // An older host refuses every save: say what to do, once a session.
+        if (refusedByOlderHost(cause)) {
+          if (!toldOlderHost.current) latest.current.onError(olderHostMessage);
+          toldOlderHost.current = true;
+        }
         // The next attempt follows by itself; say it once, not at every one.
-        if (failures === 0)
+        else if (failures === 0)
           latest.current.onError(
             failureMessage("Your open windows could not be saved", cause),
           );
@@ -840,22 +1102,30 @@ export function useWindowSession<App extends RestorableApp>(
   const saveNow = useRef(save);
   saveNow.current = save;
   useEffect(() => {
-    if (!savable || interacting || saved.current === body) return;
+    if (!savable || saved.current === body) return;
+    sentArrangement.current ??= arrangement;
+    // A closed window must not come back after a reload that follows at once.
+    if (sentArrangement.current !== arrangement) {
+      saveNow.current();
+      return;
+    }
+    if (interacting) return;
     const timer = setTimeout(() => {
       saveNow.current();
     }, saveDelay(failures));
     return () => {
       clearTimeout(timer);
     };
-  }, [body, interacting, savable, failures]);
+  }, [body, arrangement, interacting, savable, failures]);
   useEffect(() => {
     // A closing or reloading tab runs no more timers. Capture runs before the
     // host's own `pagehide` listener takes this desktop down.
     const leaving = () => {
       saveNow.current();
+      store.flush();
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden") saveNow.current();
+      if (document.visibilityState === "hidden") leaving();
     };
     window.addEventListener("pagehide", leaving, { capture: true });
     document.addEventListener("visibilitychange", hidden);
@@ -863,7 +1133,7 @@ export function useWindowSession<App extends RestorableApp>(
       window.removeEventListener("pagehide", leaving, { capture: true });
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, []);
+  }, [store]);
   /** Where the next open of this window floats: the frame and floating are seeded. */
   const placeFloating = useCallback(
     (windowId: string, frame: WindowPlacement) => {

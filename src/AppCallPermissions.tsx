@@ -17,7 +17,7 @@ export function AppCallPermissions({
       className="tourtois-call-permissions"
       aria-label="Calls to other Apps"
     >
-      <SettingsSectionHead title="Other apps" />
+      <SettingsSectionHead title="Other Apps" />
       <DataList density="compact">
         {calls.map((call) => (
           <DataRow key={call.appId}>
@@ -31,8 +31,8 @@ export function AppCallPermissions({
         ))}
       </DataList>
       <p className="tourtois-call-permissions-note text-xs">
-        Calls use your permissions in the other App. Renamed target methods need
-        approval again.
+        Calls use your permissions in the other App. If that App renames an
+        action, it needs approval again.
       </p>
     </section>
   );

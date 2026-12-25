@@ -12,6 +12,11 @@ import {
   type DesktopArrangeResult,
 } from "./desktop-layout.js";
 
+/** How long one read of the desktop may take. */
+const READ_DEADLINE_MS = 10_000;
+/** The waits before a failed background read is tried again; the last repeats. */
+const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
+
 /** Decode one reply of the desktop's backend, naming which reply was malformed. */
 function decodeReply<A>(what: string, decode: () => A): A {
   try {
@@ -66,6 +71,8 @@ export async function createDesktopLayoutClient({
   let dirty = false;
   let pending: Promise<void> | undefined;
   let retirePending: (() => void) | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let failedReads = 0;
   const publishRefreshFailure = (cause: unknown): void => {
     if (isClosed() || snapshot === undefined) return;
     const previous = snapshot.refreshFailure;
@@ -91,24 +98,31 @@ export async function createDesktopLayoutClient({
     if (isClosed()) return Promise.resolve();
     dirty = true;
     if (pending) return pending;
+    clearTimeout(retryTimer);
     const attempt = { retired: false };
     const isRetired = () => attempt.retired;
     let timer: ReturnType<typeof setTimeout>;
+    let restartDeadline = (): void => undefined;
     const interrupted = new Promise<void>((resolve, reject) => {
       retirePending = () => {
         attempt.retired = true;
         resolve();
       };
-      // Bound the entire shared refresh, including coalesced invalidations.
-      timer = setTimeout(() => {
-        attempt.retired = true;
-        reject(
-          new AppError("Your desktop read timed out. Try refreshing again.", {
-            code: "TIMEOUT",
-            retryable: true,
-          }),
-        );
-      }, 10_000);
+      // Bound each read, not the chain: while a new Team's Apps arrive, one
+      // re-read follows another for longer than any single one may take.
+      restartDeadline = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          attempt.retired = true;
+          reject(
+            new AppError("Your desktop read timed out. Try refreshing again.", {
+              code: "TIMEOUT",
+              retryable: true,
+            }),
+          );
+        }, READ_DEADLINE_MS);
+      };
+      restartDeadline();
     });
     const reading = (async () => {
       while (dirty && !isClosed() && !isRetired()) {
@@ -128,7 +142,9 @@ export async function createDesktopLayoutClient({
           ...layout,
           refreshFailure: null,
         };
+        failedReads = 0;
         for (const notify of listeners) notify();
+        restartDeadline();
       }
     })();
     pending = Promise.race([reading, interrupted])
@@ -139,9 +155,20 @@ export async function createDesktopLayoutClient({
       })
       .catch((cause: unknown) => {
         publishRefreshFailure(cause);
+        retryLater(cause);
         throw cause;
       });
     return pending;
+  };
+  // A read that may work later is tried again without anyone asking. The first
+  // read has no desktop to keep, so its caller answers for it.
+  const retryLater = (cause: unknown) => {
+    if (isClosed() || snapshot === undefined) return;
+    if (!(cause instanceof AppError && cause.retryable)) return;
+    const delay =
+      RETRY_DELAYS_MS[Math.min(failedReads, RETRY_DELAYS_MS.length - 1)];
+    failedReads += 1;
+    retryTimer = setTimeout(invalidate, delay);
   };
   // Handle background failures through the same idempotent state publisher.
   const invalidate = () => {
@@ -149,6 +176,7 @@ export async function createDesktopLayoutClient({
   };
   const close = () => {
     closed = true;
+    clearTimeout(retryTimer);
     retirePending?.();
     for (const stop of stops) stop();
     watch?.close();

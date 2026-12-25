@@ -1,3 +1,11 @@
+import { AppForkMenu } from "./AppForkMenu.js";
+import { useAppForkControls } from "./useAppForkControls.js";
+import {
+  personFocused,
+  pressable,
+  returnKeyboard,
+  type WindowRequest,
+} from "./frame-focus.js";
 import type { DesktopMethods } from "./desktop-api.js";
 import { waitForOffer } from "./wait-for-offer.js";
 import { desktopSettingsHandler } from "./desktop/consent.js";
@@ -9,8 +17,9 @@ import { Skeleton } from "@fungi.computer/caps/components/skeleton";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import { useQueryClient } from "@tanstack/react-query";
 import { tourtoisQueryKeys } from "./queries.js";
+import { StandingToaster } from "@fungi.computer/caps/components/standing-toaster";
 import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
-import { WORKBENCH_NOTICES } from "./app-toast.js";
+import { WORKBENCH_NOTICES, WORKBENCH_STANDING } from "./app-toast.js";
 import { DesktopNoticeToaster } from "./desktop-notices.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { WindowSnapPreview } from "@fungi.computer/caps/components/window";
@@ -54,10 +63,15 @@ import {
   attachWindowComputer,
   launchComputerId,
   launchForComputer,
+  findFileNavigationApp,
   findOpenFileCommand,
   launchForRoleIntent,
+  openRecipient,
+  reopenAppWindow,
   requireHandledNavigation,
+  openInFront,
   resolveFileEditorWindow,
+  type ComputersUnread,
   type AppDirectoryApp,
   type ComputerOption,
 } from "./app-launch.js";
@@ -70,6 +84,7 @@ import {
   type AppLaunchDescriptor,
 } from "./app-windows.js";
 import { OpeningSummary } from "./opening-summary.js";
+import { useAppWish } from "./app-wish.js";
 import { desktopVisibility } from "./desktop-visibility.js";
 import { AppPane, FocusedWindowControls } from "./AppPane.js";
 import { WorkbenchAppBar } from "./WorkbenchAppBar.js";
@@ -78,7 +93,11 @@ import { Sigil } from "@fungi.computer/sigils";
 import type { PlatformControls } from "./platform-controls.js";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
-import type { SettingsLocation } from "./settings-routes.js";
+import {
+  parseSettingsLocation,
+  settingsOpenRequest,
+  type SettingsLocation,
+} from "./settings-routes.js";
 import { ShellCommandDialogs, useShellCommands } from "./shell-commands.js";
 import { Desktop, type DesktopProps } from "./desktop/Desktop.js";
 import type { DesktopLayoutClient } from "./desktop-client.js";
@@ -88,11 +107,9 @@ import {
   useAppWindowManager,
   type WindowEvents,
 } from "./useAppWindowManager.js";
-import {
-  centeredFrame,
-  useWindowSession,
-  type FocusRequest,
-} from "./window-session.js";
+import { FILE_HANDOFF_NOTICE_KEY } from "@fungi.computer/agar/notices";
+import { clearAppNotice } from "./desktop-notices.js";
+import { centeredFrame, useWindowSession } from "./window-session.js";
 
 import { useDirectoryCommands } from "./useDirectoryCommands.js";
 
@@ -184,6 +201,8 @@ export type AppWorkbenchProps = Readonly<{
   initialComputerId: string | null;
   computers: readonly ComputerOption[];
   computersUnavailable: boolean;
+  /** Why the Computers are unavailable, when they are. */
+  computersUnread?: ComputersUnread | undefined;
   /**
    * The Team's Computers are still being read. Each window's launch names
    * whether the Team has Computers, so restored windows wait for the answer
@@ -246,6 +265,18 @@ function phoneShowDesktop(
   };
 }
 
+/** The Settings App stands for itself among the Apps, like every other App. */
+const ownLaunchers = <Launcher,>(
+  launchers: readonly Launcher[],
+  apps: readonly AppBarItem[],
+): readonly Launcher[] =>
+  apps.some(({ keywords }) => keywords?.includes("settings")) ? [] : launchers;
+
+const lostConnection = "workbench-lost-connection";
+
+/** A new Settings window has room for its sidebar. */
+const settingsSize = { width: 1040, height: 720 };
+
 /** The surface that holds the inbox role: Grove, where setup and quick chat open. */
 function inboxSurfaceOf(
   directory:
@@ -273,6 +304,7 @@ export function AppWorkbench({
   initialComputerId,
   computers,
   computersUnavailable,
+  computersUnread,
   computersLoading,
   extraPanes,
   initialFocusId,
@@ -328,7 +360,8 @@ export function AppWorkbench({
   const appSurfaceHost = useAppSurfaceHost();
   const selectionRefreshes = useRef(new Map<string, number>());
   const shellEvents: WindowEvents = {
-    onNavigation: (input) => openNavigation(input),
+    onNavigation: (input, callerWindowId) =>
+      openNavigation(input, callerWindowId),
     onAppOpen: (input) => openApp(input),
     onAppRole: (role) => {
       const chosen = appForRole(
@@ -343,9 +376,8 @@ export function AppWorkbench({
     onSelectionChanged: (launch) => refreshAppDirectory(launch),
     onComputerCreated: (launch, computerId) =>
       openCreatedComputer(launch.windowId, computerId),
-    // Raise only: the App already holds keyboard focus inside its frame.
     onAppFocus: (launch) => {
-      focus(launch.windowId);
+      onFrameFocus(launch.windowId);
     },
   };
   const queryClient = useQueryClient();
@@ -353,6 +385,9 @@ export function AppWorkbench({
   // Hidden windows wait for attachment. Reveal an explicitly requested window
   // before awaiting its host, or a zoomed sibling prevents that host starting.
   // Session restoration keeps the original manager and its lazy background work.
+  const placeNewWindow = useRef<(launch: AppLaunchDescriptor) => void>(
+    () => undefined,
+  );
   const requestedWindows = useMemo(() => {
     async function reveal<Result>(
       request: () => Promise<Result>,
@@ -392,8 +427,13 @@ export function AppWorkbench({
     }
     return {
       ...appWindows,
-      open: (launch: AppLaunchDescriptor) =>
-        reveal(() => appWindows.open(launch), launch.windowId),
+      open: (
+        launch: AppLaunchDescriptor,
+        wait?: Readonly<{ attachWithinMs: number }>,
+      ) => {
+        placeNewWindow.current(launch);
+        return reveal(() => appWindows.open(launch, wait), launch.windowId);
+      },
       restore: (windowId: string) =>
         reveal(() => appWindows.restore(windowId), windowId),
       restoreHidden: () => reveal(() => appWindows.restoreHidden()),
@@ -415,27 +455,29 @@ export function AppWorkbench({
       if (!liveWindows.has(windowId))
         selectionRefreshes.current.delete(windowId);
   }, [appProjection]);
-  const [appStatus, setAppStatus] = useState<string | Error | null>(null);
+  // Boxed, so the same failure a second time is a second notice.
+  const [notice, setNotice] = useState<{ status: string | Error } | null>(null);
+  const setAppStatus = useCallback((status: string | Error | null) => {
+    setNotice(status === null ? null : { status });
+  }, []);
   // Browser network state cannot establish host reachability (notably local
   // Oyster on loopback). Show recovery only for an observed App failure.
   useEffect(() => {
+    const appStatus = notice?.status;
     if (!appStatus) return;
     const disconnected =
       appStatus instanceof AppError && appStatus.code === "DISCONNECTED";
     let message =
       appStatus instanceof Error
-        ? "This App couldn’t complete that request."
+        ? failureMessage("This App couldn’t complete that request", appStatus)
         : appStatus;
     if (disconnected) message = "This App lost its connection.";
-    const notice = {
-      id: "workbench-status",
-      toasterId: WORKBENCH_NOTICES,
-      closeButton: true,
-      dismissible: true,
-    };
+    const options = { closeButton: true, dismissible: true };
     if (disconnected) {
       toast(message, {
-        ...notice,
+        ...options,
+        id: lostConnection,
+        toasterId: WORKBENCH_STANDING,
         duration: Infinity,
         description: "Reload the workspace to reconnect.",
         action: {
@@ -445,8 +487,15 @@ export function AppWorkbench({
           },
         },
       });
-    } else toast(message, notice);
-  }, [appStatus]);
+    } else {
+      toast.dismiss(lostConnection);
+      toast(message, {
+        ...options,
+        id: "workbench-status",
+        toasterId: WORKBENCH_NOTICES,
+      });
+    }
+  }, [notice]);
   const editAvatar = avatarMenuAction(settingsSections, () => {
     menuAction(() => {
       setSettingsLocation({ category: "avatar" });
@@ -466,7 +515,9 @@ export function AppWorkbench({
     } catch (cause) {
       console.error("Menu action failed", cause);
       setAppStatus(
-        cause instanceof Error ? cause : "That could not be completed.",
+        cause instanceof Error
+          ? cause
+          : failureMessage("That could not be completed", cause),
       );
     }
   };
@@ -474,10 +525,19 @@ export function AppWorkbench({
     null,
   );
   // The stored-window restore yields to the latest request in this page.
-  const focusRequest = useRef<FocusRequest>(null);
+  const focusRequest = useRef<WindowRequest | null>(null);
   const focusWindow = useCallback(
     (id: string) => {
-      focusRequest.current = { windowId: id };
+      focusRequest.current = {
+        windowId: id,
+        at: performance.now(),
+        loading: new Set(
+          appWindows
+            .read()
+            .windows.filter(({ status }) => status === "loading")
+            .map(({ windowId }) => windowId),
+        ),
+      };
       focus(id);
       requestAnimationFrame(() => {
         // An open Apps panel owns focus even before its search takes focus
@@ -487,6 +547,9 @@ export function AppWorkbench({
           appDialContainer?.contains(document.activeElement)
         )
           return;
+        // Another window was asked for since; it takes the keyboard.
+        if (focusRequest.current?.windowId !== id) return;
+        focus(id);
         const pane = [
           ...(paneLayerRef.current?.querySelectorAll<HTMLElement>(
             "[data-window-id]",
@@ -498,8 +561,25 @@ export function AppWorkbench({
           pane.focus({ preventScroll: true });
       });
     },
-    [appDialContainer, focus, paneLayerRef],
+    [appDialContainer, appWindows, focus, paneLayerRef],
   );
+  /** An App's frame took the keyboard: raise it, unless it did so by itself. */
+  const onFrameFocus = (windowId: string) => {
+    const request = focusRequest.current;
+    const asked = personFocused(windowId, request, {
+      activated: navigator.userActivation.isActive,
+      now: performance.now(),
+      reachable: pressable(paneLayerRef.current, windowId),
+      inFront: activeId === windowId,
+    });
+    const wanted = appWindows
+      .read()
+      .windows.find((item) => item.windowId === request?.windowId);
+    // Raise only: the App already holds the keyboard inside its frame.
+    if (asked || wanted === undefined || wanted.status === "minimized")
+      focus(windowId);
+    else returnKeyboard(paneLayerRef.current, wanted.windowId);
+  };
   const [hiddenWindowId, setHiddenWindowId] = useState<string | null>(null);
   const afterHide = (id: string) => {
     if (layout.zoomedId === id) layout.zoom(null);
@@ -544,6 +624,9 @@ export function AppWorkbench({
             order.length
         ];
   const desktopOwner = useRef<DesktopLayoutClient | null>(null);
+  const openSettingsApp = useRef<
+    (location: SettingsLocation, fresh?: boolean) => Promise<boolean>
+  >(() => Promise.resolve(false));
   useEffect(() => {
     let retired = false;
     let registration:
@@ -557,9 +640,11 @@ export function AppWorkbench({
         });
     };
     void platform
-      .registerDesktopSettings(
-        desktopSettingsHandler(() => desktopOwner.current),
-      )
+      .registerDesktopSettings({
+        ...desktopSettingsHandler(() => desktopOwner.current),
+        openSettingsApp: (location) =>
+          openSettingsApp.current(parseSettingsLocation(location)),
+      })
       .then((value) => {
         if (retired) close(value);
         else registration = value;
@@ -633,6 +718,8 @@ export function AppWorkbench({
     apps: listedApps,
     needsUpdate,
     roles: directoryRoles,
+    settingUp,
+    nextDirectory,
   } = useAppDirectory(teamId, directoryReader);
   // A new Team has no saved desktop, and the directory says so. Its first
   // desktop is then drawn from the directory alone, without waiting for
@@ -717,17 +804,65 @@ export function AppWorkbench({
     return replaced;
   };
 
-  const openNavigation = async (input: FileNavigationInput): Promise<void> => {
+  /** The file whose editor window failed to open, for that window's Reopen. */
+  const unopened = useRef<{
+    input: FileNavigationInput;
+    callerWindowId: string;
+    editorWindowId: string;
+  } | null>(null);
+  const openNavigation = async (
+    input: FileNavigationInput,
+    callerWindowId: string,
+  ): Promise<void> => {
+    try {
+      await deliverFile(input);
+    } catch (cause) {
+      const editor = findFileNavigationApp(listedApps ?? [], directoryRoles);
+      const failed = appWindows
+        .read()
+        .windows.find(
+          (window) =>
+            window.launch.surfaceId === editor?.surfaceId &&
+            window.failedWhile === "opening" &&
+            window.error !== undefined,
+        );
+      unopened.current = failed
+        ? { input, callerWindowId, editorWindowId: failed.windowId }
+        : null;
+      throw cause;
+    }
+    unopened.current = null;
+    clearAppNotice(callerWindowId, FILE_HANDOFF_NOTICE_KEY);
+  };
+  const reopened = (windowId: string) => {
+    const pending = unopened.current;
+    const window = appWindows
+      .read()
+      .windows.find((item) => item.windowId === windowId);
+    // Still failed: the card stays, and its next Reopen tries the file again.
+    if (pending?.editorWindowId !== windowId || window?.error !== undefined)
+      return;
+    void openNavigation(pending.input, pending.callerWindowId).catch(
+      (cause: unknown) => {
+        console.error("The file was not opened again", cause);
+        setAppStatus(failureMessage("The file could not be opened", cause));
+      },
+    );
+  };
+
+  const deliverFile = async (input: FileNavigationInput): Promise<void> => {
     if (!appSurfaceHost)
       throw new Error("Open an editor App before opening this file.");
-    const editor = await resolveFileEditorWindow({
+    const launch = await resolveFileEditorWindow({
       apps: listedApps ?? [],
       roles: directoryRoles,
       appWindows: requestedWindows,
       appSurfaceHost,
       computerId: input.computerId,
       computers,
+      computersUnread,
       origin: window.location.origin,
+      focusWindow,
       onPermissionNeeded: (app) => {
         setSettingsLocation({
           category: "apps",
@@ -736,7 +871,6 @@ export function AppWorkbench({
         });
       },
     });
-    const { launch } = editor;
     const previousLaunch = launch;
     const nextLaunch = launchForComputer(launch, input.computerId);
     try {
@@ -763,7 +897,7 @@ export function AppWorkbench({
         origin: "programmatic",
         arguments: input,
       });
-      requireHandledNavigation(outcome);
+      requireHandledNavigation(outcome, launch.title);
     } catch (error) {
       if (
         appWindows
@@ -780,11 +914,7 @@ export function AppWorkbench({
             console.error("App workbench operation failed", cause);
             return undefined;
           });
-      if (editor.opened)
-        await appWindows.close(launch.windowId).catch((cause: unknown) => {
-          console.error("App workbench operation failed", cause);
-          return undefined;
-        });
+      // The editor's window stays: the person can see it and try again.
       throw error;
     }
   };
@@ -834,10 +964,12 @@ export function AppWorkbench({
     }
   };
 
-  const openApp = async (input: AppOpenInput) => {
-    const current = await appsQuery.refetch({ throwOnError: true });
+  const presentApp = async (
+    apps: readonly AppDirectoryApp[],
+    input: AppOpenInput,
+  ) => {
     const requested = launchForRoleIntent(
-      current.data?.apps ?? [],
+      apps,
       directoryRoles,
       input,
       composeOpenRequests.request.generate(),
@@ -846,11 +978,38 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.some((item) => item.windowId === requested.windowId);
-    if (existing) {
-      await requestedWindows.restore(requested.windowId);
-      await appWindows.reconfigure(requested.windowId, requested);
-    } else await requestedWindows.open(requested);
+    await openInFront(
+      requestedWindows,
+      requested,
+      requested.title,
+      focusWindow,
+    );
+    // An open window keeps its App: it is handed the new request.
+    if (existing) await reopenAppWindow(appWindows, requested);
     focusWindow(requested.windowId);
+  };
+  // A link or an App can ask for an App that is still being installed.
+  const wishForApp = useAppWish<AppOpenInput>({
+    settingUp,
+    nextDirectory,
+    keyOf: (input) =>
+      "appId" in input ? `app-${input.appId}` : `role-${input.role}`,
+    waiting: "Opening the App…",
+    open: (input) => {
+      const app = openRecipient(directory, directoryRoles, input);
+      return app && launchFor(app) ? presentApp(directory, input) : null;
+    },
+  });
+  const openApp = async (input: AppOpenInput) => {
+    const current = await appsQuery.refetch({ throwOnError: true });
+    const apps = current.data?.apps ?? [];
+    if (
+      !openRecipient(apps, directoryRoles, input) &&
+      current.data?.installing?.some((entry) => entry.state === "installing") &&
+      (await wishForApp(input))
+    )
+      return;
+    await presentApp(apps, input);
   };
 
   useAppOpenUrlHandoff({
@@ -882,6 +1041,14 @@ export function AppWorkbench({
   }, [appWindows, listedApps, initialComputerId, computers]);
 
   const directory = useMemo(() => listedApps ?? [], [listedApps]);
+  const { forkOf } = useAppForkControls({
+    port: platform.appForks,
+    directory,
+    open: (input) => openApp(input),
+    close: () => {
+      setAppDialOpen(false);
+    },
+  });
   const windowSession = useWindowSession({
     setup: platform.setup,
     storage: desktopStorage,
@@ -906,6 +1073,62 @@ export function AppWorkbench({
     focusRequest: () => focusRequest.current,
     onError: setAppStatus,
   });
+  // Settings opens over the desktop, in front of a floating Grove. A person
+  // who tiles or moves it keeps it there while it stays open.
+  placeNewWindow.current = ({ roles, windowId }) => {
+    const open = appWindows
+      .read()
+      .windows.some((item) => item.windowId === windowId);
+    if (!open && roles.includes("settings"))
+      windowSession.placeFloating(
+        windowId,
+        centeredFrame(layout.bounds, settingsSize),
+      );
+  };
+  const openSettingsWindow = async (
+    launch: AppLaunchDescriptor,
+    location: SettingsLocation,
+  ) => {
+    const { windowId } = launch;
+    const request = {
+      ...launch,
+      openRequest: settingsOpenRequest(
+        location,
+        composeOpenRequests.request.generate(),
+      ),
+    };
+    const windows = () => appWindows.read().windows;
+    const open = windows().some((item) => item.windowId === windowId);
+    focusWindow(windowId);
+    try {
+      if (open) {
+        await requestedWindows.restore(windowId);
+        await appWindows.reconfigure(windowId, request);
+      } else {
+        await requestedWindows.open(request);
+        // Only now is there a window to put the keyboard in, unless the
+        // person asked for another one meanwhile.
+        if (focusRequest.current?.windowId === windowId) focusWindow(windowId);
+      }
+    } catch (cause) {
+      // An open window says itself what went wrong, and offers to try again.
+      if (!windows().some((item) => item.windowId === windowId)) throw cause;
+      console.error("The Settings App did not open", cause);
+    }
+  };
+  // The host asks for the Settings App, whoever wanted to see a page of it.
+  const openSettings = useAppWish<SettingsLocation>({
+    settingUp,
+    nextDirectory,
+    keyOf: () => "settings",
+    waiting: "Opening Settings…",
+    open: (location) => {
+      const app = appForRole(directory, directoryRoles, "settings");
+      const launch = app && launchFor(app);
+      return launch ? openSettingsWindow(launch, location) : null;
+    },
+  });
+  openSettingsApp.current = openSettings;
   /** An App that is already open comes forward instead of opening twice. */
   const bringForward = (windowId: string) => {
     void requestedWindows
@@ -928,7 +1151,7 @@ export function AppWorkbench({
       setAppStatus(
         installation.availability !== "available"
           ? `${installation.displayName ?? "App"} is unavailable.`
-          : `${installation.displayName ?? "App"} has no available surface.`,
+          : `${installation.displayName ?? "App"} has nothing to open here.`,
       );
       return;
     }
@@ -937,12 +1160,14 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.find((item) => item.windowId === windowId);
-    const opening =
-      existing && launch.openRequest !== null
-        ? requestedWindows
-            .restore(windowId)
-            .then(() => appWindows.reconfigure(windowId, launch))
-        : requestedWindows.open(launch);
+    const opening = existing
+      ? openInFront(requestedWindows, launch, launch.title, focusWindow).then(
+          () =>
+            launch.openRequest === null
+              ? undefined
+              : reopenAppWindow(appWindows, launch),
+        )
+      : requestedWindows.open(launch);
     void opening
       .then(() => {
         performance.mark("fungi.app-open.tourtois-launch-ready");
@@ -1016,6 +1241,7 @@ export function AppWorkbench({
       return {
         id: windowId,
         label: installation.displayName ?? "App",
+        keywords: installation.roles,
         icon: <AppIcon roles={installation.roles} icon={installation.icon} />,
         onSelect: () => {
           if (appProjection.windows.some((item) => item.windowId === windowId))
@@ -1024,9 +1250,15 @@ export function AppWorkbench({
         },
       };
     });
-  const appLaunchers = [...launchableItems];
+  const forkableLaunchers = launchableItems.map((item) => {
+    const fork = forkOf(item.id.replace(/^app:/u, ""));
+    return fork
+      ? { ...item, actions: <AppForkMenu name={item.label} fork={fork} /> }
+      : item;
+  });
+  const appLaunchers = [...forkableLaunchers];
   appLaunchers.push(
-    ...settingsLaunchers.map((launcher) => {
+    ...ownLaunchers(settingsLaunchers, launchableItems).map((launcher) => {
       const item = {
         id: launcher.id,
         label: launcher.label,
@@ -1110,7 +1342,9 @@ export function AppWorkbench({
                   .catch((cause: unknown) => {
                     console.error("App workbench operation failed", cause);
 
-                    setAppStatus("App could not be closed.");
+                    setAppStatus(
+                      failureMessage("The App could not be closed", cause),
+                    );
                   });
               },
             }))}
@@ -1123,7 +1357,11 @@ export function AppWorkbench({
         }
         onOpenSettings={() => {
           menuAction(() => {
-            setSettingsLocation({ category: "home" });
+            setSettingsLocation({
+              category: "apps",
+              appKey: null,
+              section: "permissions",
+            });
           });
         }}
         onEditAvatar={editAvatar}
@@ -1164,16 +1402,7 @@ export function AppWorkbench({
               app={directory.find(
                 (app) => app.surfaceId === activeWindow.launch.surfaceId,
               )}
-              onOpenSettings={() => {
-                const app = directory.find(
-                  (item) => item.surfaceId === activeWindow.launch.surfaceId,
-                );
-                setSettingsLocation({
-                  category: "apps",
-                  appKey: app ? addressKey(app.address) : null,
-                  section: "permissions",
-                });
-              }}
+              fork={forkOf(activeWindow.launch.surfaceId)}
               onOpenPermissions={() => {
                 openAppPermissions(activeWindow.launch.surfaceId);
               }}
@@ -1191,6 +1420,7 @@ export function AppWorkbench({
                 style={{ fontFamily: "var(--font-sans)" }}
                 closeButton
               />
+              <StandingToaster id={WORKBENCH_STANDING} closeButton />
               <DesktopNoticeToaster />
             </>,
             noticeContainer,
@@ -1210,11 +1440,12 @@ export function AppWorkbench({
             editor={desktopEditor}
             onEditorChange={setDesktopEditor}
             onOwner={receiveDesktopOwner}
-            launcherItems={launchableItems}
+            launcherItems={forkableLaunchers}
             onAllApps={() => {
               setAppDialOpen(true);
             }}
             installing={installingApps(appsQuery.data)}
+            inboxSurfaceId={inboxSurfaceOf(appsQuery.data)}
             onRetryInstall={platform.retryInstall}
             mountSurface={(container, target, signal, onUse, events) => {
               const app = windowApps.find(
@@ -1254,16 +1485,19 @@ export function AppWorkbench({
             onAppSettings={(app) => {
               setSettingsLocation({
                 category: "apps",
-                appKey: addressKey(app.address),
+                appKey: app === null ? null : addressKey(app.address),
                 section: "permissions",
               });
             }}
             loading={appsQuery.isLoading}
             unavailable={appsQuery.isError}
+            directoryError={appsQuery.error}
             onOpen={(input) => {
               void openApp(input).catch((cause: unknown) => {
                 console.error("Gill destination could not be opened", cause);
-                setAppStatus("The widget’s App could not be opened.");
+                setAppStatus(
+                  failureMessage("The widget’s App could not be opened", cause),
+                );
               });
             }}
             computersForGill={(surfaceId) => {
@@ -1306,10 +1540,12 @@ export function AppWorkbench({
                 floats={windowSession.floatsOf(projection.windowId)}
                 onFloats={windowSession.setWindowFloats}
                 focusWindow={focusWindow}
+                onFrameFocus={onFrameFocus}
                 afterHide={afterHide}
                 onBack={goBack}
                 onForward={goForward}
                 manager={appWindows}
+                onReopened={reopened}
                 projection={projection}
                 nextLaunch={app ? launchFor(app, projection.launch) : null}
                 icon={app?.icon}

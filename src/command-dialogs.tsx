@@ -329,7 +329,7 @@ export function CommandDialogs({
             groupBy={(command) => {
               if (isFocusedCommand(command)) return "";
               if (command.sourceId === appDirectorySourceId)
-                return "Other apps";
+                return "Other Apps";
               return "Workspace";
             }}
             inputProps={{ "aria-label": "Search commands" }}
