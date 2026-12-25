@@ -202,6 +202,16 @@
   }
 }
 
+/* A 360px phone fits seven 44px targets and one App menu, with nothing over. */
+@media (max-width: 380px) {
+  .tourtois-desktop-menu {
+    padding-inline: 0;
+  }
+  .tourtois-desktop-menu > .tourtois-quick-chat + .tourtois-focused-controls {
+    margin-inline-start: 0;
+  }
+}
+
 /* The bell takes the popover rank from Maosaico, so its tray opens over the
    desktop and the windows beneath the menu bar. */
 .tourtois-notice-rank {

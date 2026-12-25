@@ -26,6 +26,7 @@ import {
 } from "@fungi.computer/agar/apps";
 import type { AppLaunchDescriptor, AppWindowHost } from "./app-windows.js";
 import { commandScopeOf } from "./app-launch.js";
+import { takeFocusFromApp } from "./leader-focus.js";
 import type { TourtoisAppSurfaceHost } from "./app-surface.js";
 import {
   workbenchDirectorySchema,
@@ -121,16 +122,6 @@ export type TourtoisShell = Readonly<{
 /** The reserved chord id that opens the leader list. */
 const leaderChordId = commandPaletteReservedChordForUserAgent("").id;
 
-/**
- * Take keyboard focus back from the App frame that sent the leader chord. The
- * frame keeps focus until the leader list's dialog opens, so a fast next key
- * would otherwise be typed into the App instead of choosing a leader key.
- */
-function releaseFrameFocus(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLIFrameElement) active.blur();
-}
-
 export function createTourtoisShell(
   workbench: TeamWorkbenchHostHandle,
 ): TourtoisShell {
@@ -199,7 +190,8 @@ export function createTourtoisShell(
         });
       },
       onReservedChord: (input) => {
-        if (input.id === leaderChordId) releaseFrameFocus();
+        if (input.id === leaderChordId && !takeFocusFromApp(container))
+          return Promise.resolve();
         return commandMount.handlers.invokeReservedChord(input);
       },
       onFocus: (focused) => {

@@ -185,6 +185,11 @@ export function Sites({ port }: { port: SitesPort }) {
             >
               {site.name}
             </a>
+            {site.visibility === "private" ? null : (
+              <span className="tourtois-site-address">
+                {new URL(site.url).hostname}
+              </span>
+            )}
             <span className="tourtois-site-visibility">
               {AUDIENCES[audienceRank(site.visibility)]?.label}
             </span>

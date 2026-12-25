@@ -1,5 +1,39 @@
 # @fungi.computer/tourtois
 
+## 0.50.0
+
+### Minor Changes
+
+- Changes since 0.49.0:
+
+  - perf(apps): load the desktop from fewer files
+  - fix(deps): update undici, the MCP server, Wrangler, semver and smol-toml
+  - fix(maosaico): keep a window in view when it stops floating
+  - fix(maosaico): keep the zoom when a floating window is pressed
+  - fix(tourtois): let only the App in use open the command list
+  - fix(tourtois): leave Zod's language files out of the backend
+  - feat(sites): include 5 sites without Pro and 20 with it
+  - feat(sites): open team-only sites on their own address
+  - feat(sites): give every site an address of its own
+  - fix(tourtois): show an App's first menu whole on a 360px phone
+  - fix(tourtois): open the first Grove beside the App icons
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/maosaico@0.3.6
+  - @fungi.computer/nacre@0.20.1
+  - @fungi.computer/parakeet@0.29.0
+  - @fungi.computer/puffball@0.28.0
+  - @fungi.computer/session-wire@0.1.0
+  - @fungi.computer/caps@0.27.9
+
 ## 0.49.0
 
 ### Minor Changes
