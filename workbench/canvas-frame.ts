@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { commandPaletteReservedChordForUserAgent } from "@fungi.computer/nacre/command-host";
 import type { AppWindowHost } from "../src/app-windows.js";
+import { takeFocusFromApp } from "../src/leader-focus.js";
 
 /** What the frame may tell the shell: the leader chord it could not handle itself. */
 const frameMessageSchema = z.strictObject({
@@ -80,8 +81,7 @@ export function mountCanvasFrame(
     if (event.source !== frame.contentWindow) return;
     const message = frameMessageSchema.safeParse(event.data);
     if (!message.success) return;
-    // The frame keeps focus until the leader list opens: take it back.
-    frame.blur();
+    if (!takeFocusFromApp(container)) return;
     void forwardChord(message.data);
   };
   globalThis.addEventListener("message", onMessage);

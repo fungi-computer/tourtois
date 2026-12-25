@@ -993,16 +993,16 @@ export const Sites = settings({ category: "sites" }, "full", {
           {
             siteId: "site_garden",
             name: "garden-notes",
-            url: "https://fungi.run/s/garden/",
+            url: "https://garden-acme.sites.example.test/",
             visibility: "public" as const,
             releaseId: "release_garden",
           },
           {
             siteId: "site_handbook",
             name: "team-handbook",
-            url: "https://fungi.run/s/handbook/",
+            url: "https://handbook-acme.sites.example.test/",
             visibility: "unlisted" as const,
-            shareUrl: "https://fungi.run/u/fixture-initial/",
+            shareUrl: "https://handbook-fixture-initial.sites.example.test/",
             releaseId: "release_handbook",
           },
         ].map((site) => ({

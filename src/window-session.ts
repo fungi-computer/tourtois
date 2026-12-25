@@ -250,7 +250,7 @@ function retiredChatOf(stored: unknown): RetiredChat | null {
 const groveSize = { width: 480, height: 640 };
 const groveMargin = 16;
 
-/** Where Grove opens on a first launch: centred in the workspace, floating. */
+/** Where Quick chat opens Grove: centred in the workspace, floating. */
 export function centeredFrame(bounds: {
   width: number;
   height: number;
@@ -267,9 +267,24 @@ export function centeredFrame(bounds: {
 }
 
 /**
+ * Where Grove opens on a first launch: at the workspace's far edge, floating,
+ * so the App icons at its start stay in view.
+ */
+export function firstLaunchFrame(bounds: {
+  width: number;
+  height: number;
+}): WindowPlacement {
+  const frame = centeredFrame(bounds);
+  return {
+    ...frame,
+    x: Math.max(0, bounds.width - frame.width - groveMargin),
+  };
+}
+
+/**
  * The windows to restore with Grove in them where it belongs. A member with no
  * stored session whose Team setup is still pending (`onboarding`) is on their
- * first launch: Grove opens centred and floating, focused, and its first
+ * first launch: Grove opens beside the App icons, floating, focused, and its first
  * conversation is the setup. A member whose session still
  * held the retired chat widget, showing, gets that chat back as a Grove window
  * at the place it floated, unless a Grove window is already stored.
@@ -292,7 +307,7 @@ export function withGroveWindow(
           windows: [
             {
               surfaceId: grove.surfaceId,
-              frame: centeredFrame(grove.bounds),
+              frame: firstLaunchFrame(grove.bounds),
               floats: true,
               minimized: false,
             },
@@ -570,7 +585,7 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     snapshot: Omit<WindowSessionSnapshot, "frames" | "floats">;
     /** The surface that holds the inbox role: Grove, which opens on a first launch. */
     inboxSurfaceId: string | null;
-    /** The workspace, so Grove can open centred on a first launch. */
+    /** The workspace, so Grove can open beside the icons on a first launch. */
     bounds: Readonly<{ width: number; height: number }>;
     interacting: boolean;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
@@ -738,7 +753,7 @@ export function useWindowSession<App extends RestorableApp>(
       { surfaceId: inboxSurfaceId, bounds },
       true,
     );
-    seeds.current.set(launch.windowId, centeredFrame(bounds));
+    seeds.current.set(launch.windowId, firstLaunchFrame(bounds));
     floatSeeds.current.set(launch.windowId, true);
     const requestedFocus = latest.current.focusRequest();
     manager.open(launch).then(

@@ -206,6 +206,14 @@
 }
 .tourtois-site-name {
   flex: 1;
+}
+.tourtois-site-address {
+  flex: 2;
+  font-size: var(--text-xs);
+  color: var(--stipe-fg-muted);
+}
+.tourtois-site-name,
+.tourtois-site-address {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
