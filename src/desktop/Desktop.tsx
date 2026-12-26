@@ -60,7 +60,7 @@ import { RowGill, type DesktopGillTransport } from "./row-gill.js";
 import { SurfaceGill, type SurfaceMount } from "./surface-gill.js";
 import {
   DesktopSkeleton,
-  GillSkeleton,
+  AwaitedInbox,
   defaultLayoutSnapshot,
 } from "./desktop-skeleton.js";
 import {
@@ -955,7 +955,6 @@ function ArrangedDesktop({
         })}
         {inboxAwaited && width > 0 && inboxFrame ? (
           <div
-            aria-hidden="true"
             className="tourtois-desktop-tile"
             data-desktop-awaited={inboxPlacement.id}
             style={{
@@ -965,7 +964,7 @@ function ArrangedDesktop({
               height: tileHeight(inboxPlacement.id),
             }}
           >
-            <GillSkeleton kind="rows" />
+            <AwaitedInbox installed={props.inboxSurfaceId != null} />
           </div>
         ) : null}
       </div>

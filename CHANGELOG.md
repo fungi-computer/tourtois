@@ -1,5 +1,13 @@
 # @fungi.computer/tourtois
 
+## 0.51.1
+
+### Patch Changes
+
+- Changes since 0.51.0:
+
+  - fix(desktop): name the first desktop wait and set up Grove second
+
 ## 0.51.0
 
 ### Minor Changes

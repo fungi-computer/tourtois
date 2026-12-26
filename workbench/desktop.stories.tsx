@@ -238,6 +238,46 @@ export const FirstLaunch: Story = () => (
 );
 FirstLaunch.msw = firstLaunch.handlers;
 
+// A first launch that reaches the desktop before Grove is installed.
+const lateGrove = createDesktopFixture("first-launch-late");
+export const FirstLaunchGroveLate: Story = () => (
+  <Desktop fixture={lateGrove} setup={pendingSetup} />
+);
+FirstLaunchGroveLate.msw = lateGrove.handlers;
+
+// Grove installed before the Team's setup begins: the setup is `unknown` until
+// the proof says the starter Agent is made.
+const lateSetup: WorkbenchSetupPort = (() => {
+  let completion: AppSetup["completion"] = "unknown";
+  const listeners = new Set<() => void>();
+  window.addEventListener("workbench-setup-pending", () => {
+    completion = "pending";
+    for (const listener of listeners) listener();
+  });
+  return {
+    read: () =>
+      Promise.resolve({
+        models: "unknown",
+        media: "unknown",
+        git: "unknown",
+        terminal: "unknown",
+        completion,
+      }),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    open: () => Promise.resolve("unavailable"),
+  };
+})();
+const lateStarter = createDesktopFixture("first-launch-late");
+export const FirstLaunchSetupLate: Story = () => (
+  <Desktop fixture={lateStarter} setup={lateSetup} />
+);
+FirstLaunchSetupLate.msw = lateStarter.handlers;
+
 // Grove floats on the desktop of a Team that has the Settings App.
 const settingsApp = createDesktopFixture("settings-app");
 export const SettingsApp: Story = () => (

@@ -110,6 +110,7 @@ import {
 import { FILE_HANDOFF_NOTICE_KEY } from "@fungi.computer/agar/notices";
 import { clearAppNotice } from "./desktop-notices.js";
 import { centeredFrame, useWindowSession } from "./window-session.js";
+import { FirstChatWait } from "./first-chat-wait.js";
 
 import { useDirectoryCommands } from "./useDirectoryCommands.js";
 
@@ -1065,6 +1066,7 @@ export function AppWorkbench({
       })),
     },
     inboxSurfaceId: inboxSurfaceOf(appsQuery.data),
+    installing: installingApps(appsQuery.data),
     bounds: layout.bounds,
     interacting: layout.interacting,
     phone,
@@ -1561,6 +1563,11 @@ export function AppWorkbench({
               />
             );
           })}
+          <FirstChatWait
+            words={windowSession.firstChatWait}
+            phone={phone}
+            bounds={layout.bounds}
+          />
           {extraPanes?.({ activeId, order, focus })}
           {layout.snapPreview && (
             <WindowSnapPreview
