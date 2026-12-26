@@ -1,4 +1,5 @@
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { Sigil } from "@fungi.computer/sigils";
 import type { LayoutSnapshot, SnapshotTile } from "./layout-snapshot.js";
 
 /** The Launcher's icon tiles; the real grid draws the same boxes. */
@@ -165,7 +166,7 @@ function SkeletonTile({
 }
 
 /** One widget's card before its App has answered, in the shape of its kind. */
-export function GillSkeleton({
+function GillSkeleton({
   kind,
   count = 0,
 }: {
@@ -184,6 +185,28 @@ export function GillSkeleton({
       ) : (
         <Skeleton className="tourtois-skeleton-fill" />
       )}
+    </div>
+  );
+}
+
+/**
+ * The Inbox's card while its App is not here yet, under the heading the real
+ * widget takes. The words are plain text: a first launch already announces
+ * its wait for Grove.
+ */
+export function AwaitedInbox({ installed }: { installed: boolean }) {
+  return (
+    <div className="tourtois-gill-skeleton">
+      <div className="tourtois-gill-skeleton-header">
+        <span className="tourtois-awaited-title">
+          <Sigil name="chat" />
+          Grove inbox
+        </span>
+      </div>
+      <p className="tourtois-awaited-words">
+        {installed ? "Opening your inbox…" : "Installing Grove…"}
+      </p>
+      <RowsSkeleton />
     </div>
   );
 }

@@ -9,6 +9,14 @@ import {
 
 const noRoles: WorkbenchDirectory["roles"] = {};
 
+/** A new Team's Apps arrive seconds apart: how often to look while they do. */
+const setupPollMs = 1_000;
+/** A setup still going after this long is stuck or slow: stop looking so often. */
+const setupPollForMs = 60_000;
+const slowSetupPollMs = 3_000;
+/** When each directory read first saw the setup that is still going. */
+const setupSince = new WeakMap<object, number>();
+
 /** Whether starter Apps are still getting ready, so the list will change. */
 const settingUp = (directory: WorkbenchDirectory | undefined): boolean =>
   directory?.installing?.some((entry) => entry.state === "installing") === true;
@@ -31,9 +39,19 @@ export function appDirectoryQueryOptions(
     // explicit mutations already invalidate this query, so the poll is a slow
     // backstop. React Query pauses it while the page is hidden, and coming
     // back into view reads once.
-    // While starter Apps are getting ready the list changes, so poll quickly.
-    refetchInterval: (current) =>
-      settingUp(current.state.data) ? 3_000 : 60_000,
+    // While starter Apps are getting ready the list changes, so poll quickly,
+    // and quickest for the first minute of it.
+    refetchInterval: (current) => {
+      if (!settingUp(current.state.data)) {
+        setupSince.delete(current);
+        return 60_000;
+      }
+      const since = setupSince.get(current) ?? Date.now();
+      setupSince.set(current, since);
+      return Date.now() - since < setupPollForMs
+        ? setupPollMs
+        : slowSetupPollMs;
+    },
     refetchOnWindowFocus: true,
   });
 }

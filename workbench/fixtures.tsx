@@ -398,6 +398,7 @@ export function createDesktopFixture(
     | "surface"
     | "surface-error"
     | "first-launch"
+    | "first-launch-late"
     | "first-launch-no-model"
     | "settings-app"
     | "settings-late"
@@ -415,8 +416,11 @@ export function createDesktopFixture(
     scenario === "settings-app" || scenario === "settings-late";
   /** A new Team whose Settings App is still being set up. */
   let settingsPending = scenario === "settings-late";
+  /** A new Team whose Grove is still being installed. */
+  let grovePending = scenario === "first-launch-late";
   const firstLaunch =
     scenario === "first-launch" ||
+    scenario === "first-launch-late" ||
     scenario === "first-launch-no-model" ||
     withSettings ||
     scenario === "empty-desktop";
@@ -437,6 +441,8 @@ export function createDesktopFixture(
     surfaced,
     withSettings,
   );
+  const installed = () =>
+    grovePending ? apps.filter((app) => app.surfaceId !== "grove") : apps;
   const chosenRoles = new Map<string, string>();
   let avatar: MemberAvatar = defaultMemberAvatar;
   let trackerGrant: {
@@ -538,7 +544,10 @@ export function createDesktopFixture(
               // A new Team's Apps are not installed yet, so none has a widget.
               scenario === "default-apps-preparing"
                 ? desktopCatalogFixture([], {})
-                : desktopCatalogFixture(apps, fixtureRoles(apps, chosenRoles)),
+                : desktopCatalogFixture(
+                    installed(),
+                    fixtureRoles(installed(), chosenRoles),
+                  ),
             ),
             scenario === "slow-layout",
           ),
@@ -560,6 +569,7 @@ export function createDesktopFixture(
         withSettings,
       );
       settingsPending = scenario === "settings-late";
+      grovePending = scenario === "first-launch-late";
       chosenRoles.clear();
       avatar = defaultMemberAvatar;
       teamGitGrants = [];
@@ -748,6 +758,10 @@ export function createDesktopFixture(
         settingsPending = false;
         return new msw.HttpResponse(null, { status: 204 });
       }),
+      msw.http.post("/api/teams/workbench/test/grove-ready", () => {
+        grovePending = false;
+        return new msw.HttpResponse(null, { status: 204 });
+      }),
       msw.http.get("/api/teams/workbench/apps", async () => {
         if (scenario === "slow") await msw.delay(2500);
         if (scenario === "unavailable")
@@ -828,6 +842,17 @@ export function createDesktopFixture(
             {
               installationId: "default:terrarium",
               displayName: "Settings",
+              state: "installing",
+            },
+          ];
+        }
+        if (grovePending) {
+          directory.apps = listed.filter((app) => app.surfaceId !== "grove");
+          directory.roles = fixtureRoles(directory.apps, chosenRoles);
+          directory.installing = [
+            {
+              installationId: "default:grove",
+              displayName: "Grove",
               state: "installing",
             },
           ];

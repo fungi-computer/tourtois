@@ -3,6 +3,7 @@ import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
+import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
 import type { AppLaunchDescriptor } from "./app-windows.js";
@@ -352,6 +353,52 @@ export function withGroveWindow(
       },
     ],
   };
+}
+
+/** How long a first launch names its wait before it stops claiming one. */
+const firstChatWaitMs = 90_000;
+
+/**
+ * What a first launch whose Grove window is not open yet waits for, in the
+ * order it can tell: Grove's install, then the host's setup (the starter Agent
+ * is made), then the window. Only a Team seen setting up its Apps has such a
+ * wait; it stops once Grove's own setup failed, or after
+ * {@link firstChatWaitMs}, so a wait that will not end is never claimed.
+ */
+function useFirstChatWait({
+  awaitingGrove,
+  awaitingSetup,
+  inboxSurfaceId,
+  installing = [],
+}: {
+  awaitingGrove: boolean;
+  awaitingSetup: boolean;
+  inboxSurfaceId: string | null;
+  installing: readonly InstallingApp[] | undefined;
+}): string | null {
+  const waiting = awaitingGrove || awaitingSetup;
+  const settingUp = installing.some((app) => app.state === "installing");
+  // The Apps can all be in before the host's setup begins: the wait goes on.
+  const [seen, setSeen] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (waiting && settingUp) setSeen(true);
+  }, [waiting, settingUp]);
+  useEffect(() => {
+    if (!seen || !waiting) return;
+    const timer = setTimeout(() => {
+      setGaveUp(true);
+    }, firstChatWaitMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [seen, waiting]);
+  const failed = installing.some(
+    (app) => app.displayName === "Grove" && app.state !== "installing",
+  );
+  if (!waiting || !(seen || settingUp) || failed || gaveUp) return null;
+  if (inboxSurfaceId === null) return "Installing Grove…";
+  return awaitingGrove ? "Opening your first chat…" : "Waking Shiitake…";
 }
 
 /** How long onboarding waits for the Team's setup status before opening Grove anyway. */
@@ -728,6 +775,8 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     snapshot: Omit<WindowSessionSnapshot, "frames" | "floats">;
     /** The surface that holds the inbox role: Grove, which opens on a first launch. */
     inboxSurfaceId: string | null;
+    /** Starter Apps the host is still setting up. */
+    installing?: readonly InstallingApp[] | undefined;
     /** The workspace, so Grove can open beside the icons on a first launch. */
     bounds: Readonly<{ width: number; height: number }>;
     interacting: boolean;
@@ -997,6 +1046,7 @@ export function useWindowSession<App extends RestorableApp>(
           latest.current.focusWindow(launch.windowId);
       },
       (cause: unknown) => {
+        setAwaitingGrove(false);
         console.error("Grove could not be opened on the first launch", cause);
         latest.current.onError(
           failureMessage("Grove could not be opened", cause),
@@ -1142,7 +1192,15 @@ export function useWindowSession<App extends RestorableApp>(
     },
     [],
   );
+  const firstChatWait = useFirstChatWait({
+    awaitingGrove,
+    awaitingSetup,
+    inboxSurfaceId,
+    installing: input.installing,
+  });
   return {
+    /** What a first launch still waiting for Grove's window says, or null. */
+    firstChatWait,
     placeFloating,
     floatsOf: (windowId: string): boolean =>
       chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,

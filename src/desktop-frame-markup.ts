@@ -1,21 +1,30 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   DesktopSkeleton,
   defaultLayoutSnapshot,
   skeletonPlacementStyles,
 } from "./desktop/desktop-skeleton.js";
-import { DesktopFrameBar } from "./desktop-frame.js";
+import {
+  DesktopFrameBar,
+  DesktopFrameWait,
+  openingDesktopWords,
+} from "./desktop-frame.js";
 
 /**
- * `DesktopFrameBar` with no Team name and no status, as static HTML: the Hub's
- * document paints it from its first byte, so the page is a desktop frame
- * before any script runs. A test holds it equal to the component's own
- * markup.
+ * `DesktopFrameBar` with no Team name and the wait's first words, as static
+ * HTML: the Hub's document paints it from its first byte, so the page is a
+ * desktop frame that names its wait before any script runs. A test holds it
+ * equal to the components' own markup.
  */
 export function desktopFrameMarkup(): string {
   return renderToStaticMarkup(
-    createElement(DesktopFrameBar, { teamName: null, status: "" }),
+    createElement(
+      Fragment,
+      null,
+      createElement(DesktopFrameBar, { teamName: null }),
+      createElement(DesktopFrameWait, { words: openingDesktopWords }),
+    ),
   );
 }
 
@@ -43,7 +52,8 @@ const desktopFrameLayer = `@layer desktop-frame{${[
   "[data-desktop-placeholder] *{box-sizing:border-box;margin:0;padding:0}",
   `.tourtois-desktop-menu{display:flex;align-items:center;flex:0 0 3rem;height:3rem;gap:.25rem;padding:0 .5rem;font-size:12px;background:${token.bar};box-shadow:inset 0 1px 0 rgb(255 255 255/.24),inset 0 -1px 0 var(--frame-rule)}`,
   ".tourtois-frame-team{display:inline-flex;align-items:center;gap:.25rem;min-width:2rem;height:2rem}",
-  ".tourtois-frame-status{flex:0 1 24rem;min-width:0;margin-inline-start:auto}",
+  ".tourtois-frame-wait{position:absolute;inset-inline:0;top:50%;z-index:1;display:flex;justify-content:center;height:2rem;transform:translateY(-50%);pointer-events:none}",
+  `.tourtois-frame-wait>span{display:flex;align-items:center;justify-content:center;width:17rem;max-width:calc(100% - 2rem);height:2rem;font-size:.875rem;white-space:nowrap;background:${token.base};border:1px solid ${token.plate};border-radius:${token.field}}`,
   ".tourtois-frame-team svg{flex:none;width:16px;height:16px}",
   `.tourtois-frame-name-skeleton{flex:none;width:7.5rem;height:12px;border-radius:${token.field};background:${token.plate};opacity:.7}`,
   "@media(min-width:541px){.tourtois-desktop-menu{flex-basis:2rem;height:2rem}}",
