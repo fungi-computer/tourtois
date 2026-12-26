@@ -1,6 +1,7 @@
 import { AppForkMenu } from "./AppForkMenu.js";
 import { useAppForkControls } from "./useAppForkControls.js";
 import {
+  askForWindow,
   personFocused,
   pressable,
   returnKeyboard,
@@ -532,16 +533,12 @@ export function AppWorkbench({
   const focusRequest = useRef<WindowRequest | null>(null);
   const focusWindow = useCallback(
     (id: string) => {
-      focusRequest.current = {
-        windowId: id,
-        at: performance.now(),
-        loading: new Set(
-          appWindows
-            .read()
-            .windows.filter(({ status }) => status === "loading")
-            .map(({ windowId }) => windowId),
-        ),
-      };
+      focusRequest.current = askForWindow(
+        id,
+        appWindows.read().windows,
+        focusRequest.current,
+        performance.now(),
+      );
       focus(id);
       requestAnimationFrame(() => {
         // An open Apps panel owns focus even before its search takes focus
