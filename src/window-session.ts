@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from "react";
 import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
+import type { AppOpenPresentation } from "@fungi.computer/agar/apps";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
@@ -32,6 +39,9 @@ const sessionBase = {
   /** Open windows in tiling order, minimized ones included. */
   windows: z.array(savedWindowSchema).max(16),
 };
+
+/** Who wants a window: only the person's own ask brings it in front. */
+type AskedBy = "person" | NonNullable<AppOpenPresentation["origin"]>;
 
 /** What is stored and written: the member's open windows. */
 export const windowSessionSchema = z.object(sessionBase);
@@ -1062,6 +1072,25 @@ export function useWindowSession<App extends RestorableApp>(
     manager,
     bounds,
   ]);
+  // The Apps the person asked for since a floating window last came forward.
+  // Each lies in front of the floating windows until one is picked again, so a
+  // click in any other tile leaves that tile under them.
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set<string>());
+  const ask = useCallback((windowId: string, by: AskedBy) => {
+    // What an Agent opens takes its tile, under the floating windows.
+    if (by === "agent") return;
+    setAsked((current) => new Set(current).add(windowId));
+  }, []);
+  const floatsOf = (windowId: string): boolean =>
+    chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false;
+  // A floating window comes forward when it is picked, and when the person
+  // floats the window in use.
+  const { activeWindowId } = snapshot;
+  const floatInUse =
+    activeWindowId !== null && floatsOf(activeWindowId) ? activeWindowId : null;
+  useLayoutEffect(() => {
+    if (floatInUse !== null) setAsked(new Set<string>());
+  }, [floatInUse]);
   // Where each window floats: restored positions, then whatever panes report.
   const [reported, setReported] = useState<
     ReadonlyMap<string, WindowPlacement>
@@ -1202,8 +1231,9 @@ export function useWindowSession<App extends RestorableApp>(
     /** What a first launch still waiting for Grove's window says, or null. */
     firstChatWait,
     placeFloating,
-    floatsOf: (windowId: string): boolean =>
-      chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
+    floatsOf,
+    ask,
+    askedFor: (windowId: string): boolean => asked.has(windowId),
     setWindowFloats,
     reportFrame,
     seedFrame: (windowId: string): WindowPlacement | undefined =>

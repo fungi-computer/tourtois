@@ -87,6 +87,12 @@ const opensSomething = (navigation: AppNavigationState | null | undefined) =>
     ({ expanded }) => expanded === true,
   );
 
+/** A tile takes its turn among the floating windows: see `raised`. */
+const takesTurnWithFloats = (
+  asked: boolean,
+  navigation: AppNavigationState | null,
+) => asked || opensSomething(navigation);
+
 /**
  * The App's own path, commands and state, when it publishes them; an App
  * that publishes none keeps the title and subtitle in its header.
@@ -470,6 +476,7 @@ export function AppPane({
   onFrame,
   floats,
   phoneLayout,
+  askedFor = false,
   onFloats,
   focusWindow,
   onFrameFocus,
@@ -498,6 +505,8 @@ export function AppPane({
   floats: boolean;
   /** The root selected one-window phone tiling, independent of compact chrome. */
   phoneLayout: boolean;
+  /** The person asked for this App: it lies in front of floating windows. */
+  askedFor?: boolean;
   onFloats: (windowId: string, floats: boolean) => void;
   focusWindow: (id: string) => void;
   /** The App's frame took the keyboard, by a click in it or by itself. */
@@ -542,7 +551,7 @@ export function AppPane({
     {
       participating: projection.status !== "minimized",
       floats: desktopFloats,
-      raised: opensSomething(projection.navigation),
+      raised: takesTurnWithFloats(askedFor, projection.navigation),
     },
   );
   const layout = useMaosaicoLayout();
