@@ -5,7 +5,32 @@ const activationMs = 5_000;
 
 /** The window a person last asked for, and the Apps still loading just then. */
 export type WindowRequest = NonNullable<FocusRequest> &
-  Readonly<{ at: number; loading: ReadonlySet<string> }>;
+  Readonly<{ at: number; opening: boolean; loading: ReadonlySet<string> }>;
+
+/**
+ * A person asks for a window. One that is still opening is asked for again once
+ * it has opened, and that is the same request: an App that finished loading in
+ * between stays one that was loading.
+ */
+export function askForWindow(
+  windowId: string,
+  windows: readonly Readonly<{ windowId: string; status: string }>[],
+  previous: WindowRequest | null,
+  now: number,
+): WindowRequest {
+  const loading = new Set(
+    windows.filter((item) => item.status === "loading").map((i) => i.windowId),
+  );
+  if (previous?.windowId === windowId && previous.opening)
+    for (const id of previous.loading) loading.add(id);
+  const opened = windows.some((item) => item.windowId === windowId);
+  return {
+    windowId,
+    at: now,
+    opening: !opened || loading.has(windowId),
+    loading,
+  };
+}
 
 /**
  * Whether a person put the keyboard into this App, or the App took it for
@@ -13,11 +38,11 @@ export type WindowRequest = NonNullable<FocusRequest> &
  * field once it has loaded must not cover the window they asked for meanwhile.
  *
  * A click inside an App's frame is invisible here except as activation, which
- * the request itself also leaves for a moment. An App that was still loading
- * at the request is therefore not believed until that moment has passed, and
- * then only where the person can have pressed (`reachable`) or in the window
- * already in front: a slow App may finish while the person clicks in the window
- * that covers it.
+ * the request itself also leaves for a moment. Until that moment has passed, an
+ * App is believed only where the person can have pressed (`reachable`) or in
+ * the window already in front. An App that was still loading at the request is
+ * not believed at all until then, and afterwards under the same condition: a
+ * slow App may finish while the person clicks in the window that covers it.
  */
 export function personFocused(
   windowId: string,
@@ -36,8 +61,10 @@ export function personFocused(
 ): boolean {
   if (request === null || request.windowId === windowId) return true;
   if (!activated) return false;
-  if (!request.loading.has(windowId)) return true;
-  return now - request.at > activationMs && (reachable || inFront);
+  const settled = now - request.at > activationMs;
+  const pressed = reachable || inFront;
+  if (request.loading.has(windowId)) return settled && pressed;
+  return settled || pressed;
 }
 
 const paneOf = (panes: HTMLElement | null, windowId: string) =>

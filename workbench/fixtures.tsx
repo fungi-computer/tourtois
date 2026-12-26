@@ -1122,6 +1122,19 @@ function createFixtureHost(
           },
         };
       }
+      // A proof makes this App take the keyboard by itself, as a composer does
+      // once it has loaded: `detail` names the App.
+      globalThis.addEventListener(
+        "tourtois:app-focus",
+        (event) => {
+          if (
+            event instanceof CustomEvent &&
+            event.detail === initialLaunch.appId
+          )
+            events.onFocus?.();
+        },
+        { signal },
+      );
       let currentLaunch = initialLaunch;
       const root = createRoot(container);
       // The demo App speaks the same navigation contract an iframe App

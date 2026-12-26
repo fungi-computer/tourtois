@@ -1,5 +1,16 @@
 # @fungi.computer/tourtois
 
+## 0.52.1
+
+### Patch Changes
+
+- Changes since 0.52.0:
+
+  - fix(tourtois): keep an App that focuses itself behind the window asked for
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.30.3
+
 ## 0.52.0
 
 ### Minor Changes
