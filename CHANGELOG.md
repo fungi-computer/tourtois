@@ -1,5 +1,24 @@
 # @fungi.computer/tourtois
 
+## 0.52.0
+
+### Minor Changes
+
+- Changes since 0.51.2:
+
+  - fix(tourtois): leave what an Agent opens under floating windows
+  - fix(tourtois): bring an app a person asks for in front of floating windows
+  - feat(grove): open a new team's first conversation with something to make
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.53.0
+  - @fungi.computer/parakeet@0.30.2
+  - @fungi.computer/nacre@0.21.1
+  - @fungi.computer/session-wire@0.1.2
+
 ## 0.51.2
 
 ### Patch Changes

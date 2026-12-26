@@ -10,7 +10,10 @@ import type { DesktopMethods } from "./desktop-api.js";
 import { waitForOffer } from "./wait-for-offer.js";
 import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
-import type { AppOpenInput } from "@fungi.computer/agar/apps";
+import type {
+  AppOpenInput,
+  AppOpenPresentation,
+} from "@fungi.computer/agar/apps";
 import { type AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
@@ -564,6 +567,11 @@ export function AppWorkbench({
     },
     [appDialContainer, appWindows, focus, paneLayerRef],
   );
+  /** The person asked for this App: it comes in front and takes the keyboard. */
+  const focusAsked = (windowId: string) => {
+    windowSession.ask(windowId, "person");
+    focusWindow(windowId);
+  };
   /** An App's frame took the keyboard: raise it, unless it did so by itself. */
   const onFrameFocus = (windowId: string) => {
     const request = focusRequest.current;
@@ -691,7 +699,7 @@ export function AppWorkbench({
       const next = stepTarget(step);
       if (!next) return;
       layout.zoom(null);
-      focusWindow(next);
+      focusAsked(next);
     },
     swapStep: (step) => {
       const next = stepTarget(step);
@@ -863,7 +871,7 @@ export function AppWorkbench({
       computers,
       computersUnread,
       origin: window.location.origin,
-      focusWindow,
+      focusWindow: focusAsked,
       onPermissionNeeded: (app) => {
         setSettingsLocation({
           category: "apps",
@@ -885,7 +893,7 @@ export function AppWorkbench({
         .windows.find((window) => window.windowId === launch.windowId);
       if (mounted?.launch.href !== nextLaunch.href)
         throw new Error("The editor could not use the source Computer.");
-      focusWindow(launch.windowId);
+      focusAsked(launch.windowId);
       appSurfaceHost.focus?.(launch.surfaceId);
 
       const openFile = findOpenFileCommand(
@@ -967,7 +975,7 @@ export function AppWorkbench({
 
   const presentApp = async (
     apps: readonly AppDirectoryApp[],
-    input: AppOpenInput,
+    input: AppOpenPresentation,
   ) => {
     const requested = launchForRoleIntent(
       apps,
@@ -979,6 +987,7 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.some((item) => item.windowId === requested.windowId);
+    windowSession.ask(requested.windowId, input.origin ?? "person");
     await openInFront(
       requestedWindows,
       requested,
@@ -990,7 +999,7 @@ export function AppWorkbench({
     focusWindow(requested.windowId);
   };
   // A link or an App can ask for an App that is still being installed.
-  const wishForApp = useAppWish<AppOpenInput>({
+  const wishForApp = useAppWish<AppOpenPresentation>({
     settingUp,
     nextDirectory,
     keyOf: (input) =>
@@ -1001,7 +1010,7 @@ export function AppWorkbench({
       return app && launchFor(app) ? presentApp(directory, input) : null;
     },
   });
-  const openApp = async (input: AppOpenInput) => {
+  const openApp = async (input: AppOpenPresentation) => {
     const current = await appsQuery.refetch({ throwOnError: true });
     const apps = current.data?.apps ?? [];
     if (
@@ -1101,7 +1110,7 @@ export function AppWorkbench({
     };
     const windows = () => appWindows.read().windows;
     const open = windows().some((item) => item.windowId === windowId);
-    focusWindow(windowId);
+    focusAsked(windowId);
     try {
       if (open) {
         await requestedWindows.restore(windowId);
@@ -1133,6 +1142,7 @@ export function AppWorkbench({
   openSettingsApp.current = openSettings;
   /** An App that is already open comes forward instead of opening twice. */
   const bringForward = (windowId: string) => {
+    windowSession.ask(windowId, "person");
     void requestedWindows
       .restore(windowId)
       .then(() => {
@@ -1158,6 +1168,7 @@ export function AppWorkbench({
       return;
     }
     setAppStatus(null);
+    windowSession.ask(windowId, "person");
     performance.mark("fungi.app-open.tourtois-launch-start");
     const existing = appWindows
       .read()
@@ -1227,7 +1238,7 @@ export function AppWorkbench({
     directory,
     manager: requestedWindows,
     launchFor,
-    onFocus: focusWindow,
+    onFocus: focusAsked,
     onError: setAppStatus,
   });
   // A dashboard App opens as the Team's workspace, never as a window in it.
@@ -1540,6 +1551,7 @@ export function AppWorkbench({
                 seedFrame={windowSession.seedFrame(projection.windowId)}
                 onFrame={windowSession.reportFrame}
                 floats={windowSession.floatsOf(projection.windowId)}
+                askedFor={windowSession.askedFor(projection.windowId)}
                 onFloats={windowSession.setWindowFloats}
                 focusWindow={focusWindow}
                 onFrameFocus={onFrameFocus}
