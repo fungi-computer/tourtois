@@ -57,6 +57,7 @@ import {
 } from "./app-directory-reconciliation.js";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { appDirectoryQueryOptions, useAppDirectory } from "./app-directory.js";
+import { useAppsNotUpdated } from "./apps-not-updated.js";
 import { unsavedDesktop } from "./desktop-resolve.js";
 import { AppIcon } from "./app-icon.js";
 import { tileGap } from "./tile-gap.js";
@@ -795,7 +796,9 @@ export function AppWorkbench({
     roles: directoryRoles,
     settingUp,
     nextDirectory,
+    notUpdated,
   } = useAppDirectory(teamId, directoryReader);
+  useAppsNotUpdated(notUpdated);
   // A new Team has no saved desktop, and the directory says so. Its first
   // desktop is then drawn from the directory alone, without waiting for
   // Tourtois's backend to start. Once per page: a later desktop may be saved.

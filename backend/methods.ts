@@ -1,6 +1,7 @@
 /** One typed API for the dashboard UI and attached Agents, without a browser writer. */
 import * as z from "zod";
 import {
+  appPrecheckResultSchema,
   defineAppBackend,
   defineAppMethod,
 } from "@fungi.computer/agar/backend-definition";
@@ -12,7 +13,7 @@ import {
 } from "../src/desktop-layout.js";
 import {
   layoutCheckPlace,
-  placementCheckSchema,
+  layoutDescribeItem,
   layoutGet,
   layoutWrite,
   widgetsAvailable,
@@ -59,7 +60,7 @@ export const appBackend = defineAppBackend<LayoutContext>({
       hidden: true,
       requires,
       input: ops[0].omit({ kind: true }).extend(mutation),
-      output: placementCheckSchema,
+      output: appPrecheckResultSchema,
       handler: (input, context) => layoutCheckPlace(context, input),
     }),
     "layout.place": defineAppMethod({
@@ -86,7 +87,18 @@ export const appBackend = defineAppBackend<LayoutContext>({
         );
       },
     }),
+    "layout.checkMove": defineAppMethod({
+      description: "Say what this change does, before anyone is asked.",
+      effect: "read",
+      hidden: true,
+      requires,
+      input: ops[1].omit({ kind: true }).extend(mutation),
+      output: appPrecheckResultSchema,
+      handler: (input, context) =>
+        layoutDescribeItem(context, { ...input, kind: "move" }),
+    }),
     "layout.move": defineAppMethod({
+      precheck: "layout.checkMove",
       description: "Move an item on your dashboard.",
       effect: "write",
       label: "Move a dashboard item",
@@ -98,7 +110,18 @@ export const appBackend = defineAppBackend<LayoutContext>({
           { kind: "move", id: input.id, to: input.to },
         ]),
     }),
+    "layout.checkResize": defineAppMethod({
+      description: "Say what this change does, before anyone is asked.",
+      effect: "read",
+      hidden: true,
+      requires,
+      input: ops[2].omit({ kind: true }).extend(mutation),
+      output: appPrecheckResultSchema,
+      handler: (input, context) =>
+        layoutDescribeItem(context, { ...input, kind: "resize" }),
+    }),
     "layout.resize": defineAppMethod({
+      precheck: "layout.checkResize",
       description: "Resize a widget on your dashboard.",
       effect: "write",
       label: "Resize a dashboard widget",
@@ -110,7 +133,18 @@ export const appBackend = defineAppBackend<LayoutContext>({
           { kind: "resize", id: input.id, size: input.size },
         ]),
     }),
+    "layout.checkRemove": defineAppMethod({
+      description: "Say what this change does, before anyone is asked.",
+      effect: "read",
+      hidden: true,
+      requires,
+      input: ops[3].omit({ kind: true }).extend(mutation),
+      output: appPrecheckResultSchema,
+      handler: (input, context) =>
+        layoutDescribeItem(context, { ...input, kind: "remove" }),
+    }),
     "layout.remove": defineAppMethod({
+      precheck: "layout.checkRemove",
       description: "Remove an item from your dashboard.",
       effect: "write",
       label: "Remove a dashboard item",

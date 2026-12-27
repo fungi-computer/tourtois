@@ -98,6 +98,7 @@ export function useAppDirectory(
     },
     apps: query.data?.apps,
     needsUpdate: query.data?.needsUpdate ?? [],
+    notUpdated: query.data?.notUpdated,
     roles: query.data?.roles ?? noRoles,
   };
 }

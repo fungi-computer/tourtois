@@ -1,6 +1,9 @@
 /** Layout reads and CAS writes against the installation's existing storage owner. */
 import * as Schema from "effect/Schema";
-import * as z from "zod";
+import {
+  appApproval,
+  type AppPrecheckResult,
+} from "@fungi.computer/agar/backend-definition";
 import {
   appStorageReadResultSchema,
   appStorageMutationResultSchema,
@@ -141,15 +144,74 @@ export async function layoutWrite(
   }
 }
 
-/** What a placement check answers: fine, or why it cannot work, in plain words. */
-export const placementCheckSchema = z.union([
-  z.strictObject({ ok: z.literal(true) }),
-  z.strictObject({ ok: z.literal(false), reason: z.string().min(1).max(300) }),
-]);
 const joinWords = (words: readonly string[]) =>
   words.length < 3
     ? words.join(" and ")
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
+const sizeWords = { S: "Small", M: "Medium", L: "Large" } as const;
+const audienceFact = (scope: LayoutWrite["scope"]) => ({
+  label: "Who sees it",
+  value: scope === "team" ? "Everyone in your Team" : "Only you",
+});
+const dashboardWords = (scope: LayoutWrite["scope"]) =>
+  scope === "team" ? "the Team's shared dashboard" : "your dashboard";
+
+/** "Inkcap's Recent Files widget", or the launcher by name. */
+function widgetName(
+  apps: AppCatalog,
+  widgets: ReturnType<typeof desktopCatalog>["widgets"],
+  item: Readonly<{ surfaceId: string; gillId: string }>,
+): string | undefined {
+  const widget = widgets.find(
+    (entry) =>
+      entry.surfaceId === item.surfaceId && entry.gillId === item.gillId,
+  );
+  if (widget === undefined) return undefined;
+  const owner = apps.apps.find(
+    (entry) => entry.surfaceId === item.surfaceId,
+  )?.displayName;
+  return owner === undefined
+    ? `the ${widget.title} widget`
+    : `${owner}'s ${widget.title} widget`;
+}
+
+/**
+ * The words for a change to one item already on the dashboard. An item that is
+ * not there gets no words; the write itself says why it cannot.
+ */
+export async function layoutDescribeItem(
+  context: LayoutContext,
+  input: LayoutWrite &
+    Readonly<{ id: string }> &
+    (
+      | Readonly<{ kind: "move"; to: Readonly<{ col: number; row: number }> }>
+      | Readonly<{ kind: "resize"; size: keyof typeof sizeWords }>
+      | Readonly<{ kind: "remove" }>
+    ),
+): Promise<AppPrecheckResult> {
+  const { layout, available } = await resolve(context);
+  const item = layout.items.find((entry) => entry.id === input.id);
+  if (item === undefined) return { ok: true };
+  const name = widgetName(available.apps, available.widgets, item);
+  if (name === undefined) return { ok: true };
+  const where = dashboardWords(input.scope);
+  const who = audienceFact(input.scope);
+  if (input.kind === "move")
+    return appApproval(`Moves ${name} on ${where}.`, [
+      {
+        label: "New place",
+        value: `Row ${String(input.to.row + 1)}, column ${String(input.to.col + 1)}`,
+      },
+      who,
+    ]);
+  if (input.kind === "resize")
+    return appApproval(`Changes the size of ${name} on ${where}.`, [
+      { label: "New size", value: sizeWords[input.size] },
+      who,
+    ]);
+  return appApproval(`Removes ${name} from ${where}.`, [who]);
+}
+
 /**
  * Whether `layout.place` would accept this input, answered without writing, so
  * the Hub can refuse a doomed call before it asks a person to approve it.
@@ -157,15 +219,17 @@ const joinWords = (words: readonly string[]) =>
 export async function layoutCheckPlace(
   context: LayoutContext,
   input: Readonly<{
+    scope: LayoutWrite["scope"];
     surfaceId: string;
     gillId: string;
-    size: string;
+    size: keyof typeof sizeWords;
     params?: Readonly<Record<string, string>> | undefined;
   }>,
-): Promise<z.output<typeof placementCheckSchema>> {
-  const { widgets } = desktopCatalog(
-    appCatalogResponseSchema.parse(await context.env.APPS.catalog({})),
+): Promise<AppPrecheckResult> {
+  const apps = appCatalogResponseSchema.parse(
+    await context.env.APPS.catalog({}),
   );
+  const { widgets } = desktopCatalog(apps);
   const widget = widgets.find(
     (entry) =>
       entry.surfaceId === input.surfaceId && entry.gillId === input.gillId,
@@ -188,7 +252,13 @@ export async function layoutCheckPlace(
           ok: false,
           reason: `${widget.title} is already on your dashboard. Pick a widget that is not placed yet, or skip it.`,
         }
-      : { ok: true };
+      : appApproval(
+          `Adds ${widgetName(apps, widgets, input) ?? widget.title} to ${dashboardWords(input.scope)}.`,
+          [
+            { label: "Size", value: sizeWords[input.size] },
+            audienceFact(input.scope),
+          ],
+        );
   }
   const given = input.params ?? {};
   const missing = declared.filter(
