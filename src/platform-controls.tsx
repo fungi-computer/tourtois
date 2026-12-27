@@ -1,4 +1,3 @@
-import type { AppForkPort } from "@fungi.computer/agar/apps/fork";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
@@ -94,8 +93,6 @@ export type PlatformControls = Readonly<{
   /** Team setup facts; pending defaults chat to floating and open. Finished preserves member choice. */
   setup?: WorkbenchSetupPort | undefined;
   openSettings: (location: SettingsLocation) => void;
-  /** Copy installed Apps as the signed-in member; absent when the host has no source service. */
-  appForks?: AppForkPort | undefined;
   /** Ask the host to retry one App whose first setup failed. */
   retryInstall?: ((installationId: string) => Promise<void>) | undefined;
   registerDesktopSettings: (

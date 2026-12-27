@@ -20,10 +20,11 @@ import { RowsSkeleton } from "./desktop-skeleton.js";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GillFrame } from "./gill-frame.js";
+import { MediaGill } from "./media-gill.js";
 
 export type DesktopGillTransport = Pick<
   TeamWorkbenchHostHandle,
-  "requestGill" | "watchGillChanges"
+  "requestGill" | "watchGillChanges" | "readGillMedia"
 >;
 function detail(row: RowV1): ReactNode {
   return row.tone === "error" && row.detail ? (
@@ -302,7 +303,23 @@ export function RowGill({
           }
         />
       ) : null}
-      {response?.state === "full" ? (
+      {response?.state === "full" &&
+      response.rows.some((row) => row.media !== undefined) ? (
+        <MediaGill
+          label={`${response.title} rows`}
+          rows={response.rows}
+          source={{
+            surfaceId,
+            computerId:
+              params?.[
+                declaration.params?.find((param) => param.kind === "computer")
+                  ?.key ?? ""
+              ],
+            read: transport.readGillMedia,
+          }}
+          onOpen={onOpen}
+        />
+      ) : response?.state === "full" ? (
         <DataList aria-label={`${response.title} rows`}>
           {response.rows.map((row) => {
             const Row = row.open ? "li" : DataRow;

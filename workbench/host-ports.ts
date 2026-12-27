@@ -1,8 +1,3 @@
-import {
-  appForkReceiptSchema,
-  forkableAppsSchema,
-  type AppForkPort,
-} from "@fungi.computer/agar/apps/fork";
 import { Option, Schema } from "effect";
 import * as z from "zod";
 import { teamComputerDirectorySchema } from "@fungi.computer/nacre/workbench";
@@ -40,27 +35,3 @@ export const workbenchComputers = async (signal: AbortSignal) =>
       teamComputerDirectorySchema,
     )
   ).computers;
-
-/** The review host's member fork port, using the same Hub request shape. */
-export const workbenchForks: AppForkPort = {
-  forkable: async () =>
-    (
-      await hostJson(
-        await fetch("/api/teams/workbench/apps/forkable"),
-        forkableAppsSchema,
-      )
-    ).appIds,
-  fork: async (input) =>
-    hostJson(
-      await fetch("/api/teams/workbench/apps/forks", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Request-Id": input.requestId,
-          Origin: window.location.origin,
-        },
-        body: JSON.stringify({ platformAppId: input.platformAppId }),
-      }),
-      appForkReceiptSchema,
-    ),
-};

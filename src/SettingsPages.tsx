@@ -273,7 +273,7 @@ function AppList({
   return (
     <section className="tourtois-settings-content" aria-label="Choose an App">
       <SettingsPageHead
-        title={forking ? "Choose an App to fork" : "App permissions"}
+        title={forking ? "Choose an App to copy" : "App permissions"}
         action={
           forking || appCount === null || appCount === 0 ? undefined : (
             <Status
@@ -331,7 +331,7 @@ function AppList({
       {waiting}
       {forking && !waiting && appCount !== null && apps.length === 0 ? (
         <p role="status" className="tourtois-settings-empty">
-          No App here can be forked.
+          No App here can be copied.
         </p>
       ) : null}
       {!forking && needsUpdate.length > 0 ? (
@@ -766,19 +766,39 @@ export const SettingsPages = forwardRef<
                   }
                   action={
                     selected ? (
-                      <Status
-                        size="compact"
-                        tone={
-                          selected.availability === "available"
-                            ? "success"
-                            : "neutral"
-                        }
-                        label={
-                          selected.availability === "available"
-                            ? "Ready"
-                            : "Unavailable"
-                        }
-                      />
+                      <>
+                        {!advanced &&
+                        AppAdvanced !== undefined &&
+                        forkableAppIds?.includes(selected.appId) === true ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => {
+                              onNavigate({
+                                category: "apps",
+                                appKey,
+                                section: "advanced",
+                              });
+                            }}
+                          >
+                            Make my own copy…
+                          </Button>
+                        ) : null}
+                        <Status
+                          size="compact"
+                          tone={
+                            selected.availability === "available"
+                              ? "success"
+                              : "neutral"
+                          }
+                          label={
+                            selected.availability === "available"
+                              ? "Ready"
+                              : "Unavailable"
+                          }
+                        />
+                      </>
                     ) : undefined
                   }
                 />

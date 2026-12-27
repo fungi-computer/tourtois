@@ -1,5 +1,32 @@
 # @fungi.computer/tourtois
 
+## 0.53.0
+
+### Minor Changes
+
+- Changes since 0.52.4:
+
+  - fix(prints): a widget picture that fails is a glyph, not a notice
+  - fix(prints): widget pictures are small re-encodes and videos are never read
+  - fix(prints): show pictures and prompt titles in the recent outputs widget
+  - fix(settings): move forking an app off the desktop into settings
+  - feat(hub): open a new Team's first chat with one question
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.55.0
+  - @fungi.computer/gills@0.4.3
+  - @fungi.computer/nacre@0.21.5
+  - @fungi.computer/parakeet@0.32.0
+  - @fungi.computer/puffball@0.29.1
+  - @fungi.computer/session-wire@0.2.0
+
 ## 0.52.4
 
 ### Patch Changes

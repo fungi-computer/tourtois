@@ -11,11 +11,7 @@ import {
   PlatformControlsView,
 } from "../src/platform-controls.js";
 import { createDesktopFixture } from "./fixtures.js";
-import {
-  workbenchForks,
-  workbenchComputers,
-  workbenchDirectory,
-} from "./host-ports.js";
+import { workbenchComputers, workbenchDirectory } from "./host-ports.js";
 import "./workbench.css";
 
 export function Desktop({
@@ -68,10 +64,7 @@ export function Desktop({
         : undefined,
     ),
   );
-  const platform = useMemo(
-    () => ({ ...controls, setup, appForks: workbenchForks }),
-    [controls, setup],
-  );
+  const platform = useMemo(() => ({ ...controls, setup }), [controls, setup]);
   return (
     <div className="tourtois-study" data-clean={clean ? "" : undefined}>
       {clean ? (
