@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.53.1
+
+### Patch Changes
+
+- Changes since 0.53.0:
+
+  - fix(tourtois): leave a person where they went while a picked app loads
+  - fix(tourtois): return to the previous app when a picked one fails to open
+  - fix(tourtois): keep a picked app in front while it loads
+  - fix(tourtois): say once why widget pictures could not be read
+  - fix(tourtois): say on the tile why a picture could not be read
+  - fix(tourtois): forget a tab that lands nowhere
+  - fix(tourtois): keep the keyboard in the app a person tabs into
+  - fix(hub): give a job one holder that settings and calls agree on
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.56.0
+  - @fungi.computer/nacre@0.22.0
+  - @fungi.computer/puffball@0.30.0
+  - @fungi.computer/parakeet@0.32.1
+  - @fungi.computer/session-wire@0.2.1
+
 ## 0.53.0
 
 ### Minor Changes

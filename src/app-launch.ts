@@ -11,6 +11,7 @@ import {
 } from "@fungi.computer/whistle";
 import { type TourtoisAppSurfaceHost } from "./app-surface.js";
 import { AppError } from "@fungi.computer/agar";
+import { appCallRoleJobs, isAppCallRole } from "@fungi.computer/puffball/app";
 import { WindowNotOpenedError } from "@fungi.computer/nacre/window-manager";
 import {
   createAppWindowManager,
@@ -70,7 +71,11 @@ export function launchForRoleIntent(
 ): AppLaunchDescriptor {
   const recipient = openRecipient(apps, roles, input);
   if (!recipient)
-    throw new Error("The requested App is not available in this Team.");
+    throw new Error(
+      "role" in input && isAppCallRole(input.role)
+        ? `No App is chosen for ${appCallRoleJobs[input.role]}. A Team owner or admin can choose one in Settings, Default Apps.`
+        : "The requested App is not available in this Team.",
+    );
   const launch = launchFor(recipient);
   if (!launch) throw new Error("The chosen App is unavailable.");
   const openRequest: AppOpenRequest = { ...input.intent, requestId };

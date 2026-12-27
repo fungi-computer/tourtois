@@ -1414,6 +1414,13 @@
   padding: 0;
   list-style: none;
 }
+/* Why pictures are missing, once for the widget. */
+.tourtois-media-failure {
+  margin: 0 0 var(--spacing-xs);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  color: var(--stipe-fg-muted);
+}
 .tourtois-media-grid > li {
   min-width: 0;
 }
