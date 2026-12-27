@@ -67,6 +67,26 @@ export function personFocused(
   return settled || pressed;
 }
 
+/**
+ * Whether a window is the one in use with none stacked over it. A float over
+ * the tile in use is in front of nothing the person is doing, and a clicked
+ * tile can be in use under a float. With nothing stacked no window covers
+ * another.
+ */
+export function inUseInFront(
+  windowId: string,
+  stacking: readonly string[],
+  windows: readonly Readonly<{ windowId: string; status: string }>[],
+  active: string | null,
+): boolean {
+  if (windowId !== active) return false;
+  const shown = new Set(
+    windows.filter((i) => i.status !== "minimized").map((i) => i.windowId),
+  );
+  const top = [...stacking].reverse().find((id) => shown.has(id));
+  return top === undefined || top === windowId;
+}
+
 const paneOf = (panes: HTMLElement | null, windowId: string) =>
   [...(panes?.querySelectorAll<HTMLElement>("[data-window-id]") ?? [])].find(
     (candidate) => candidate.dataset.windowId === windowId,

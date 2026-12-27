@@ -14,7 +14,11 @@ import type {
   FileNavigationInput,
   NoticeInput,
 } from "@fungi.computer/agar";
-import type { AppOpenInput, AppRoleChoice } from "@fungi.computer/agar/apps";
+import type {
+  AppOpenAsker,
+  AttributedAppOpen,
+  AppRoleChoice,
+} from "@fungi.computer/agar/apps";
 import type { AppDeclaredCommand } from "@fungi.computer/puffball/app";
 import type { AppWindowMount } from "./app-windows.js";
 import type { WindowEvents } from "@fungi.computer/nacre/window-manager";
@@ -30,8 +34,11 @@ export type TourtoisAppMountEvents = Pick<WindowEvents, "onDeliveryPending"> &
       selection: AgentSessionSelection | null,
     ) => Promise<void>;
     /** A presentation-neutral file handoff to another App. */
-    onNavigation?: (input: FileNavigationInput) => Promise<void>;
-    onAppOpen?: (input: AppOpenInput) => Promise<void>;
+    onNavigation?: (
+      input: FileNavigationInput,
+      askedBy?: AppOpenAsker,
+    ) => Promise<void>;
+    onAppOpen?: (input: AttributedAppOpen) => Promise<void>;
     /** Which App the Team's role routing would open for one role. */
     onAppRole?: (role: string) => Promise<AppRoleChoice>;
     onSelectionChanged?: () => Promise<boolean>;

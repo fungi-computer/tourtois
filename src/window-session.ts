@@ -1,15 +1,8 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useLayoutEffect,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
-import type { AppOpenPresentation } from "@fungi.computer/agar/apps";
 import type { InstallingApp } from "@fungi.computer/nacre/workbench-directory";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { AppDirectoryApp } from "./app-launch.js";
@@ -38,10 +31,9 @@ const sessionBase = {
   active: z.string().nullable(),
   /** Open windows in tiling order, minimized ones included. */
   windows: z.array(savedWindowSchema).max(16),
+  /** The surfaces stacked over the other tiles, front last. */
+  stacking: z.array(z.string().min(1)).max(16).default([]),
 };
-
-/** Who wants a window: only the person's own ask brings it in front. */
-type AskedBy = "person" | NonNullable<AppOpenPresentation["origin"]>;
 
 /** What is stored and written: the member's open windows. */
 export const windowSessionSchema = z.object(sessionBase);
@@ -53,6 +45,8 @@ export type WindowPlacement = z.infer<typeof frameSchema>;
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
   activeWindowId: string | null;
+  /** Window ids stacked over the other tiles, front last. */
+  stacking: readonly string[];
   windows: readonly Readonly<{
     windowId: string;
     surfaceId: string;
@@ -95,6 +89,14 @@ export function windowSessionFrom(
         ? active.surfaceId
         : null,
     windows: windows.slice(0, 16),
+    stacking: snapshot.stacking
+      .flatMap((windowId) => {
+        const stacked = snapshot.windows.find(
+          (item) => item.windowId === windowId,
+        );
+        return stacked ? [stacked.surfaceId] : [];
+      })
+      .slice(-16),
   });
 }
 
@@ -124,6 +126,11 @@ export function sessionWhileRestoring(
     tiled: current.tiled,
     active: current.active ?? stored.active,
     windows: merged.slice(0, 16),
+    // What the person stacked since stands over what is not back yet.
+    stacking: [
+      ...stored.stacking.filter((id) => !current.stacking.includes(id)),
+      ...current.stacking,
+    ].slice(-16),
   });
 }
 
@@ -141,6 +148,7 @@ function withoutClosed(
             ? null
             : stored.active,
         windows: stored.windows.filter((item) => !closed.has(item.surfaceId)),
+        stacking: stored.stacking.filter((id) => !closed.has(id)),
       };
 }
 
@@ -341,6 +349,7 @@ export function withGroveWindow(
               minimized: false,
             },
           ],
+          stacking: [],
         };
   const { session, retiredChat } = loaded;
   if (
@@ -535,6 +544,14 @@ function mergeWindowSession(
   );
   const active =
     base?.active === current.active ? remote.active : current.active;
+  // This tab's stacking wins when it changed; windows only the other tab has
+  // stay beneath it.
+  const stacking = same(base?.stacking, current.stacking)
+    ? remote.stacking
+    : [
+        ...remote.stacking.filter((id) => !incoming.has(id)),
+        ...current.stacking,
+      ];
   const parsed = windowSessionSchema.safeParse({
     tiled: base?.tiled === current.tiled ? remote.tiled : current.tiled,
     active:
@@ -542,6 +559,7 @@ function mergeWindowSession(
         ? active
         : null,
     windows,
+    stacking: stacking.filter((id) => merged.has(id)).slice(-16),
   });
   if (!parsed.success)
     throw new WindowSessionError(
@@ -709,7 +727,12 @@ export function createWindowSessionStore(storage: AppStorage) {
             );
           // A real reset removed the remote windows; only this tab's new edits
           // may add them back. Initial absent/malformed data is still replaceable.
-          canonical ??= { tiled: true, active: null, windows: [] };
+          canonical ??= {
+            tiled: true,
+            active: null,
+            windows: [],
+            stacking: [],
+          };
         }
       };
       // A refused save remains visible to its caller and never poisons the queue.
@@ -753,6 +776,7 @@ export type RestorableApp = Readonly<{
 const arrangementOf = (session: WindowSession): string =>
   JSON.stringify([
     session.tiled,
+    session.stacking,
     session.windows.map((item) => [
       item.surfaceId,
       item.floats,
@@ -789,6 +813,8 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     installing?: readonly InstallingApp[] | undefined;
     /** The workspace, so Grove can open beside the icons on a first launch. */
     bounds: Readonly<{ width: number; height: number }>;
+    /** Give the layout the kept stacking before the windows' panes exist. */
+    restoreStacking: (windowIds: readonly string[]) => void;
     interacting: boolean;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
     phone: boolean;
@@ -829,6 +855,8 @@ export function useWindowSession<App extends RestorableApp>(
   awaitingSetupRef.current = awaitingSetup;
   const groveRequested = useRef(false);
   const preferredTiled = useRef(true);
+  // A phone stacks nothing: it keeps the desktop's order as it was.
+  const preferredStacking = useRef<readonly string[]>([]);
   // Which windows float over the tiles: seeded from the stored session, then
   // whatever the person chooses.
   const floatSeeds = useRef(new Map<string, boolean>());
@@ -908,6 +936,8 @@ export function useWindowSession<App extends RestorableApp>(
           seeds.current.set(launch.windowId, frame);
           floatSeeds.current.set(launch.windowId, floats);
         }
+        preferredStacking.current = stored.stacking.map(windowIdFor);
+        current.restoreStacking(preferredStacking.current);
         const { focus, settled } = restoreWindows(
           launches,
           stored.active,
@@ -1072,25 +1102,6 @@ export function useWindowSession<App extends RestorableApp>(
     manager,
     bounds,
   ]);
-  // The Apps the person asked for since a floating window last came forward.
-  // Each lies in front of the floating windows until one is picked again, so a
-  // click in any other tile leaves that tile under them.
-  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set<string>());
-  const ask = useCallback((windowId: string, by: AskedBy) => {
-    // What an Agent opens takes its tile, under the floating windows.
-    if (by === "agent") return;
-    setAsked((current) => new Set(current).add(windowId));
-  }, []);
-  const floatsOf = (windowId: string): boolean =>
-    chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false;
-  // A floating window comes forward when it is picked, and when the person
-  // floats the window in use.
-  const { activeWindowId } = snapshot;
-  const floatInUse =
-    activeWindowId !== null && floatsOf(activeWindowId) ? activeWindowId : null;
-  useLayoutEffect(() => {
-    if (floatInUse !== null) setAsked(new Set<string>());
-  }, [floatInUse]);
   // Where each window floats: restored positions, then whatever panes report.
   const [reported, setReported] = useState<
     ReadonlyMap<string, WindowPlacement>
@@ -1118,8 +1129,10 @@ export function useWindowSession<App extends RestorableApp>(
     openHere.current.add(id);
     closedHere.current.delete(id);
   }
+  if (!phone && restored) preferredStacking.current = snapshot.stacking;
   const session = windowSessionFrom({
     ...snapshot,
+    stacking: phone ? preferredStacking.current : snapshot.stacking,
     frames: new Map([...seeds.current, ...reported]),
     floats: new Map([...floatSeeds.current, ...chosenFloats]),
     tiled: phone ? preferredTiled.current : snapshot.tiled,
@@ -1231,9 +1244,8 @@ export function useWindowSession<App extends RestorableApp>(
     /** What a first launch still waiting for Grove's window says, or null. */
     firstChatWait,
     placeFloating,
-    floatsOf,
-    ask,
-    askedFor: (windowId: string): boolean => asked.has(windowId),
+    floatsOf: (windowId: string): boolean =>
+      chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
     setWindowFloats,
     reportFrame,
     seedFrame: (windowId: string): WindowPlacement | undefined =>

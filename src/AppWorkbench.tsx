@@ -2,6 +2,7 @@ import { AppForkMenu } from "./AppForkMenu.js";
 import { useAppForkControls } from "./useAppForkControls.js";
 import {
   askForWindow,
+  inUseInFront,
   personFocused,
   pressable,
   returnKeyboard,
@@ -13,7 +14,9 @@ import { desktopSettingsHandler } from "./desktop/consent.js";
 import { AppError, type FileNavigationInput } from "@fungi.computer/agar";
 import type {
   AppOpenInput,
+  AppOpenAsker,
   AppOpenPresentation,
+  AttributedAppOpen,
 } from "@fungi.computer/agar/apps";
 import { type AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
@@ -123,6 +126,10 @@ const appDirectoryFailureTitles = {
   replace: "App could not be replaced",
   reconfigure: "App permissions could not be updated",
 };
+
+/** An open as any host sends it: one built before `askedBy` leaves it out. */
+type ReceivedAppOpen = AppOpenPresentation &
+  Partial<Pick<AttributedAppOpen, "askedBy">>;
 
 type AppDirectoryReconciliationFailure = {
   action: AppWindowReconciliationAction | null;
@@ -365,8 +372,8 @@ export function AppWorkbench({
   const appSurfaceHost = useAppSurfaceHost();
   const selectionRefreshes = useRef(new Map<string, number>());
   const shellEvents: WindowEvents = {
-    onNavigation: (input, callerWindowId) =>
-      openNavigation(input, callerWindowId),
+    onNavigation: (input, callerWindowId, askedBy) =>
+      openNavigation(input, callerWindowId, askedBy),
     onAppOpen: (input) => openApp(input),
     onAppRole: (role) => {
       const chosen = appForRole(
@@ -566,21 +573,20 @@ export function AppWorkbench({
   );
   /** The person asked for this App: it comes in front and takes the keyboard. */
   const focusAsked = (windowId: string) => {
-    windowSession.ask(windowId, "person");
+    layout.raise(windowId);
     focusWindow(windowId);
   };
   /** An App's frame took the keyboard: raise it, unless it did so by itself. */
   const onFrameFocus = (windowId: string) => {
     const request = focusRequest.current;
+    const { windows } = appWindows.read();
     const asked = personFocused(windowId, request, {
       activated: navigator.userActivation.isActive,
       now: performance.now(),
       reachable: pressable(paneLayerRef.current, windowId),
-      inFront: activeId === windowId,
+      inFront: inUseInFront(windowId, layout.stacking, windows, activeId),
     });
-    const wanted = appWindows
-      .read()
-      .windows.find((item) => item.windowId === request?.windowId);
+    const wanted = windows.find((item) => item.windowId === request?.windowId);
     // Raise only: the App already holds the keyboard inside its frame.
     if (asked || wanted === undefined || wanted.status === "minimized")
       focus(windowId);
@@ -819,9 +825,10 @@ export function AppWorkbench({
   const openNavigation = async (
     input: FileNavigationInput,
     callerWindowId: string,
+    askedBy: AppOpenAsker | undefined,
   ): Promise<void> => {
     try {
-      await deliverFile(input);
+      await deliverFile(input, askedBy);
     } catch (cause) {
       const editor = findFileNavigationApp(listedApps ?? [], directoryRoles);
       const failed = appWindows
@@ -848,7 +855,8 @@ export function AppWorkbench({
     // Still failed: the card stays, and its next Reopen tries the file again.
     if (pending?.editorWindowId !== windowId || window?.error !== undefined)
       return;
-    void openNavigation(pending.input, pending.callerWindowId).catch(
+    // Reopen is the person's own press, whoever asked for the file first.
+    void openNavigation(pending.input, pending.callerWindowId, "person").catch(
       (cause: unknown) => {
         console.error("The file was not opened again", cause);
         setAppStatus(failureMessage("The file could not be opened", cause));
@@ -856,7 +864,14 @@ export function AppWorkbench({
     );
   };
 
-  const deliverFile = async (input: FileNavigationInput): Promise<void> => {
+  const deliverFile = async (
+    input: FileNavigationInput,
+    askedBy: AppOpenAsker | undefined,
+  ): Promise<void> => {
+    // The editor takes the keyboard either way; only the person's own file
+    // comes in front of the floating windows.
+    // A host built before `askedBy` says nothing for a person's own file.
+    const showEditor = askedBy === "agent" ? focusWindow : focusAsked;
     if (!appSurfaceHost)
       throw new Error("Open an editor App before opening this file.");
     const launch = await resolveFileEditorWindow({
@@ -868,7 +883,7 @@ export function AppWorkbench({
       computers,
       computersUnread,
       origin: window.location.origin,
-      focusWindow: focusAsked,
+      focusWindow: showEditor,
       onPermissionNeeded: (app) => {
         setSettingsLocation({
           category: "apps",
@@ -890,7 +905,7 @@ export function AppWorkbench({
         .windows.find((window) => window.windowId === launch.windowId);
       if (mounted?.launch.href !== nextLaunch.href)
         throw new Error("The editor could not use the source Computer.");
-      focusAsked(launch.windowId);
+      showEditor(launch.windowId);
       appSurfaceHost.focus?.(launch.surfaceId);
 
       const openFile = findOpenFileCommand(
@@ -972,7 +987,7 @@ export function AppWorkbench({
 
   const presentApp = async (
     apps: readonly AppDirectoryApp[],
-    input: AppOpenPresentation,
+    input: ReceivedAppOpen,
   ) => {
     const requested = launchForRoleIntent(
       apps,
@@ -984,7 +999,10 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.some((item) => item.windowId === requested.windowId);
-    windowSession.ask(requested.windowId, input.origin ?? "person");
+    // Anything but the person's own open takes its tile where it is.
+    // A host built before `askedBy` marks only an Agent's open, in `origin`.
+    if ((input.askedBy ?? input.origin ?? "person") === "person")
+      layout.raise(requested.windowId);
     await openInFront(
       requestedWindows,
       requested,
@@ -996,7 +1014,7 @@ export function AppWorkbench({
     focusWindow(requested.windowId);
   };
   // A link or an App can ask for an App that is still being installed.
-  const wishForApp = useAppWish<AppOpenPresentation>({
+  const wishForApp = useAppWish<ReceivedAppOpen>({
     settingUp,
     nextDirectory,
     keyOf: (input) =>
@@ -1007,7 +1025,7 @@ export function AppWorkbench({
       return app && launchFor(app) ? presentApp(directory, input) : null;
     },
   });
-  const openApp = async (input: AppOpenPresentation) => {
+  const openApp = async (input: ReceivedAppOpen) => {
     const current = await appsQuery.refetch({ throwOnError: true });
     const apps = current.data?.apps ?? [];
     if (
@@ -1024,7 +1042,8 @@ export function AppWorkbench({
     host: appSurfaceHost,
     ready: appsQuery.isSuccess,
     takeAppOpenRequest,
-    onOpen: openApp,
+    // The page address and the host's handoff are the person's own.
+    onOpen: (input) => openApp({ ...input, askedBy: "person" }),
     setError: setAppStatus,
   });
   useEffect(() => {
@@ -1051,7 +1070,7 @@ export function AppWorkbench({
   const { forkOf } = useAppForkControls({
     port: platform.appForks,
     directory,
-    open: (input) => openApp(input),
+    open: (input) => openApp({ ...input, askedBy: "person" }),
     close: () => {
       setAppDialOpen(false);
     },
@@ -1065,6 +1084,7 @@ export function AppWorkbench({
     snapshot: {
       tiled: mode === "tiled",
       activeWindowId: activeId,
+      stacking: layout.stacking,
       windows: appProjection.windows.map((item) => ({
         windowId: item.windowId,
         surfaceId: item.launch.surfaceId,
@@ -1074,6 +1094,7 @@ export function AppWorkbench({
     inboxSurfaceId: inboxSurfaceOf(appsQuery.data),
     installing: installingApps(appsQuery.data),
     bounds: layout.bounds,
+    restoreStacking: layout.restoreStacking,
     interacting: layout.interacting,
     phone,
     onTiledChange: onLayoutChange,
@@ -1139,7 +1160,7 @@ export function AppWorkbench({
   openSettingsApp.current = openSettings;
   /** An App that is already open comes forward instead of opening twice. */
   const bringForward = (windowId: string) => {
-    windowSession.ask(windowId, "person");
+    layout.raise(windowId);
     void requestedWindows
       .restore(windowId)
       .then(() => {
@@ -1165,7 +1186,7 @@ export function AppWorkbench({
       return;
     }
     setAppStatus(null);
-    windowSession.ask(windowId, "person");
+    layout.raise(windowId);
     performance.mark("fungi.app-open.tourtois-launch-start");
     const existing = appWindows
       .read()
@@ -1503,12 +1524,17 @@ export function AppWorkbench({
             unavailable={appsQuery.isError}
             directoryError={appsQuery.error}
             onOpen={(input) => {
-              void openApp(input).catch((cause: unknown) => {
-                console.error("Gill destination could not be opened", cause);
-                setAppStatus(
-                  failureMessage("The widget’s App could not be opened", cause),
-                );
-              });
+              void openApp({ ...input, askedBy: "person" }).catch(
+                (cause: unknown) => {
+                  console.error("Gill destination could not be opened", cause);
+                  setAppStatus(
+                    failureMessage(
+                      "The widget’s App could not be opened",
+                      cause,
+                    ),
+                  );
+                },
+              );
             }}
             computersForGill={(surfaceId) => {
               const app = windowApps.find((app) => app.surfaceId === surfaceId);
@@ -1548,7 +1574,6 @@ export function AppWorkbench({
                 seedFrame={windowSession.seedFrame(projection.windowId)}
                 onFrame={windowSession.reportFrame}
                 floats={windowSession.floatsOf(projection.windowId)}
-                askedFor={windowSession.askedFor(projection.windowId)}
                 onFloats={windowSession.setWindowFloats}
                 focusWindow={focusWindow}
                 onFrameFocus={onFrameFocus}

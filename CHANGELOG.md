@@ -1,5 +1,26 @@
 # @fungi.computer/tourtois
 
+## 0.52.3
+
+### Patch Changes
+
+- Changes since 0.52.2:
+
+  - fix(tourtois): raise only for the window in use and hear an older host
+  - fix(tourtois): judge which window is in front by the stack
+  - fix(nacre): keep older shells opening Apps under the new host
+  - fix(maosaico): keep a window stacking order apart from focus
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.54.1
+  - @fungi.computer/maosaico@0.3.8
+  - @fungi.computer/nacre@0.21.3
+  - @fungi.computer/parakeet@0.30.5
+  - @fungi.computer/session-wire@0.1.4
+  - @fungi.computer/caps@0.28.0
+
 ## 0.52.2
 
 ### Patch Changes

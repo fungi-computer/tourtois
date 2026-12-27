@@ -1,3 +1,4 @@
+import type { AppOpenAsker } from "@fungi.computer/agar/apps";
 import { describesAppError } from "@fungi.computer/agar/failure";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
@@ -17,6 +18,7 @@ export type WindowEvents = Required<
   onNavigation: (
     input: Parameters<NonNullable<TourtoisAppMountEvents["onNavigation"]>>[0],
     callerWindowId: string,
+    askedBy: AppOpenAsker | undefined,
   ) => Promise<void>;
   onSelectionChanged: (launch: AppLaunchDescriptor) => Promise<boolean>;
   /** An App window created a Computer: offer it to the window and open it there. */
@@ -67,8 +69,8 @@ function mountWithShellEvents(
         host.reportAgentSessionSelection(teamId, launch.windowId, selection),
       ).then(() => undefined);
     },
-    onNavigation: (input) =>
-      latest.current.onNavigation(input, launch.windowId),
+    onNavigation: (input, askedBy) =>
+      latest.current.onNavigation(input, launch.windowId, askedBy),
     onAppOpen: (input) => latest.current.onAppOpen(input),
     onAppRole: (role) => latest.current.onAppRole(role),
     onSelectionChanged: () => latest.current.onSelectionChanged(launch),
