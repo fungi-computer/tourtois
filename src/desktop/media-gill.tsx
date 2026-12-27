@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Film, Image as ImageIcon, Music, Play } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Film, Image as ImageIcon, ImageOff, Music, Play } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { failureCause } from "@fungi.computer/agar/errors";
 import type { GillResponse } from "@fungi.computer/gills";
 import { playLength } from "@fungi.computer/gills/presentation";
 import type { TeamWorkbenchHostHandle } from "@fungi.computer/nacre/workbench";
@@ -54,19 +55,30 @@ export type GillPictureSource = Readonly<{
 }>;
 
 /** The square face of an image or video row: an image's small picture, else its
- * glyph. A video is never downloaded to draw a tile. */
+ * glyph. A picture that could not be read keeps a picture-off glyph that names
+ * the cause. A video is never downloaded to draw a tile. */
 function Picture({
   media,
   source,
   report,
+  rowId,
+  note,
+  reasonId,
 }: {
   media: Media;
   source: GillPictureSource;
   report: (cause: unknown) => void;
+  rowId: string;
+  /** Tells the widget why this row's picture is missing, or that it is not. */
+  note: (rowId: string, why: string | null) => void;
+  /** The id of the reason, when there is one, so the tile can be described. */
+  reasonId: string;
 }) {
   const { element, seen } = useSeen();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  const reason = why === null ? null : `Couldn't read this picture: ${why}.`;
   const video = media.format === "fungi:video";
   const { path } = media;
   const { surfaceId, computerId, read } = source;
@@ -94,19 +106,28 @@ function Picture({
       setUrl(made);
     }).catch((cause: unknown) => {
       if (dropped()) return;
-      // A picture is decoration: the glyph stands in, with no notice.
+      // A picture is decoration: the widget says why, with no notice.
+      const stated = failureCause(cause);
       setFailed(true);
+      setWhy(stated);
+      note(rowId, stated);
       report(cause);
     });
     return () => {
       abort.abort();
       if (made !== undefined) URL.revokeObjectURL(made);
       setUrl(null);
+      setWhy(null);
+      note(rowId, null);
     };
-  }, [seen, readable, read, surfaceId, computerId, path, report]);
+  }, [seen, readable, read, surfaceId, computerId, path, report, rowId, note]);
   const Glyph = video ? Film : ImageIcon;
   return (
-    <span ref={element} className="tourtois-media-face">
+    <span
+      ref={element}
+      className="tourtois-media-face"
+      title={reason ?? undefined}
+    >
       {url !== null && !failed ? (
         <img
           src={url}
@@ -118,6 +139,8 @@ function Picture({
         />
       ) : readable && !failed ? (
         <Skeleton className="tourtois-skeleton-fill" />
+      ) : reason !== null ? (
+        <ImageOff id={reasonId} role="img" aria-label={reason} />
       ) : (
         <Glyph aria-hidden="true" />
       )}
@@ -142,6 +165,7 @@ export function MediaGill({
   source: GillPictureSource;
   onOpen: (target: NonNullable<GillResponse["rows"][number]["open"]>) => void;
 }) {
+  const reasons = useId();
   // One line in the log for the widget, however many of its tiles fail.
   const reported = useRef(false);
   const { surfaceId } = source;
@@ -153,7 +177,23 @@ export function MediaGill({
     },
     [surfaceId],
   );
-  return (
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const note = useCallback((rowId: string, why: string | null) => {
+    setFailures((current) => {
+      if ((current.get(rowId) ?? null) === why) return current;
+      const next = new Map(current);
+      if (why === null) next.delete(rowId);
+      else next.set(rowId, why);
+      return next;
+    });
+  }, []);
+  // The widget says each cause once, however many pictures share it.
+  const causes = new Map<string, number>();
+  for (const why of failures.values())
+    causes.set(why, (causes.get(why) ?? 0) + 1);
+  const grid = (
     <ul className="tourtois-media-grid" aria-label={label}>
       {rows.map((row) => {
         const open = () => {
@@ -197,11 +237,19 @@ export function MediaGill({
               type="button"
               className="tourtois-media-tile"
               aria-label={`Open: ${row.title}`}
+              aria-describedby={`${reasons}-${row.id}`}
               title={row.title}
               disabled={!row.open}
               onClick={open}
             >
-              <Picture media={row.media} source={source} report={report} />
+              <Picture
+                media={row.media}
+                source={source}
+                report={report}
+                rowId={row.id}
+                note={note}
+                reasonId={`${reasons}-${row.id}`}
+              />
               <span className="tourtois-media-title">{row.title}</span>
               <span className="tourtois-media-detail">
                 {[row.detail, row.status?.label].filter(Boolean).join(" · ")}
@@ -211,5 +259,15 @@ export function MediaGill({
         );
       })}
     </ul>
+  );
+  return (
+    <>
+      {[...causes].map(([why, count]) => (
+        <p key={why} className="tourtois-media-failure">
+          {`Couldn't read ${String(count)} ${count === 1 ? "picture" : "pictures"}: ${why}.`}
+        </p>
+      ))}
+      {grid}
+    </>
   );
 }

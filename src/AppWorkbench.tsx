@@ -4,6 +4,7 @@ import {
   personFocused,
   pressable,
   returnKeyboard,
+  watchTabIntoFrame,
   type WindowRequest,
 } from "./frame-focus.js";
 import type { DesktopMethods } from "./desktop-api.js";
@@ -536,7 +537,7 @@ export function AppWorkbench({
   );
   // The stored-window restore yields to the latest request in this page.
   const focusRequest = useRef<WindowRequest | null>(null);
-  const focusWindow = useCallback(
+  const askFor = useCallback(
     (id: string) => {
       focusRequest.current = askForWindow(
         id,
@@ -544,6 +545,12 @@ export function AppWorkbench({
         focusRequest.current,
         performance.now(),
       );
+    },
+    [appWindows],
+  );
+  const focusWindow = useCallback(
+    (id: string) => {
+      askFor(id);
       focus(id);
       requestAnimationFrame(() => {
         // An open Apps panel owns focus even before its search takes focus
@@ -567,8 +574,72 @@ export function AppWorkbench({
           pane.focus({ preventScroll: true });
       });
     },
-    [appDialContainer, appWindows, focus, paneLayerRef],
+    [appDialContainer, askFor, focus, paneLayerRef],
   );
+  // Tabbing into an App asks for its window; the keyboard is already there.
+  const latestFocus = useRef(focus);
+  useLayoutEffect(() => {
+    latestFocus.current = focus;
+  });
+  useEffect(
+    () =>
+      watchTabIntoFrame(
+        () => paneLayerRef.current,
+        (id) => {
+          askFor(id);
+          latestFocus.current(id);
+        },
+      ),
+    [askFor, paneLayerRef],
+  );
+  /** The keyboard goes to the desktop's Apps button, with no window to take it. */
+  const focusDesktop = useCallback(() => {
+    requestAnimationFrame(() => {
+      paneLayerRef.current
+        ?.closest(".tourtois-workbench-layout")
+        ?.querySelector<HTMLButtonElement>(".caps-app-bar-launcher-button")
+        ?.focus();
+    });
+  }, [paneLayerRef]);
+  /**
+   * A window asked for earlier has answered. It takes the keyboard only if the
+   * person has not asked for, clicked or pressed in another one meanwhile.
+   */
+  const handOver = (windowId: string) => {
+    if (
+      focusRequest.current?.windowId === windowId &&
+      latestLayout.current.activeId === windowId
+    )
+      focusWindow(windowId);
+  };
+  /**
+   * A new window failed to open. The keyboard returns to the window the person
+   * was in, or the next one still shown, unless they have since gone to another.
+   */
+  const handBack = (failedId: string, previousId: string | null) => {
+    if (focusRequest.current?.windowId !== failedId) return;
+    const { activeId: current, stacking } = latestLayout.current;
+    if (current !== failedId && current !== previousId) return;
+    const shown = appWindows
+      .read()
+      .windows.filter(
+        (item) => item.windowId !== failedId && item.status !== "minimized",
+      )
+      .map((item) => item.windowId);
+    const next =
+      previousId !== null && shown.includes(previousId)
+        ? previousId
+        : ([...stacking].reverse().find((id) => shown.includes(id)) ??
+          shown.at(-1));
+    if (next !== undefined) {
+      focusWindow(next);
+      return;
+    }
+    // The failed window is asked for no longer, so no pending frame of it
+    // takes the keyboard from the desktop.
+    focusRequest.current = null;
+    focusDesktop();
+  };
   /** The person asked for this App: it comes in front and takes the keyboard. */
   const focusAsked = (windowId: string) => {
     layout.raise(windowId);
@@ -601,14 +672,8 @@ export function AppWorkbench({
     if (hiddenWindowId === null || activeId === hiddenWindowId) return;
     setHiddenWindowId(null);
     if (activeId !== null) focusWindow(activeId);
-    else
-      requestAnimationFrame(() => {
-        paneLayerRef.current
-          ?.closest(".tourtois-workbench-layout")
-          ?.querySelector<HTMLButtonElement>(".caps-app-bar-launcher-button")
-          ?.focus();
-      });
-  }, [activeId, hiddenWindowId, focusWindow, paneLayerRef]);
+    else focusDesktop();
+  }, [activeId, hiddenWindowId, focusWindow, focusDesktop]);
   const activeWindow = appProjection.windows.find(
     (item) => item.windowId === activeId && item.status !== "minimized",
   );
@@ -1125,9 +1190,8 @@ export function AppWorkbench({
         await appWindows.reconfigure(windowId, request);
       } else {
         await requestedWindows.open(request);
-        // Only now is there a window to put the keyboard in, unless the
-        // person asked for another one meanwhile.
-        if (focusRequest.current?.windowId === windowId) focusWindow(windowId);
+        // Only now is there a window to put the keyboard in.
+        handOver(windowId);
       }
     } catch (cause) {
       // An open window says itself what went wrong, and offers to try again.
@@ -1150,11 +1214,13 @@ export function AppWorkbench({
   openSettingsApp.current = openSettings;
   /** An App that is already open comes forward instead of opening twice. */
   const bringForward = (windowId: string) => {
-    layout.raise(windowId);
-    void requestedWindows
-      .restore(windowId)
+    // Restoring shows the window before its App answers. The pick is asked for
+    // now, so no slower App takes the front from it meanwhile.
+    const restoring = requestedWindows.restore(windowId);
+    focusAsked(windowId);
+    void restoring
       .then(() => {
-        focusWindow(windowId);
+        handOver(windowId);
       })
       .catch((cause: unknown) => {
         console.error("App workbench operation failed", cause);
@@ -1181,6 +1247,7 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.find((item) => item.windowId === windowId);
+    const previousId = latestLayout.current.activeId;
     const opening = existing
       ? openInFront(requestedWindows, launch, launch.title, focusWindow).then(
           () =>
@@ -1189,14 +1256,17 @@ export function AppWorkbench({
               : reopenAppWindow(appWindows, launch),
         )
       : requestedWindows.open(launch);
+    // An open window was asked for above; a new one is asked for here, while
+    // its App is still loading.
+    if (!existing) focusWindow(windowId);
     void opening
       .then(() => {
         performance.mark("fungi.app-open.tourtois-launch-ready");
-        focusWindow(windowId);
+        handOver(windowId);
       })
       .catch((cause: unknown) => {
         console.error("App workbench operation failed", cause);
-
+        if (!existing) handBack(windowId, previousId);
         setAppStatus(
           failureMessage(
             `${installation.displayName ?? "App"} could not be opened`,

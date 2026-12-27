@@ -2,6 +2,13 @@ import type { FocusRequest } from "./window-session.js";
 
 /** How long a click or key still counts as the person acting, as browsers do. */
 const activationMs = 5_000;
+/**
+ * How long after the Tab key comes up a frame may still take the keyboard. The
+ * handover to another process takes milliseconds, and longer beside a busy
+ * App; a longer wait would believe an App that focuses itself after a Tab that
+ * led nowhere.
+ */
+const tabLandMs = 1_000;
 
 /** The window a person last asked for, and the Apps still loading just then. */
 export type WindowRequest = NonNullable<FocusRequest> &
@@ -109,4 +116,67 @@ export function pressable(panes: HTMLElement | null, windowId: string) {
 export function returnKeyboard(panes: HTMLElement | null, windowId: string) {
   const pane = paneOf(panes, windowId);
   (pane?.querySelector("iframe") ?? pane)?.focus({ preventScroll: true });
+}
+
+/**
+ * Report the window whose App a person Tabs into, forwards or back. That is
+ * their own choice of window, so it needs none of the proof above, and it must
+ * be heard here: the App's own report cannot say who moved the keyboard.
+ *
+ * A Tab into a frame shows as a key press in this document followed, before
+ * anything else here takes the keyboard, by this window losing it to the frame.
+ * Chromium fires no focus event on the frame element itself. The key press is
+ * forgotten as soon as focus lands, when the key comes up with the keyboard
+ * still on a control here, or `tabLandMs` after it comes up with nothing having
+ * landed, so an App that focuses itself later is never taken for the person.
+ */
+export function watchTabIntoFrame(
+  panes: () => HTMLElement | null,
+  onEnter: (windowId: string) => void,
+) {
+  let tabbing = false;
+  let expiry: number | undefined;
+  const land = (target: EventTarget | null) => {
+    if (!tabbing) return;
+    tabbing = false;
+    if (!(target instanceof HTMLIFrameElement)) return;
+    const pane = target.closest<HTMLElement>("[data-window-id]");
+    const windowId = pane?.dataset.windowId;
+    if (windowId !== undefined && panes()?.contains(pane) === true)
+      onEnter(windowId);
+  };
+  const key = (event: KeyboardEvent) => {
+    window.clearTimeout(expiry);
+    tabbing =
+      event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey;
+  };
+  // A frame in another process takes the keyboard late: the key may come up
+  // here first, with the keyboard off its control and not yet in the frame.
+  const released = () => {
+    const at = document.activeElement;
+    window.clearTimeout(expiry);
+    if (at !== document.body && !(at instanceof HTMLIFrameElement))
+      tabbing = false;
+    else
+      expiry = window.setTimeout(() => {
+        tabbing = false;
+      }, tabLandMs);
+  };
+  const focused = (event: FocusEvent) => {
+    land(event.target);
+  };
+  const left = () => {
+    land(document.activeElement);
+  };
+  document.addEventListener("keydown", key, true);
+  document.addEventListener("keyup", released, true);
+  document.addEventListener("focusin", focused, true);
+  window.addEventListener("blur", left);
+  return () => {
+    window.clearTimeout(expiry);
+    document.removeEventListener("keydown", key, true);
+    document.removeEventListener("keyup", released, true);
+    document.removeEventListener("focusin", focused, true);
+    window.removeEventListener("blur", left);
+  };
 }
