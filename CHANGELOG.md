@@ -1,5 +1,25 @@
 # @fungi.computer/tourtois
 
+## 0.54.0
+
+### Minor Changes
+
+- Changes since 0.53.1:
+
+  - feat(approvals): let an app say in plain words what its approval card asks
+  - fix(hub): open in bounded time and say which App did not update
+  - fix(hub): ask widgets again while permissions update and name what failed
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.57.0
+  - @fungi.computer/nacre@0.22.1
+  - @fungi.computer/parakeet@0.33.0
+  - @fungi.computer/session-wire@0.2.2
+
 ## 0.53.1
 
 ### Patch Changes

@@ -19,6 +19,7 @@ import { Status } from "@fungi.computer/caps/components/status";
 import { RowsSkeleton } from "./desktop-skeleton.js";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { GillFrame } from "./gill-frame.js";
 import { MediaGill } from "./media-gill.js";
 
@@ -181,7 +182,10 @@ export function RowGill({
             viewId: declaration.id,
             cause,
           });
-          if (!retired()) setError("This widget could not be refreshed.");
+          if (!retired())
+            setError(
+              failureMessage("This widget could not be refreshed", cause),
+            );
         })
         .finally(() => {
           loading = undefined;
@@ -205,7 +209,8 @@ export function RowGill({
         viewId: declaration.id,
         cause,
       });
-      if (!retired()) setError("This widget is unavailable.");
+      if (!retired())
+        setError(failureMessage("This widget is unavailable", cause));
     });
     return () => {
       closed = true;
