@@ -1,7 +1,6 @@
 import shedManifest from "../../shed/package.json";
 import printsManifest from "../../prints/package.json";
 import groveManifest from "../../grove/package.json";
-import { appForkRequestSchema } from "@fungi.computer/agar/apps/fork";
 import type { DesktopMethods } from "../src/desktop-api.js";
 import { NetworkRequestError } from "@fungi.computer/agar/errors";
 import type { AppStorage } from "@fungi.computer/agar/storage";
@@ -13,6 +12,11 @@ import {
 import workflowsManifest from "../../trellis/package.json";
 import { appBackend as groveBackend } from "../../grove/backend/methods.js";
 import { recentFilesGill } from "../../inkcap/backend/gills.js";
+import { recentOutputsGill } from "../../prints/backend/gills.js";
+import {
+  printsOutputsGills,
+  printsOutputsLayout,
+} from "./prints-outputs.fixture.js";
 import type { DesktopGillTransport } from "../src/desktop/row-gill.js";
 import { createDesktopStorageFixture } from "./desktop-storage.fixture.js";
 import {
@@ -181,6 +185,7 @@ function appDirectory(
   computerChoice = false,
   withSurface = false,
   withSettings = false,
+  withOutputs = false,
 ): AppDirectory["apps"] {
   const workflowsDeclaration = Schema.decodeUnknownSync(appDeclarationSchema)(
     workflowsManifest.fungi.app,
@@ -303,7 +308,9 @@ function appDirectory(
           ? [recentFilesGill.declaration]
           : app.appId === "canvas"
             ? [surfaceStoryGill]
-            : [],
+            : app.appId === "prints" && withOutputs
+              ? [recentOutputsGill.declaration]
+              : [],
     address: { kind: "default" as const, appId: app.appId },
     installationId: null,
     surfaceId: app.appId,
@@ -404,9 +411,11 @@ export function createDesktopFixture(
     | "settings-late"
     | "empty-desktop"
     | "layers"
-    | "hero" = "ready",
+    | "hero"
+    | "prints-outputs" = "ready",
   options: { storage?: AppStorage } = {},
 ) {
+  const printsOutputs = scenario === "prints-outputs";
   // A fresh Team has its Apps but no conversations yet.
   const surfaced = scenario === "surface" || scenario === "surface-error";
   const unreadable = scenario === "desktop-unreadable";
@@ -440,6 +449,7 @@ export function createDesktopFixture(
     scenario === "computer-choice",
     surfaced,
     withSettings,
+    printsOutputs,
   );
   const installed = () =>
     grovePending ? apps.filter((app) => app.surfaceId !== "grove") : apps;
@@ -464,7 +474,10 @@ export function createDesktopFixture(
   let recentUpdateAvailable = false;
   const gillListeners = new Set<() => Promise<void>>();
   const gills: DesktopGillTransport = {
+    readGillMedia: printsOutputs ? printsOutputsGills.readGillMedia : undefined,
     requestGill(request) {
+      if (printsOutputs && request.surfaceId === "prints")
+        return printsOutputsGills.requestGill(request);
       if (scenario === "computer-choice" && request.surfaceId === "inkcap")
         return recentFilesGill.call(
           { id: request.viewId, params: request.params },
@@ -516,7 +529,9 @@ export function createDesktopFixture(
     ? { member: { value: surfaceStoryLayout, revision: 1 } }
     : scenario === "empty-desktop"
       ? { member: { value: emptyDesktopLayout, revision: 1 } }
-      : {};
+      : printsOutputs
+        ? { member: { value: printsOutputsLayout, revision: 1 } }
+        : {};
   const storage =
     options.storage ??
     createDesktopStorageFixture(
@@ -567,6 +582,7 @@ export function createDesktopFixture(
         scenario === "computer-choice",
         surfaced,
         withSettings,
+        printsOutputs,
       );
       settingsPending = scenario === "settings-late";
       grovePending = scenario === "first-launch-late";
@@ -734,25 +750,6 @@ export function createDesktopFixture(
             console.error("Fixture Gill refresh failed", cause);
           });
         return new msw.HttpResponse(null, { status: 204 });
-      }),
-      // Shed's maker keeps its source private, so the desktop offers no Fork.
-      msw.http.get("/api/teams/workbench/apps/forkable", () =>
-        msw.HttpResponse.json({ appIds: ["inkcap", "grove", "prints"] }),
-      ),
-      msw.http.post("/api/teams/workbench/apps/forks", async ({ request }) => {
-        const body: unknown = await request.json();
-        const parsed = z.object({ platformAppId: z.string() }).parse(body);
-        const input = appForkRequestSchema.parse({
-          ...parsed,
-          requestId: request.headers.get("X-Request-Id"),
-        });
-        window.dispatchEvent(
-          new CustomEvent("workbench-app-fork", { detail: input }),
-        );
-        return msw.HttpResponse.json({
-          appId: "app_inkcapcopy",
-          repository: "inkcap-copy",
-        });
       }),
       msw.http.post("/api/teams/workbench/test/settings-ready", () => {
         settingsPending = false;

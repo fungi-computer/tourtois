@@ -126,20 +126,14 @@ export type TourtoisShell = Readonly<{
   platform: PlatformControls;
   /** Host-admitted Gill requests; the App never receives another App's fetch credentials. */
   requestGill(input: WorkbenchGillRequest): Promise<GillReply>;
+  /** Row pictures; absent on a host that predates them. */
+  readGillMedia?: TeamWorkbenchHostHandle["readGillMedia"];
   watchGillChanges(
     input: WorkbenchGillRequest,
     onChanged: () => Promise<void>,
   ): Promise<WorkbenchGillWatch>;
   host: TourtoisAppSurfaceHost;
 }>;
-
-function appForksOf(
-  workbench: TeamWorkbenchHostHandle,
-): PlatformControls["appForks"] {
-  const fork = workbench.forkApp?.bind(workbench);
-  const forkable = workbench.forkableApps?.bind(workbench);
-  return fork && forkable ? { fork, forkable } : undefined;
-}
 
 /** The reserved chord id that opens the leader list. */
 const leaderChordId = commandPaletteReservedChordForUserAgent("").id;
@@ -307,7 +301,6 @@ export function createTourtoisShell(
   let watching: Promise<void> | undefined;
   const platform: PlatformControls = {
     setup: workbench.setup,
-    appForks: appForksOf(workbench),
     retryInstall: workbench.retryInstall?.bind(workbench),
     registerDesktopSettings: (handler) =>
       workbench.registerDesktopSettings(handler),
@@ -376,6 +369,7 @@ export function createTourtoisShell(
     memberAvatar: async () => parseMemberAvatar(await workbench.memberAvatar()),
     platform,
     requestGill: (input) => workbench.requestGill(input),
+    readGillMedia: workbench.readGillMedia?.bind(workbench),
     watchGillChanges: (input, onChanged) =>
       workbench.watchGillChanges(input, onChanged),
     host,

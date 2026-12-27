@@ -1,5 +1,3 @@
-import { AppForkItem, AppForkMenu } from "./AppForkMenu.js";
-import type { AppForkChoice } from "./useAppForkControls.js";
 import { cascade, type WindowPlacement } from "./window-session.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { ReactNode } from "react";
@@ -192,13 +190,10 @@ function useCompactHeader(windowWidth: number) {
 export function FocusedWindowControls({
   app,
   onOpenPermissions,
-  fork,
   projection,
 }: {
   app: AppDirectoryApp | undefined;
   onOpenPermissions: () => void;
-  /** Absent when this App cannot be forked. */
-  fork?: AppForkChoice | undefined;
   projection: AppWindowProjection;
 }) {
   const phone = usePhone();
@@ -239,7 +234,6 @@ export function FocusedWindowControls({
               <DropdownMenuItem onSelect={onOpenPermissions}>
                 App permissions
               </DropdownMenuItem>
-              {fork ? <AppForkItem {...fork} /> : null}
             </DropdownMenuContent>
           </DropdownMenu>
           <MaosaicoRank layer="toast" className="tourtois-command-message">
@@ -255,9 +249,6 @@ export function FocusedWindowControls({
             icon={<ShieldCheck />}
             onClick={onOpenPermissions}
           />
-          {fork ? (
-            <AppForkMenu name={projection.launch.title} fork={fork} />
-          ) : null}
         </>
       )}
     </div>

@@ -1404,6 +1404,93 @@
   margin-block: auto;
 }
 
+/* Rows with pictures: square tiles that fill the card, audio as short rows. */
+.tourtois-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tourtois-media-grid > li {
+  min-width: 0;
+}
+.tourtois-media-line {
+  grid-column: 1 / -1;
+  max-height: 2rem;
+}
+.tourtois-media-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tourtois-media-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background: var(--color-base-200);
+}
+.tourtois-media-face > :is(img, .skeleton) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tourtois-media-face > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-media-play {
+  position: absolute;
+  right: var(--spacing-xs);
+  bottom: var(--spacing-xs);
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  color: var(--color-base-content);
+  background: var(--color-base-100);
+}
+.tourtois-media-play > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.tourtois-media-title,
+.tourtois-media-detail {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+/* A prompt's first words need two lines under a small tile. */
+.tourtois-media-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.tourtois-media-detail {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--stipe-fg-muted);
+}
+.tourtois-media-line span {
+  font-size: var(--text-xs);
+}
+
 /* A surface Gill's App fills its card and draws its own header and scrolling. */
 .tourtois-surface-card {
   height: 100%;

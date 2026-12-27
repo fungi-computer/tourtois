@@ -1,5 +1,3 @@
-import { AppForkMenu } from "./AppForkMenu.js";
-import { useAppForkControls } from "./useAppForkControls.js";
 import {
   askForWindow,
   inUseInFront,
@@ -1067,14 +1065,6 @@ export function AppWorkbench({
   }, [appWindows, listedApps, initialComputerId, computers]);
 
   const directory = useMemo(() => listedApps ?? [], [listedApps]);
-  const { forkOf } = useAppForkControls({
-    port: platform.appForks,
-    directory,
-    open: (input) => openApp({ ...input, askedBy: "person" }),
-    close: () => {
-      setAppDialOpen(false);
-    },
-  });
   const windowSession = useWindowSession({
     setup: platform.setup,
     storage: desktopStorage,
@@ -1281,13 +1271,7 @@ export function AppWorkbench({
         },
       };
     });
-  const forkableLaunchers = launchableItems.map((item) => {
-    const fork = forkOf(item.id.replace(/^app:/u, ""));
-    return fork
-      ? { ...item, actions: <AppForkMenu name={item.label} fork={fork} /> }
-      : item;
-  });
-  const appLaunchers = [...forkableLaunchers];
+  const appLaunchers = [...launchableItems];
   appLaunchers.push(
     ...ownLaunchers(settingsLaunchers, launchableItems).map((launcher) => {
       const item = {
@@ -1433,7 +1417,6 @@ export function AppWorkbench({
               app={directory.find(
                 (app) => app.surfaceId === activeWindow.launch.surfaceId,
               )}
-              fork={forkOf(activeWindow.launch.surfaceId)}
               onOpenPermissions={() => {
                 openAppPermissions(activeWindow.launch.surfaceId);
               }}
@@ -1471,7 +1454,7 @@ export function AppWorkbench({
             editor={desktopEditor}
             onEditorChange={setDesktopEditor}
             onOwner={receiveDesktopOwner}
-            launcherItems={forkableLaunchers}
+            launcherItems={launchableItems}
             onAllApps={() => {
               setAppDialOpen(true);
             }}

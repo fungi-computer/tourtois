@@ -363,6 +363,11 @@ const chrome = createDesktopFixture();
 export const TouchChrome: Story = () => <Desktop fixture={chrome} />;
 TouchChrome.msw = chrome.handlers;
 
+// Prints' recent outputs: real projection, drawn pictures and clips.
+const printsOutputs = createDesktopFixture("prints-outputs");
+export const PrintsOutputs: Story = () => <Desktop fixture={printsOutputs} />;
+PrintsOutputs.msw = printsOutputs.handlers;
+
 // A neutral App draws its own surface Gill in a tile through the window mount.
 const surfaceGill = createDesktopFixture("surface");
 export const SurfaceGill: Story = () => <Desktop fixture={surfaceGill} />;
