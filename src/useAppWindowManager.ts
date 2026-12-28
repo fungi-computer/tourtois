@@ -106,15 +106,14 @@ export function useAppTileMount(
   teamId: string,
   events: WindowEvents,
 ) {
-  // A tile is not a window: it neither raises one nor replaces one when the
-  // App's selection changes. The shell's command focus follows the frame itself.
+  // A tile is not a window and raises none. The shell's command focus follows the
+  // frame itself.
   // The App's own focus report, the only sign of use that crosses its sandboxed
   // frame, goes to the tile as `onUse` instead.
   const latest = useRef(events);
   latest.current = {
     ...events,
     onAppFocus: () => undefined,
-    onSelectionChanged: () => Promise.resolve(false),
     onComputerCreated: () => Promise.resolve(),
   };
   return useCallback(

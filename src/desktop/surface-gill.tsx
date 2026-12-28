@@ -28,6 +28,8 @@ export type SurfaceHandle = Readonly<{
   activateStatus?: (action: AppStatusAction) => boolean | Promise<boolean>;
   /** Tell the frame whether it can be seen; a collapsed chat is hidden. */
   setVisibility?: (visibility: "hidden" | "visible") => void | Promise<void>;
+  /** Ask the App whether its frame may go, so it can save what was typed. */
+  requestLeave?: () => boolean | Promise<boolean>;
 }>;
 /** What the frame tells the shell beyond use: its status items. */
 export type SurfaceEvents = Readonly<{
@@ -279,7 +281,17 @@ export function SurfaceGill({
               size="sm"
               variant="ghost"
               onClick={() => {
-                setMountedRelease(releaseId);
+                const frame = live.current;
+                void Promise.resolve(frame?.requestLeave?.() ?? true)
+                  .catch((cause: unknown) => {
+                    console.error("Surface Gill could not be asked", cause);
+                    // An App that cannot answer has nothing it can still save.
+                    return true;
+                  })
+                  .then((mayGo) => {
+                    if (mayGo && live.current === frame)
+                      setMountedRelease(releaseId);
+                  });
               }}
             >
               Update

@@ -273,7 +273,10 @@ export function createTourtoisShell(
     return {
       setVisibility: (visibility) => handle.setVisibility(visibility),
       reconfigure: (nextLaunch) => handle.reconfigure(childLaunch(nextLaunch)),
-      requestClose: () => handle.requestClose(),
+      requestClose: (replacement) =>
+        handle.requestClose(
+          replacement === undefined ? undefined : childLaunch(replacement),
+        ),
       requestBack: () => handle.requestBack(),
       requestForward: () => handle.requestForward(),
       activateNavigation: (activation) => handle.activateNavigation(activation),

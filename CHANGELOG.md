@@ -1,5 +1,19 @@
 # @fungi.computer/tourtois
 
+## 0.54.5
+
+### Patch Changes
+
+- Changes since 0.54.4:
+
+  - fix(tourtois): follow a Team through any number of releases, in windows and
+    widgets
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/nacre@0.23.0
+  - @fungi.computer/parakeet@0.33.5
+
 ## 0.54.4
 
 ### Patch Changes
