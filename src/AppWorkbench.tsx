@@ -50,11 +50,12 @@ import {
   addressKey,
   projectAppCatalog,
 } from "@fungi.computer/nacre/app-directory";
+import { reconcileAppDirectory } from "./app-directory-reconciliation.js";
 import {
-  type AppWindowReconciliationAction,
-  reconcileAppDirectory,
-  reconcileAppWindowFromDirectory,
-} from "./app-directory-reconciliation.js";
+  createSelectionRefreshes,
+  refreshWidgetSelection,
+  refreshWindowSelection,
+} from "./selection-refresh.js";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { appDirectoryQueryOptions, useAppDirectory } from "./app-directory.js";
 import { useAppsNotUpdated } from "./apps-not-updated.js";
@@ -130,11 +131,6 @@ const appDirectoryFailureTitles = {
 /** An open as any host sends it: one built before `askedBy` leaves it out. */
 type ReceivedAppOpen = AppOpenPresentation &
   Partial<Pick<AttributedAppOpen, "askedBy">>;
-
-type AppDirectoryReconciliationFailure = {
-  action: AppWindowReconciliationAction | null;
-  cause?: unknown;
-};
 
 function useEmptyAppBarLabel(loading: boolean, failed: boolean): ReactNode {
   const shown = useShowAfter(loading);
@@ -370,7 +366,8 @@ export function AppWorkbench({
   });
   const revealVersion = useRef(0);
   const appSurfaceHost = useAppSurfaceHost();
-  const selectionRefreshes = useRef(new Map<string, number>());
+  const [windowRefreshes] = useState(createSelectionRefreshes);
+  const [widgetRefreshes] = useState(createSelectionRefreshes);
   const shellEvents: WindowEvents = {
     onNavigation: (input, callerWindowId, askedBy) =>
       openNavigation(input, callerWindowId, askedBy),
@@ -451,22 +448,22 @@ export function AppWorkbench({
       restoreHidden: () => reveal(() => appWindows.restoreHidden()),
     };
   }, [appWindows, layout.zoom]);
-  const mountAppTile = useAppTileMount(appSurfaceHost, teamId, shellEvents);
+  const mountAppTile = useAppTileMount(appSurfaceHost, teamId, {
+    ...shellEvents,
+    onSelectionChanged: (launch) => refreshWidget(launch),
+  });
   const appProjection = useSyncExternalStore(
     appWindows.subscribe,
     appWindows.read,
     appWindows.read,
   );
   useEffect(() => {
-    // A reconfiguration or replacement becoming ready does not renew the
-    // recovery budget. Only closing the window retires its attempt counter.
-    const liveWindows = new Set(
-      appProjection.windows.map((window) => window.windowId),
+    // A mount becoming ready does not renew the recovery budget: only a move to
+    // another Release or closing the window does.
+    windowRefreshes.keep(
+      new Set(appProjection.windows.map((window) => window.windowId)),
     );
-    for (const windowId of selectionRefreshes.current.keys())
-      if (!liveWindows.has(windowId))
-        selectionRefreshes.current.delete(windowId);
-  }, [appProjection]);
+  }, [appProjection, windowRefreshes]);
   // Boxed, so the same failure a second time is a second notice.
   const [notice, setNotice] = useState<{ status: string | Error } | null>(null);
   const setAppStatus = useCallback((status: string | Error | null) => {
@@ -849,37 +846,53 @@ export function AppWorkbench({
       computersUnavailable,
     );
   };
-  const refreshAppDirectory = async (launch: AppLaunchDescriptor) => {
-    const attempts = selectionRefreshes.current.get(launch.windowId) ?? 0;
-    if (attempts >= 3) return false;
-    selectionRefreshes.current.set(launch.windowId, attempts + 1);
+  /** What a widget's App would open on now. */
+  const widgetLaunch = useRef<
+    (surfaceId: string) => AppLaunchDescriptor | null
+  >(() => null);
+  widgetLaunch.current = (surfaceId) => {
+    const app = appsQuery.data?.apps.find(
+      (entry) => entry.surfaceId === surfaceId,
+    );
+    return app ? launchFor(app) : null;
+  };
+  const readSelection = async () => {
     const refreshed = await appsQuery.refetch({ throwOnError: true });
-    const apps = refreshed.data?.apps ?? [];
-    reconciledDirectoryRef.current = apps;
-    const failure: AppDirectoryReconciliationFailure = { action: null };
-    const replaced = await reconcileAppWindowFromDirectory(
+    return refreshed.data?.apps ?? [];
+  };
+  const refreshAppDirectory = async (launch: AppLaunchDescriptor) => {
+    const outcome = await refreshWindowSelection({
+      refreshes: windowRefreshes,
       appWindows,
       launch,
-      apps,
-      launchFor,
-      { kind: "selection-changed" },
-      (action, cause) => {
-        failure.action = action;
-        failure.cause = cause;
+      readApps: async () => {
+        const apps = await readSelection();
+        reconciledDirectoryRef.current = apps;
+        return apps;
       },
-    );
-    if (!replaced && failure.action === null)
+      launchFor,
+    });
+    if (outcome.kind === "kept")
       setAppStatus(
         "The App selection changed. This window stayed open; close it after saving or discarding work, then reopen the App.",
       );
-    else if (!replaced && failure.action !== null)
+    else if (outcome.kind === "failed")
       setAppStatus(
         failureMessage(
-          appDirectoryFailureTitles[failure.action],
-          failure.cause,
+          appDirectoryFailureTitles[outcome.action],
+          outcome.cause,
         ),
       );
-    return replaced;
+    return outcome.kind === "replaced";
+  };
+  const refreshWidget = async (launch: AppLaunchDescriptor) => {
+    await refreshWidgetSelection({
+      refreshes: widgetRefreshes,
+      launch,
+      listed: appsQuery.data?.apps ?? [],
+      readApps: readSelection,
+    });
+    return false;
   };
 
   /** The file whose editor window failed to open, for that window's Reopen. */
@@ -1553,17 +1566,26 @@ export function AppWorkbench({
                 ).toISOString(),
                 mountedAt: new Date().toISOString(),
               });
+              const request = composeOpenRequests.request.generate();
               return mountAppTile(
                 container,
-                launchForSurfaceGill(
-                  launch,
-                  target,
-                  composeOpenRequests.request.generate(),
-                ),
+                launchForSurfaceGill(launch, target, request),
                 signal,
                 onUse,
                 events,
-              );
+              ).then((mounted) => ({
+                ...mounted,
+                requestLeave: () => {
+                  const next = widgetLaunch.current(target.surfaceId);
+                  return (
+                    mounted.requestClose?.(
+                      next === null
+                        ? undefined
+                        : launchForSurfaceGill(next, target, request),
+                    ) ?? true
+                  );
+                },
+              }));
             }}
             paused={covered}
             windowsOver={visibility === "partial"}
