@@ -42,11 +42,13 @@ import {
 } from "@fungi.computer/agar";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
 } from "react";
 import {
@@ -156,20 +158,24 @@ function useNarrowBar(windowWidth: number | undefined) {
   return phone || (windowWidth !== undefined && windowWidth < narrowBarWidth);
 }
 
+/**
+ * Right from the first frame: a title bar that learned it was on a phone one
+ * effect later had already mounted, then removed, its desktop keys.
+ */
 function useMedia(query: string) {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => {
-      setMatches(media.matches);
-    };
-    update();
-    media.addEventListener("change", update);
-    return () => {
-      media.removeEventListener("change", update);
-    };
-  }, [query]);
-  return matches;
+  return useSyncExternalStore(
+    useCallback(
+      (changed: () => void) => {
+        const media = window.matchMedia(query);
+        media.addEventListener("change", changed);
+        return () => {
+          media.removeEventListener("change", changed);
+        };
+      },
+      [query],
+    ),
+    () => window.matchMedia(query).matches,
+  );
 }
 
 /** The shell's phone breakpoint also selects its compact command presentation. */
