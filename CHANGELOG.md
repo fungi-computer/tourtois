@@ -1,5 +1,15 @@
 # @fungi.computer/tourtois
 
+## 0.54.6
+
+### Patch Changes
+
+- Changes since 0.54.5:
+
+  - fix(tourtois): know a phone window from the first frame
+
+- @fungi.computer/parakeet@0.33.6
+
 ## 0.54.5
 
 ### Patch Changes
