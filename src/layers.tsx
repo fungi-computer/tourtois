@@ -46,27 +46,43 @@ const windows = '[data-maosaico-layer="windows"]';
 
 /**
  * Whether focus landing in an App's frame is the person's doing. A click in a
- * frame is invisible to this document except as the pointer resting on the
+ * frame is invisible to this document except as the pointer moving onto the
  * frame (this document sees it enter the frame element, then nothing) or on
- * a window, and Tab leaves a key press behind. An App that focuses itself while it loads has
- * neither, so it must not close a menu the person just opened. The menu keeps
- * the keyboard too: focus goes back to where it was in this document.
+ * a window, and Tab into a frame leaves a key press with nothing focused here
+ * after it. A key pressed while no menu is open ends what the pointer said
+ * before: a resting pointer is reported again when a menu changes the layout
+ * under it. With a menu open the pointer keeps its word, because moving on
+ * inside a frame is not reported before the click there. An App that focuses itself while it loads must not close a menu
+ * the person just opened. The menu keeps the keyboard too: focus goes back to
+ * where it was in this document.
  */
+const menuOpen = () =>
+  document.querySelector('[data-maosaico-layer="popover"] [data-open]') !==
+  null;
+
 function usePersonDrivenFocus(): () => boolean {
   const overFrame = useRef(false);
   const tabbed = useRef(false);
   const heldFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
+    let pointerAt: string | null = null;
     const pointer = (event: PointerEvent) => {
+      const at = `${String(event.clientX)},${String(event.clientY)}`;
+      const still = event.type === "pointerover" && at === pointerAt;
+      pointerAt = at;
+      if (still) return;
       overFrame.current =
         event.target instanceof Element &&
         event.target.closest(`iframe, ${windows}`) !== null;
       tabbed.current = false;
     };
     const key = (event: KeyboardEvent) => {
+      if (!menuOpen()) overFrame.current = false;
       tabbed.current = event.key === "Tab";
     };
     const focused = (event: FocusEvent) => {
+      // A Tab that lands on something here did not lead into an App.
+      if (!(event.target instanceof HTMLIFrameElement)) tabbed.current = false;
       if (
         event.target instanceof HTMLElement &&
         event.target.closest(`iframe, ${windows}`) === null
@@ -89,10 +105,6 @@ function usePersonDrivenFocus(): () => boolean {
     tabbed.current = false;
     if (!person) {
       const held = heldFocus.current;
-      const menuOpen = () =>
-        document.querySelector(
-          '[data-maosaico-layer="popover"] [data-open]',
-        ) !== null;
       if (menuOpen())
         setTimeout(() => {
           // The browser is still handing the keyboard to the frame while this
