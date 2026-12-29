@@ -1,4 +1,7 @@
-import { ShiitakeAvatar } from "@fungi.computer/parakeet/agent-head";
+import {
+  ShiitakeAvatar,
+  type AvatarState,
+} from "@fungi.computer/parakeet/agent-head";
 import type { SpriteService } from "@fungi.computer/sprite";
 import type { Avatar } from "@fungi.computer/sprite/avatar";
 import { createContext, useContext, type CSSProperties } from "react";
@@ -21,12 +24,15 @@ export function AvatarPreview({
   avatar,
   activity = "idle",
   expression = avatar?.expression ?? "normal",
+  performance,
   className,
   style,
 }: {
   avatar?: Avatar | null;
   activity?: string;
   expression?: string;
+  /** The pose and gesture to play; absent, the activity moves the face. */
+  performance?: AvatarState["performance"];
   className?: string;
   style?: CSSProperties;
 }) {
@@ -41,7 +47,11 @@ export function AvatarPreview({
         avatar={avatar ?? null}
         className="h-full w-full"
         {...(service ? { service } : {})}
-        state={{ activity, expression }}
+        state={
+          performance === undefined
+            ? { activity, expression }
+            : { activity, expression, performance }
+        }
       />
     </span>
   );

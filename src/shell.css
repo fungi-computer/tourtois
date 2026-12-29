@@ -1396,11 +1396,14 @@
 }
 /* A lone empty state sits in the middle of a card that is taller than it. The
    content box keeps its natural height, so the card still measures to fit. */
-.tourtois-gill-body:has(> .tourtois-gill-content > .empty-state) {
+.tourtois-gill-body:has(> .tourtois-gill-content > .empty-state),
+.tourtois-gill-body:has(.tourtois-gill-fit > .empty-state) {
   display: flex;
   flex-direction: column;
 }
 .tourtois-gill-body:has(> .tourtois-gill-content > .empty-state)
+  > .tourtois-gill-content,
+.tourtois-gill-body:has(.tourtois-gill-fit > .empty-state)
   > .tourtois-gill-content {
   margin-block: auto;
 }
@@ -1668,6 +1671,34 @@
 .tourtois-gill-frame > .caps-card-content {
   padding: 0 var(--spacing-lg) var(--spacing-lg);
 }
+/* The Launcher has no heading row: its keys sit as far from the top edge as
+   from the sides, and its loading card draws the same box. */
+.tourtois-gill-frame[data-headerless] > .caps-card-content {
+  padding-block-start: var(--spacing-lg);
+}
+.tourtois-gill-skeleton[data-headerless] {
+  padding: var(--spacing-lg);
+}
+/* While arranging it takes the header row every card has, for the controls. */
+.tourtois-gill-frame[data-headerless] .caps-section-card-heading-row {
+  min-height: var(--spacing-2xl);
+}
+.tourtois-gill-frame[data-headerless] > .caps-card-header + .caps-card-content {
+  padding-block-start: 0;
+}
+.tourtois-gill-frame[data-headerless]:has(> .caps-card-header)
+  .tourtois-gill-body {
+  overflow: hidden;
+}
+.tourtois-gill-fit {
+  display: flow-root;
+  transform-origin: top center;
+}
+@media (pointer: coarse) {
+  .tourtois-gill-frame[data-headerless] .caps-section-card-heading-row {
+    min-height: var(--caps-touch-target);
+  }
+}
 
 /* Quick chat: the one Sprite avatar in the shell's 32px top bar, a round button
    at its right end that opens Grove's window or brings it forward. */
@@ -1682,138 +1713,10 @@
 .tourtois-quick-chat + .tourtois-focused-controls {
   margin-inline-start: var(--spacing-xs);
 }
+/* The face moves inside its own canvas, so nothing here moves the bar. */
 .tourtois-quick-chat-avatar {
   width: 100%;
   height: 100%;
-}
-/* At 20px a face's features do not read, so each state is also a pose of the
-   whole head, and moves its own way. Transforms never move the bar. Thinking
-   is the liveliest. */
-.tourtois-quick-chat[data-phase="typing"] .tourtois-quick-chat-avatar {
-  transform: rotate(-20deg) translateY(1px);
-}
-.tourtois-quick-chat:is([data-phase="sending"], [data-phase="queued"])
-  .tourtois-quick-chat-avatar {
-  transform: scale(0.82);
-}
-.tourtois-quick-chat[data-phase="tool"] .tourtois-quick-chat-avatar {
-  transform: rotate(90deg);
-}
-.tourtois-quick-chat[data-phase="responding"] .tourtois-quick-chat-avatar {
-  transform: scale(1.2, 0.82);
-}
-.tourtois-quick-chat:is(
-    [data-phase="thinking"],
-    [data-phase="compacting"],
-    [data-phase="retrying"]
-  )
-  .tourtois-quick-chat-avatar {
-  transform: translateY(-3px) scale(0.8, 1.22);
-}
-.tourtois-quick-chat[data-phase="waiting"] .tourtois-quick-chat-avatar {
-  transform: rotate(14deg) scale(1.08);
-}
-.tourtois-quick-chat[data-face="idle/happy"] .tourtois-quick-chat-avatar {
-  transform: translateY(-2px) scale(1.18);
-}
-.tourtois-quick-chat[data-phase="failed"] .tourtois-quick-chat-avatar {
-  transform: translateY(3px) scale(1, 0.82);
-}
-.tourtois-quick-chat[data-face="idle/sleepy"] .tourtois-quick-chat-avatar {
-  transform: translateY(2px) rotate(-30deg) scale(0.9);
-}
-.tourtois-quick-chat:not([data-still])[data-phase="typing"]
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-typing 560ms ease-in-out infinite;
-}
-.tourtois-quick-chat:not([data-still]):is(
-    [data-phase="sending"],
-    [data-phase="queued"]
-  )
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-sending 600ms ease-in-out infinite;
-}
-.tourtois-quick-chat:not([data-still])[data-phase="tool"]
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-tool 640ms ease-in-out infinite;
-}
-.tourtois-quick-chat:not([data-still])[data-phase="responding"]
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-talking 320ms ease-in-out infinite;
-}
-.tourtois-quick-chat:not([data-still]):is(
-    [data-phase="thinking"],
-    [data-phase="compacting"],
-    [data-phase="retrying"]
-  )
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-thinking 800ms ease-in-out infinite;
-}
-.tourtois-quick-chat:not([data-still])[data-face="idle/happy"]
-  .tourtois-quick-chat-avatar {
-  animation: tourtois-face-done 500ms ease-out;
-}
-@keyframes tourtois-face-typing {
-  0%,
-  100% {
-    transform: rotate(-20deg) translateY(1px);
-  }
-  50% {
-    transform: rotate(-8deg) translateY(3px);
-  }
-}
-@keyframes tourtois-face-sending {
-  0%,
-  100% {
-    transform: scale(0.82);
-  }
-  50% {
-    transform: translateY(-3px) scale(0.95);
-  }
-}
-@keyframes tourtois-face-tool {
-  0%,
-  100% {
-    transform: rotate(18deg);
-  }
-  50% {
-    transform: rotate(-18deg);
-  }
-}
-@keyframes tourtois-face-talking {
-  0%,
-  100% {
-    transform: scale(1.2, 0.82);
-  }
-  50% {
-    transform: scale(0.94, 1.08);
-  }
-}
-@keyframes tourtois-face-thinking {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0) scale(1.15, 0.85);
-  }
-  25% {
-    transform: translateY(-4px) rotate(-24deg);
-  }
-  50% {
-    transform: translateY(0) rotate(0) scale(1.15, 0.85);
-  }
-  75% {
-    transform: translateY(-4px) rotate(24deg);
-  }
-}
-@keyframes tourtois-face-done {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.2);
-  }
-  100% {
-    transform: translateY(-2px) scale(1.18);
-  }
 }
 /* Out of the flow: a dot never moves or resizes the button. */
 .tourtois-quick-chat-dot {
@@ -1821,4 +1724,13 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
+}
+/* Working breathes with the face: a slow fade, in place. */
+.tourtois-quick-chat-dot[data-breathes] {
+  animation: tourtois-dot-breathe 1700ms ease-in-out infinite alternate;
+}
+@keyframes tourtois-dot-breathe {
+  to {
+    opacity: 0.65;
+  }
 }

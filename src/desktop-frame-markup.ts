@@ -65,6 +65,7 @@ const desktopFrameLayer = `@layer desktop-frame{${[
   "@media(min-width:1100px){.tourtois-desktop-stage{max-inline-size:76rem;margin-inline:auto}}",
   ".tourtois-desktop-tile{position:absolute;min-width:0}",
   `.tourtois-gill-skeleton{height:100%;display:flex;flex-direction:column;gap:.5rem;overflow:hidden;padding:.75rem;border:1px solid ${token.plate};border-radius:${token.radius};background:${token.base}}`,
+  ".tourtois-gill-skeleton[data-headerless]{padding:1rem}",
   ".tourtois-gill-skeleton-header{display:flex;align-items:center;height:2.75rem;flex-shrink:0}",
   "@media(pointer:coarse){.tourtois-gill-skeleton-header{height:3.5rem}}",
   `[data-desktop-placeholder] .skeleton{display:block;background:${token.plate};border-radius:${token.field}}`,
