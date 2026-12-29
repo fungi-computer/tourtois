@@ -1,5 +1,25 @@
 # @fungi.computer/tourtois
 
+## 0.57.4
+
+### Patch Changes
+
+- Changes since 0.57.3:
+
+  - fix(prints,tourtois): keep typed shot edits on Escape and tidy phone headers
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.5
+  - @fungi.computer/caps@0.30.2
+  - @fungi.computer/parakeet@0.35.4
+  - @fungi.computer/puffball@0.30.4
+  - @fungi.computer/session-wire@0.2.11
+  - @fungi.computer/nacre@0.25.7
+
 ## 0.57.3
 
 ### Patch Changes
