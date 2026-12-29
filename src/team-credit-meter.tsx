@@ -104,7 +104,6 @@ function Meter({
       data-phone={phone || undefined}
       aria-label={`Team credit: ${words}. Open Billing`}
       aria-busy={shown === undefined && !failed}
-      title={words}
       onClick={source.openBilling}
     >
       {shown ? (
