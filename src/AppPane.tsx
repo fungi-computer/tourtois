@@ -460,6 +460,7 @@ const windowDensity = (floating: boolean): "regular" | "compact" =>
 export function AppPane({
   projection,
   nextLaunch,
+  onReloadStuck,
   icon,
   manager,
   onError,
@@ -484,6 +485,8 @@ export function AppPane({
   /** A failed window was replaced from its card. */
   onReopened?: (windowId: string) => void;
   nextLaunch?: AppLaunchDescriptor | null;
+  /** This window stopped waiting for an update; reload it. */
+  onReloadStuck?: ((windowId: string) => Promise<void>) | undefined;
   icon: string | null | undefined;
   manager: ReturnType<typeof createAppWindowManager>;
   onError: (message: string) => void;
@@ -781,16 +784,14 @@ export function AppPane({
           projection={projection}
           grip={resizeGrip(resizable, binding.resizeProps)}
           windowWidth={width}
-          onReload={
-            nextLaunch && nextLaunch.releaseId !== launch.releaseId
-              ? () => {
-                  runWindowOperation(
-                    manager.replace(windowId, nextLaunch),
-                    "could not be reloaded",
-                  );
-                }
-              : undefined
-          }
+          notReloaded={onReloadStuck !== undefined}
+          onReload={windowReload({
+            manager,
+            launch,
+            nextLaunch,
+            onReloadStuck,
+            run: runWindowOperation,
+          })}
           onChooseComputer={() => {
             onChooseComputer(launch.surfaceId);
           }}
@@ -849,6 +850,38 @@ function NoComputerPicker({
   );
 }
 
+function updateWords(notReloaded: boolean, narrow: boolean) {
+  if (notReloaded) return "Not reloaded";
+  return narrow ? "Update ready" : "New version available";
+}
+
+/** Reload for a window the update left behind, or one with a newer Release. */
+function windowReload({
+  manager,
+  launch,
+  nextLaunch,
+  onReloadStuck,
+  run,
+}: {
+  manager: ReturnType<typeof createAppWindowManager>;
+  launch: AppLaunchDescriptor;
+  nextLaunch: AppLaunchDescriptor | null | undefined;
+  onReloadStuck: ((windowId: string) => Promise<void>) | undefined;
+  run: (operation: Promise<unknown>, failure: string) => void;
+}) {
+  const { windowId } = launch;
+  const failure = "could not be reloaded";
+  if (onReloadStuck)
+    return () => {
+      run(onReloadStuck(windowId), failure);
+    };
+  if (!nextLaunch || nextLaunch.releaseId === launch.releaseId)
+    return undefined;
+  return () => {
+    run(manager.replace(windowId, nextLaunch), failure);
+  };
+}
+
 /**
  * One window's status bar, owned by the shell like its title bar: the
  * window's Computer first (only the person changes it, here), then the items
@@ -869,6 +902,7 @@ export function WindowStatusBar({
   computerPickerOpen,
   onComputerPickerOpenChange,
   onReload,
+  notReloaded = false,
   onChooseComputer,
   onNewComputer,
   grip,
@@ -885,6 +919,8 @@ export function WindowStatusBar({
   onComputerPickerOpenChange?: (open: boolean) => void;
   /** Uses the window manager's ordinary, veto-respecting replacement. */
   onReload?: (() => void) | undefined;
+  /** An update this window stopped waiting for: Reload says so. */
+  notReloaded?: boolean;
   /** With no Computer granted, opens the App's permissions to grant one. */
   onChooseComputer?: (() => void) | undefined;
   /** Opens the host's New Computer form. */
@@ -997,9 +1033,7 @@ export function WindowStatusBar({
           <span className="flex min-w-0 items-center gap-md">
             {appReadouts}
             <AppStatusItem>
-              <span role="status">
-                {narrow ? "Update ready" : "New version available"}
-              </span>
+              <span role="status">{updateWords(notReloaded, narrow)}</span>
               <StatusBarChip
                 label="Reload"
                 aria-label={`Reload ${title}`}
