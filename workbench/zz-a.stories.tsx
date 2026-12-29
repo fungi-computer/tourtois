@@ -8,7 +8,11 @@ import {
   PlatformControlsView,
 } from "../src/platform-controls.js";
 import { createDesktopFixture } from "./fixtures.js";
-import { workbenchComputers, workbenchDirectory } from "./host-ports.js";
+import {
+  workbenchAgents,
+  workbenchComputers,
+  workbenchDirectory,
+} from "./host-ports.js";
 import "./workbench.css";
 export default { title: "Ashots" } satisfies StoryDefault;
 const fixture = createDesktopFixture();
@@ -34,6 +38,7 @@ export const NoAvatar: Story = () => {
               "keys",
               "channels",
             ]}
+            agentsReader={workbenchAgents}
             directoryReader={workbenchDirectory}
             computersReader={workbenchComputers}
             desktopStorage={fixture.storage}

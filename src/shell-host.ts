@@ -1,4 +1,7 @@
-import { parseAppStatusItems } from "@fungi.computer/agar";
+import {
+  parseAppAgentActivity,
+  parseAppStatusItems,
+} from "@fungi.computer/agar";
 import { parseNavigationRelay } from "@fungi.computer/agar/host-contract";
 import type { AppCommandContribution } from "@fungi.computer/agar/host";
 import {
@@ -20,6 +23,9 @@ import { type PlatformControls } from "./platform-controls.js";
 import type { GillReply } from "@fungi.computer/gills";
 import type { MemberAvatar } from "@fungi.computer/sprite-zdog/avatar";
 import { parseMemberAvatar } from "./member-avatar.js";
+import type { WorkWatch } from "./use-quick-chat.js";
+import { sessionWorkSchema } from "./agent-work.js";
+import { parseTeamAgentFaces, type TeamAgentFace } from "./top-bar-agent.js";
 import * as z from "zod";
 import {
   appOpenInputSchema,
@@ -122,6 +128,10 @@ export type TourtoisShell = Readonly<{
   openPlatformDestination(id: string): Promise<void>;
   takeAppOpenRequest(): Promise<AppOpenInput | null>;
   memberAvatar(): Promise<MemberAvatar | null>;
+  /** The Team's Agents, first Agent first; none on a host that offers none. */
+  agents(): Promise<readonly TeamAgentFace[]>;
+  /** Hear conversations' run state; silent on a host that does not tell it. */
+  watchAgentWork: WorkWatch;
   /** Team administration the host renders with the owner's own authority. */
   platform: PlatformControls;
   /** Host-admitted Gill requests; the App never receives another App's fetch credentials. */
@@ -137,6 +147,53 @@ export type TourtoisShell = Readonly<{
 
 /** The reserved chord id that opens the leader list. */
 const leaderChordId = commandPaletteReservedChordForUserAgent("").id;
+
+/**
+ * One remote subscription while anyone listens, each listener told what is
+ * already known. The last to leave closes it.
+ */
+export function sharedWorkWatch(
+  workbench: Pick<TeamWorkbenchHostHandle, "watchAgentWork">,
+): WorkWatch {
+  const listeners = new Set<Parameters<WorkWatch>[0]>();
+  let latest: Parameters<Parameters<WorkWatch>[0]>[0] | undefined;
+  let remote: Readonly<{ close(): void }> | undefined;
+  const open = () => {
+    let closed = false;
+    const watching = workbench.watchAgentWork?.((value) => {
+      if (closed) return Promise.resolve();
+      latest = sessionWorkSchema.parse(value);
+      for (const notify of listeners) notify(latest);
+      return Promise.resolve();
+    });
+    if (!watching) return undefined;
+    void watching.catch((cause: unknown) => {
+      console.error("Conversation work could not be followed", cause);
+    });
+    return {
+      close: () => {
+        closed = true;
+        void watching
+          .then((watch) => watch.close())
+          .catch((cause: unknown) => {
+            console.error("Conversation work could not be released", cause);
+          });
+      },
+    };
+  };
+  return (listener) => {
+    listeners.add(listener);
+    if (latest) listener(latest);
+    remote ??= open();
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size > 0) return;
+      remote?.close();
+      remote = undefined;
+      latest = undefined;
+    };
+  };
+}
 
 export function createTourtoisShell(
   workbench: TeamWorkbenchHostHandle,
@@ -160,6 +217,7 @@ export function createTourtoisShell(
       onSelectionChanged,
       onNavigationState,
       onStatusItems,
+      onAgentActivity,
       onNotice,
       onFocus,
     },
@@ -235,6 +293,13 @@ export function createTourtoisShell(
           // The host parsed these at the App's edge; parse again at ours.
           Promise.resolve(items).then((relayed) => {
             onStatusItems(parseAppStatusItems(relayed));
+          }),
+      }),
+      ...(onAgentActivity && {
+        onAgentActivity: (activity) =>
+          // The host parsed this at the App's edge; parse again at ours.
+          Promise.resolve(activity).then((relayed) => {
+            onAgentActivity(parseAppAgentActivity(relayed));
           }),
       }),
     };
@@ -370,6 +435,9 @@ export function createTourtoisShell(
         : Schema.decodeUnknownSync(appOpenInputSchema)(request);
     },
     memberAvatar: async () => parseMemberAvatar(await workbench.memberAvatar()),
+    agents: async () =>
+      workbench.agents ? parseTeamAgentFaces(await workbench.agents()) : [],
+    watchAgentWork: sharedWorkWatch(workbench),
     platform,
     requestGill: (input) => workbench.requestGill(input),
     readGillMedia: workbench.readGillMedia?.bind(workbench),

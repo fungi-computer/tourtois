@@ -8,6 +8,7 @@ import type {
   WhistleSnapshot,
 } from "@fungi.computer/whistle";
 import type {
+  AgentActivity,
   AgentSessionSelection,
   AppNavigationState,
   AppStatusItem,
@@ -46,6 +47,8 @@ export type TourtoisAppMountEvents = Pick<WindowEvents, "onDeliveryPending"> &
     onNavigationState?: (state: AppNavigationState | null) => void;
     /** The App's parsed status readouts for its window's status bar. */
     onStatusItems?: (items: readonly AppStatusItem[]) => void;
+    /** What the App's open conversation is doing, for the top bar. */
+    onAgentActivity?: (activity: AgentActivity | null) => void;
     /** A transient notice the App asks the shell to show. */
     onNotice?: (notice: NoticeInput) => void;
     /**

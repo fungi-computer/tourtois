@@ -412,10 +412,13 @@ export function createDesktopFixture(
     | "empty-desktop"
     | "layers"
     | "hero"
+    | "live-chat"
     | "prints-outputs" = "ready",
   options: { storage?: AppStorage } = {},
 ) {
   const printsOutputs = scenario === "prints-outputs";
+  // Grove's turns wait for a browser proof to drive them.
+  const liveChat = scenario === "live-chat";
   // A fresh Team has its Apps but no conversations yet.
   const surfaced = scenario === "surface" || scenario === "surface-error";
   const unreadable = scenario === "desktop-unreadable";
@@ -600,6 +603,7 @@ export function createDesktopFixture(
         scenario === "hero",
         scenario === "fresh-no-model" || scenario === "first-launch-no-model",
         firstLaunch,
+        liveChat,
       );
       if (scenario !== "stale-opening") return host;
       return {
@@ -1048,6 +1052,7 @@ function createFixtureHost(
   hero = false,
   noModel = false,
   firstLaunch = false,
+  liveChat = false,
 ): TourtoisAppSurfaceHost {
   const commands = createAppSurfaceCommandHost();
   return {
@@ -1175,6 +1180,7 @@ function createFixtureHost(
       const status: Pick<
         AppRoot["ui"],
         | "reportStatus"
+        | "reportAgentActivity"
         | "onStatusAction"
         | "reportAgentSessionSelection"
         | "notify"
@@ -1191,6 +1197,10 @@ function createFixtureHost(
           Promise.resolve(events.onAgentSessionSelection(selection)),
         reportStatus: (items) => {
           events.onStatusItems?.(items);
+          return Promise.resolve();
+        },
+        reportAgentActivity: (activity) => {
+          events.onAgentActivity?.(activity);
           return Promise.resolve();
         },
         onStatusAction: (handler) => {
@@ -1265,7 +1275,9 @@ function createFixtureHost(
                   ? "starter"
                   : noModel
                     ? "empty"
-                    : "inbox",
+                    : liveChat
+                      ? "controlled-turns"
+                      : "inbox",
               // The hero shot opens Grove's own richer conversation.
               hero ? heroGroveOpenRequest : initialLaunch.openRequest,
               missingSession ? ["gone-session"] : [],

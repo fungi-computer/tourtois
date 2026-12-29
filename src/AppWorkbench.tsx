@@ -65,7 +65,6 @@ import { tileGap } from "./tile-gap.js";
 import {
   appForRole,
   composeOpenRequests,
-  launchForQuickChat,
   launchForSurfaceGill,
   createAppLaunchDescriptor,
   attachWindowComputer,
@@ -97,6 +96,8 @@ import { desktopVisibility } from "./desktop-visibility.js";
 import { AppPane, FocusedWindowControls } from "./AppPane.js";
 import { WorkbenchAppBar } from "./WorkbenchAppBar.js";
 import { DesktopMenuBar } from "./DesktopMenuBar.js";
+import { useQuickChat, type WorkWatch } from "./use-quick-chat.js";
+import { quickChatRequest, type TeamAgentFace } from "./top-bar-agent.js";
 import { Sigil } from "@fungi.computer/sigils";
 import type { PlatformControls } from "./platform-controls.js";
 import type { AppStorage } from "@fungi.computer/agar/storage";
@@ -238,6 +239,9 @@ export type AppWorkbenchProps = Readonly<{
   systemMenuItems?: ReactNode;
   /** Read the Team's App directory through the host's `directory()` port. */
   directoryReader: () => Promise<WorkbenchDirectory>;
+  /** The Team's Agents through the host's `agents()` port. */
+  agentsReader: () => Promise<readonly TeamAgentFace[]>;
+  workWatch?: WorkWatch;
   /** Take the host address's App-open handoff once, instead of this URL's. */
   takeAppOpenRequest?: () => Promise<AppOpenInput | null>;
   /** Team administration, rendered by the host with the owner's authority. */
@@ -322,6 +326,8 @@ export function AppWorkbench({
   settingsSections,
   systemMenuItems,
   directoryReader,
+  agentsReader,
+  workWatch,
   takeAppOpenRequest,
   platform,
   desktopStorage,
@@ -1291,17 +1297,22 @@ export function AppWorkbench({
         );
       });
   };
+  const { grove, quickChat, quickChatFace } = useQuickChat({
+    teamId,
+    platform,
+    storage: desktopStorage,
+    agentsReader,
+    workWatch,
+    windows: appProjection.windows,
+    directory: appsQuery.data,
+    roles: directoryRoles,
+  });
   /**
-   * Quick chat is Grove's window: forward if it is already open, with a
-   * request for a composer, otherwise opened floating at the centre of the
-   * workspace.
+   * Quick chat is Grove's window: forward if it is already open, otherwise
+   * opened floating at the centre of the workspace, and asked for the Agent's
+   * chat with its composer.
    */
   const openQuickChat = () => {
-    const grove = appForRole(
-      appsQuery.data?.apps ?? [],
-      directoryRoles,
-      "inbox",
-    );
     if (!grove) {
       setAppStatus(
         "Quick chat needs Grove, and this Team has no Grove that can open right now.",
@@ -1312,20 +1323,20 @@ export function AppWorkbench({
     const existing = appWindows
       .read()
       .windows.find((item) => item.windowId === windowId);
-    if (existing) {
-      // A Grove that is already open may be wide, minimized or still loading:
-      // it comes forward and is asked, as an empty compose, for a composer.
-      launchApp(
-        grove,
-        launchForQuickChat(
-          existing.launch,
-          composeOpenRequests.request.generate(),
-        ),
-      );
+    if (!existing)
+      windowSession.placeFloating(windowId, centeredFrame(layout.bounds));
+    const launch = existing?.launch ?? launchFor(grove);
+    if (!launch) {
+      launchApp(grove);
       return;
     }
-    windowSession.placeFloating(windowId, centeredFrame(layout.bounds));
-    launchApp(grove);
+    launchApp(grove, {
+      ...launch,
+      openRequest: quickChatRequest(
+        quickChat,
+        composeOpenRequests.request.generate(),
+      ),
+    });
   };
   useDirectoryCommands({
     host: appSurfaceHost,
@@ -1479,6 +1490,7 @@ export function AppWorkbench({
             : undefined
         }
         onQuickChat={openQuickChat}
+        chat={quickChatFace}
         onRestoreLayout={
           layout.zoomedId
             ? () => {

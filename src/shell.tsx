@@ -125,6 +125,8 @@ function ConnectedTourtois({
             readWorkbenchComputers(connection.workbench, signal)
           }
           directoryReader={() => connection.workbench.directory()}
+          agentsReader={() => connection.workbench.agents()}
+          workWatch={connection.workbench.watchAgentWork}
           takeAppOpenRequest={() => connection.workbench.takeAppOpenRequest()}
           platform={connection.workbench.platform}
           desktopStorage={shell.storage}

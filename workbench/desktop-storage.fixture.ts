@@ -26,7 +26,7 @@ export function createDesktopStorageFixture({
   ]);
   // The host store outlives a page reload. Browser proofs use the tab's own
   // storage for both desktop preferences and window placement.
-  for (const key of ["windows", "desktop"]) {
+  for (const key of ["windows", "desktop", "quick-chat"]) {
     const saved = persist?.getItem(`tourtois-fixture:${key}`) ?? null;
     if (saved !== null)
       layers.set(key, {
@@ -76,7 +76,10 @@ export function createDesktopStorageFixture({
       Promise.resolve().then(() => {
         admit(key, scope, basedOn);
         layersOf(key)[scope] = { value, revision: ++revision };
-        if ((key === "windows" || key === "desktop") && scope === "member")
+        if (
+          ["windows", "desktop", "quick-chat"].includes(key) &&
+          scope === "member"
+        )
           persist?.setItem(
             `tourtois-fixture:${key}`,
             JSON.stringify(layersOf(key).member),
@@ -88,7 +91,10 @@ export function createDesktopStorageFixture({
       Promise.resolve().then(() => {
         admit(key, scope, basedOn);
         layersOf(key)[scope] = null;
-        if ((key === "windows" || key === "desktop") && scope === "member")
+        if (
+          ["windows", "desktop", "quick-chat"].includes(key) &&
+          scope === "member"
+        )
           persist?.setItem(`tourtois-fixture:${key}`, "null");
         notify(key);
         return { revision: ++revision };

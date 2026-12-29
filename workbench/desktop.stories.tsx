@@ -31,6 +31,11 @@ const workspace = createDesktopFixture();
 export const Workspace: Story = () => <Desktop fixture={workspace} />;
 Workspace.msw = workspace.handlers;
 
+// Quick chat's face: a proof drives Grove's turns one step at a time.
+const liveChat = createDesktopFixture("live-chat");
+export const LiveChat: Story = () => <Desktop fixture={liveChat} />;
+LiveChat.msw = liveChat.handlers;
+
 const privateApp = createDesktopFixture("private-app");
 export const PrivateApp: Story = () => <Desktop fixture={privateApp} />;
 PrivateApp.msw = privateApp.handlers;
