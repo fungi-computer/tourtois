@@ -1,0 +1,47 @@
+.tourtois-desktop-menu > .tourtois-credit {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin-inline-start: auto;
+}
+
+.tourtois-credit ~ .tourtois-quick-chat {
+  margin-inline-start: 0;
+}
+
+.tourtois-credit > .tourtois-credit-bar {
+  display: block;
+  width: 160px;
+  height: 12px;
+}
+
+.tourtois-credit-empty {
+  border-radius: var(--radius-full);
+  background: color-mix(in oklab, currentcolor 14%, transparent);
+}
+
+.tourtois-credit-label {
+  min-width: 58px;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phone: one short bar in a touch slot; its name says the amount. */
+.tourtois-desktop-menu > .tourtois-credit[data-phone] {
+  justify-content: center;
+  width: 52px;
+  padding: 0;
+}
+
+/* Narrower than its slot: the face beside it draws out to its own edge. */
+.tourtois-credit[data-phone] > .tourtois-credit-bar {
+  width: 32px;
+  height: 8px;
+}
+
+@media (max-width: 420px) {
+  .tourtois-desktop-menu:has(.tourtois-focused-controls) .tourtois-menu-strip {
+    display: none;
+  }
+}
