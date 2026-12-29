@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.56.1
+
+### Patch Changes
+
+- Changes since 0.56.0:
+
+  - fix(tourtois): keep every top bar control inside the 32px bar
+  - fix(tourtois): keep Layout on a phone that has no credit bar
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.29.1
+  - @fungi.computer/parakeet@0.34.2
+  - @fungi.computer/nacre@0.25.1
+
 ## 0.56.0
 
 ### Minor Changes

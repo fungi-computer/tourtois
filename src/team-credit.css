@@ -40,8 +40,10 @@
   height: 8px;
 }
 
+/* The bar's slot is what takes Layout's room; a host without one keeps it. */
 @media (max-width: 420px) {
-  .tourtois-desktop-menu:has(.tourtois-focused-controls) .tourtois-menu-strip {
+  .tourtois-desktop-menu:has(.tourtois-credit):has(.tourtois-focused-controls)
+    .tourtois-menu-strip {
     display: none;
   }
 }
