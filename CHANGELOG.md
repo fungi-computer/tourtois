@@ -1,5 +1,23 @@
 # @fungi.computer/tourtois
 
+## 0.56.0
+
+### Minor Changes
+
+- Changes since 0.55.0:
+
+  - fix(tourtois): part the phone credit bar from the Agent face
+  - fix(tourtois): keep the credit bar honest and open Billing on a click
+  - feat(tourtois): show the Team's credit in the top bar
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.29.0
+  - @fungi.computer/nacre@0.25.0
+  - @fungi.computer/parakeet@0.34.1
+
 ## 0.55.0
 
 ### Minor Changes

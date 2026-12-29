@@ -41,6 +41,7 @@ import {
   type WorkbenchDirectory,
 } from "@fungi.computer/nacre/workbench-directory";
 import { showShellFailure } from "./app-toast.js";
+import { teamCreditSchema, type TeamCredit } from "./team-credit.js";
 
 const teamIdentitySchema = z.strictObject({
   team: z.strictObject({
@@ -128,6 +129,8 @@ export type TourtoisShell = Readonly<{
   openPlatformDestination(id: string): Promise<void>;
   takeAppOpenRequest(): Promise<AppOpenInput | null>;
   memberAvatar(): Promise<MemberAvatar | null>;
+  /** Absent on a host without credit; null for a member who may not see it. */
+  teamCredit?: (() => Promise<TeamCredit | null>) | undefined;
   /** The Team's Agents, first Agent first; none on a host that offers none. */
   agents(): Promise<readonly TeamAgentFace[]>;
   /** Hear conversations' run state; silent on a host that does not tell it. */
@@ -410,7 +413,12 @@ export function createTourtoisShell(
     },
   };
 
+  const teamCredit = workbench.teamCredit?.bind(workbench);
   return {
+    ...(teamCredit && {
+      teamCredit: async () =>
+        teamCreditSchema.nullable().parse(await teamCredit()),
+    }),
     team: async () => teamIdentitySchema.parse(await workbench.team()).team,
     computers: async (input) =>
       workbenchComputerDirectorySchema.parse(await workbench.computers(input)),

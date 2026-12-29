@@ -24,6 +24,7 @@ import { TeamTourtois } from "./TeamDesktop.js";
 import { AppSurfaceHostProvider } from "./app-surface.js";
 import { accountAvatarQuery, MemberAvatarSource } from "./member-avatar.js";
 import { followTeamName } from "./team-name.js";
+import { TeamCreditSource } from "./team-credit-meter.js";
 import { createTourtoisShell, readWorkbenchComputers } from "./shell-host.js";
 import { showShellFailure } from "./app-toast.js";
 
@@ -117,39 +118,47 @@ function ConnectedTourtois({
   return (
     <AppSurfaceHostProvider value={connection.workbench.host}>
       <MemberAvatarSource read={() => connection.workbench.memberAvatar()}>
-        <TeamTourtois
-          key={connection.team.teamId}
+        <TeamCreditSource
           teamId={connection.team.teamId}
-          teamName={connection.team.name}
-          computersReader={(signal) =>
-            readWorkbenchComputers(connection.workbench, signal)
-          }
-          directoryReader={() => connection.workbench.directory()}
-          agentsReader={() => connection.workbench.agents()}
-          workWatch={connection.workbench.watchAgentWork}
-          takeAppOpenRequest={() => connection.workbench.takeAppOpenRequest()}
-          platform={connection.workbench.platform}
-          desktopStorage={shell.storage}
-          desktopMethods={shell.methods}
-          gills={connection.workbench}
-          settingsSections={connection.sections ?? undefined}
-          settingsLaunchers={settingsLaunchers.filter(
-            (launcher) =>
-              connection.sections === null ||
-              connection.sections.includes(launcher.location.category),
-          )}
-          systemMenuItems={
-            <>
-              {connection.destinations.map(hostPage)}
-              {connection.groups.map(({ label, destinations }) => (
-                <DropdownMenuGroup key={label}>
-                  <DropdownMenuLabel>{label}</DropdownMenuLabel>
-                  {destinations.map(hostPage)}
-                </DropdownMenuGroup>
-              ))}
-            </>
-          }
-        />
+          read={connection.workbench.teamCredit}
+          openBilling={() => {
+            connection.workbench.platform.openSettings({ category: "billing" });
+          }}
+        >
+          <TeamTourtois
+            key={connection.team.teamId}
+            teamId={connection.team.teamId}
+            teamName={connection.team.name}
+            computersReader={(signal) =>
+              readWorkbenchComputers(connection.workbench, signal)
+            }
+            directoryReader={() => connection.workbench.directory()}
+            agentsReader={() => connection.workbench.agents()}
+            workWatch={connection.workbench.watchAgentWork}
+            takeAppOpenRequest={() => connection.workbench.takeAppOpenRequest()}
+            platform={connection.workbench.platform}
+            desktopStorage={shell.storage}
+            desktopMethods={shell.methods}
+            gills={connection.workbench}
+            settingsSections={connection.sections ?? undefined}
+            settingsLaunchers={settingsLaunchers.filter(
+              (launcher) =>
+                connection.sections === null ||
+                connection.sections.includes(launcher.location.category),
+            )}
+            systemMenuItems={
+              <>
+                {connection.destinations.map(hostPage)}
+                {connection.groups.map(({ label, destinations }) => (
+                  <DropdownMenuGroup key={label}>
+                    <DropdownMenuLabel>{label}</DropdownMenuLabel>
+                    {destinations.map(hostPage)}
+                  </DropdownMenuGroup>
+                ))}
+              </>
+            }
+          />
+        </TeamCreditSource>
       </MemberAvatarSource>
     </AppSurfaceHostProvider>
   );

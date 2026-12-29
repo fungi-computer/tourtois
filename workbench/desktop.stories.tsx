@@ -23,6 +23,7 @@ import {
 import { useAppWindowManager } from "../src/useAppWindowManager.js";
 import { attachWindowComputer } from "../src/app-launch.js";
 import { Desktop } from "./desktop-frame.js";
+import { TeamCreditSource } from "../src/team-credit-meter.js";
 import "./workbench.css";
 
 export default { title: "Desktop" } satisfies StoryDefault;
@@ -30,6 +31,27 @@ export default { title: "Desktop" } satisfies StoryDefault;
 const workspace = createDesktopFixture();
 export const Workspace: Story = () => <Desktop fixture={workspace} />;
 Workspace.msw = workspace.handlers;
+
+/** `?left=17&started=20` in dollars; `started=none` is a Team without a period. */
+function creditInAddress() {
+  const address = new URLSearchParams(window.location.search);
+  const started = address.get("started") ?? "20";
+  return {
+    availableUsd: Number(address.get("left") ?? "17"),
+    heldUsd: Number(address.get("held") ?? "0"),
+    startedUsd: started === "none" ? null : Number(started),
+  };
+}
+export const TeamCredit: Story = () => (
+  <TeamCreditSource
+    teamId="workbench"
+    read={() => Promise.resolve(creditInAddress())}
+    openBilling={() => undefined}
+  >
+    <Desktop fixture={workspace} />
+  </TeamCreditSource>
+);
+TeamCredit.msw = workspace.handlers;
 
 // Quick chat's face: a proof drives Grove's turns one step at a time.
 const liveChat = createDesktopFixture("live-chat");

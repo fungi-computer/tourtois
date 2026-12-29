@@ -47,6 +47,7 @@ export const tourtoisQueryKeys = {
   workbench: () => ["tourtois", "workbench"] as const,
   workbenchComputers: (teamId: string) =>
     ["tourtois", "workbench-computers", teamId] as const,
+  teamCredit: (teamId: string) => ["tourtois", "team-credit", teamId] as const,
   teamAgents: (teamId: string) => ["tourtois", "team-agents", teamId] as const,
   appDirectory: (teamId: string) =>
     ["tourtois", "workbench-apps", teamId] as const,

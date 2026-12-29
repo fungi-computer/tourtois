@@ -15,6 +15,7 @@ import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
 import { QuickChatButton, type QuickChatFace } from "./QuickChatButton.js";
 import { DesktopNoticeMenu } from "./desktop-notices.js";
+import { TeamCreditMeter } from "./team-credit-meter.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
 const noChat: QuickChatFace = { agent: null, phase: null };
@@ -181,6 +182,7 @@ export function DesktopMenuBar({
           </DropdownMenu>
         ) : null}
       </div>
+      <TeamCreditMeter phone={phone} />
       {onQuickChat ? (
         <QuickChatButton chat={chat} onOpen={onQuickChat} />
       ) : null}
