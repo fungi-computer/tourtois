@@ -1,5 +1,24 @@
 # @fungi.computer/tourtois
 
+## 0.58.0
+
+### Minor Changes
+
+- Changes since 0.57.4:
+
+  - fix(connections): close the security review's gaps before Agents use them
+  - feat(hub): let agents only read through a team's connections
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.60.0
+  - @fungi.computer/puffball@0.30.5
+  - @fungi.computer/nacre@0.25.8
+  - @fungi.computer/parakeet@0.35.5
+  - @fungi.computer/session-wire@0.2.12
+
 ## 0.57.4
 
 ### Patch Changes

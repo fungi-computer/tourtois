@@ -44,6 +44,12 @@ const toolsQuery = (port: ConnectionsPort, connectionId: string) =>
     queryFn: () => port.tools(connectionId),
   });
 
+const readsQuery = (port: ConnectionsPort, connectionId: string) =>
+  queryOptions({
+    queryKey: [...queryKey, "reads", connectionId],
+    queryFn: () => port.reads(connectionId),
+  });
+
 const authText = {
   none: "No token",
   token: "Token sealed",
@@ -63,7 +69,9 @@ const accessText = (
       ? "All tools"
       : "All operations"
     : access === "read"
-      ? "Read only"
+      ? kind === "mcp"
+        ? "Read only: tools you confirmed as reading"
+        : "Read only"
       : `${String(access.length)} selected`;
 
 /**
@@ -102,6 +110,7 @@ export function Connections({
   });
   const agents = view.data?.agents ?? [];
   const connections = view.data?.connections ?? [];
+  const agentUse = view.data?.agentUse;
   const [removing, setRemoving] = useState<ConnectionRecord | null>(null);
   const HostSections = port.hostSections;
   const manage = port.canManage;
@@ -174,6 +183,13 @@ export function Connections({
       ) : null}
       {view.isSuccess ? (
         <>
+          {agentUse === undefined ? null : (
+            <p role="note" className="tourtois-settings-notice">
+              {agentUse === "off"
+                ? "Agents cannot use connections yet. A connection you add now does nothing for an Agent until they can."
+                : "Connections are read-only for now: an Agent can look things up, and cannot change them."}
+            </p>
+          )}
           <SettingsGroup
             title="Remote services"
             aside={
@@ -258,6 +274,7 @@ export function Connections({
               key={connection.connectionId}
               connection={connection}
               agents={agents}
+              agentUse={agentUse}
               port={port}
               manage={manage}
               onChanged={refresh}
@@ -303,12 +320,14 @@ function usersText(
 function AgentAccess({
   connection,
   agents,
+  agentUse,
   port,
   manage,
   onChanged,
 }: {
   connection: ConnectionRecord;
   agents: ConnectionsView["agents"];
+  agentUse: ConnectionsView["agentUse"];
   port: ConnectionsPort;
   manage: boolean;
   onChanged: () => Promise<void>;
@@ -336,6 +355,14 @@ function AgentAccess({
   });
   const busy = !manage || change.isPending;
   const locked = busy || connection.state !== "connected";
+  // Nobody is offered access while Agents cannot use it; what was given before
+  // can still be taken away.
+  const off = agentUse === "off";
+  if (off)
+    agents = agents.filter((agent) =>
+      connection.grants.some((grant) => grant.agentId === agent.agentId),
+    );
+  if (off && agents.length === 0) return null;
   return (
     <SettingsGroup title={`Who can use ${connection.label}`}>
       {agents.length === 0 ? (
@@ -368,7 +395,7 @@ function AgentAccess({
                   }
                   end={
                     // Ended access is allowed again or cleared, never ticked.
-                    grant?.ended === true ? (
+                    grant?.ended === true || off ? (
                       <>
                         <Button
                           size="sm"
@@ -385,20 +412,26 @@ function AgentAccess({
                         >
                           Remove
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`Allow ${agent.name} to use ${connection.label}`}
-                          disabled={locked}
-                          onClick={() => {
-                            change.mutate({
-                              agentId: agent.agentId,
-                              access: grant.access,
-                            });
-                          }}
-                        >
-                          Allow
-                        </Button>
+                        {off || grant === undefined ? null : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Allow ${agent.name} to use ${connection.label}`}
+                            disabled={locked}
+                            onClick={() => {
+                              change.mutate({
+                                agentId: agent.agentId,
+                                // Allowed again at no more than this host offers.
+                                access:
+                                  agentUse === "read-only"
+                                    ? "read"
+                                    : grant.access,
+                              });
+                            }}
+                          >
+                            Allow
+                          </Button>
+                        )}
                       </>
                     ) : (
                       <>
@@ -407,6 +440,7 @@ function AgentAccess({
                             connection={connection}
                             agentName={agent.name}
                             access={grant.access}
+                            readOnly={agentUse === "read-only"}
                             disabled={locked}
                             onChoose={(access) => {
                               change.mutate({ agentId: agent.agentId, access });
@@ -421,8 +455,9 @@ function AgentAccess({
                           onChange={(event) => {
                             change.mutate({
                               agentId: agent.agentId,
+                              // A new grant only reads; more is a choice.
                               access: event.currentTarget.checked
-                                ? "all"
+                                ? "read"
                                 : null,
                             });
                           }}
@@ -432,6 +467,7 @@ function AgentAccess({
                   }
                 />
                 {manage &&
+                !off &&
                 connection.kind === "mcp" &&
                 grant !== undefined &&
                 grant.ended !== true &&
@@ -452,7 +488,128 @@ function AgentAccess({
           })}
         </DataList>
       )}
+      {manage && !off && connection.kind === "mcp" ? (
+        <ReadingTools
+          connection={connection}
+          port={port}
+          disabled={locked}
+          onChanged={onChanged}
+        />
+      ) : null}
     </SettingsGroup>
+  );
+}
+
+/**
+ * Which of a service's tools count as reading. The service's own label is only
+ * a suggestion: nothing reads until a person here ticks it.
+ */
+function ReadingTools({
+  connection,
+  port,
+  disabled,
+  onChanged,
+}: {
+  connection: ConnectionRecord;
+  port: ConnectionsPort;
+  disabled: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const review = useQuery({
+    ...readsQuery(port, connection.connectionId),
+    enabled: open,
+  });
+  const confirm = useMutation({
+    mutationFn: (names: readonly string[]) =>
+      port.confirmReads(connection.connectionId, names),
+    onSettled: onChanged,
+    onError: (cause) => {
+      toast.error(failureMessage("The tools could not be saved", cause), {
+        toasterId: WORKBENCH_NOTICES,
+      });
+    },
+  });
+  const confirmed = (review.data ?? [])
+    .filter((tool) => tool.confirmed)
+    .map((tool) => tool.name);
+  return (
+    <DataList
+      density="compact"
+      aria-label={`Tools that only read in ${connection.label}`}
+    >
+      <SettingsRow
+        icon={<Sigil name="write" size={16} />}
+        title="Tools that only read"
+        detail="A read-only Agent may use the ones you tick."
+        end={
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`Review the tools of ${connection.label}`}
+            aria-expanded={open}
+            disabled={disabled}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            {open ? "Close" : "Review"}
+          </Button>
+        }
+      />
+      {open && review.isPending ? (
+        <SettingsRow title={<span role="status">Loading tools…</span>} />
+      ) : null}
+      {open && review.isError ? (
+        <SettingsRow
+          title={
+            <span role="alert">
+              {failureMessage("The tools could not be listed", review.error)}
+            </span>
+          }
+          end={
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label={`Retry the tools of ${connection.label}`}
+              onClick={() => void review.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
+      {open
+        ? review.data?.map((tool) => (
+            <SettingsRow
+              key={tool.name}
+              title={tool.name}
+              detail={
+                tool.suggested === "read"
+                  ? "The service says it only reads."
+                  : "The service does not say it only reads, so it counts as writing."
+              }
+              end={
+                <Checkbox
+                  aria-label={`${tool.name} only reads`}
+                  name={`${connection.connectionId}:reads:${tool.name}`}
+                  checked={tool.confirmed}
+                  disabled={
+                    disabled || confirm.isPending || tool.suggested !== "read"
+                  }
+                  onChange={(event) => {
+                    confirm.mutate(
+                      event.currentTarget.checked
+                        ? [...confirmed, tool.name]
+                        : confirmed.filter((name) => name !== tool.name),
+                    );
+                  }}
+                />
+              }
+            />
+          ))
+        : null}
+    </DataList>
   );
 }
 
@@ -461,18 +618,21 @@ function AccessMode({
   connection,
   agentName,
   access,
+  readOnly,
   disabled,
   onChoose,
 }: {
   connection: ConnectionRecord;
   agentName: string;
   access: ConnectionAccess;
+  readOnly: boolean;
   disabled: boolean;
   onChoose: (access: ConnectionAccess) => void;
 }) {
-  const modes =
+  const offered =
     connection.kind === "mcp"
       ? ([
+          ["read", "Read only"],
           ["all", "All tools"],
           ["pick", "Selected tools"],
         ] as const)
@@ -484,6 +644,7 @@ function AccessMode({
             ? ([["pick", "Selected operations"]] as const)
             : []),
         ] as const);
+  const modes = offered.filter(([value]) => !(readOnly && value === "all"));
   return (
     <span className="tourtois-settings-row-select">
       <Select
