@@ -35,6 +35,7 @@ type MountEvents = Pick<
   | "onDeliveryPending"
   | "onNavigationState"
   | "onStatusItems"
+  | "onAgentActivity"
   | "onComputerChoice"
 >;
 
@@ -85,6 +86,9 @@ function mountWithShellEvents(
     }),
     ...(projectionEvents.onStatusItems && {
       onStatusItems: projectionEvents.onStatusItems,
+    }),
+    ...(projectionEvents.onAgentActivity && {
+      onAgentActivity: projectionEvents.onAgentActivity,
     }),
     onNotice: (notice) => {
       showAppToast({ id: launch.windowId, label: launch.title }, notice);

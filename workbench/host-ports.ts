@@ -1,3 +1,4 @@
+import type { WorkWatch } from "../src/use-quick-chat.js";
 import { Option, Schema } from "effect";
 import * as z from "zod";
 import { teamComputerDirectorySchema } from "@fungi.computer/nacre/workbench";
@@ -35,3 +36,41 @@ export const workbenchComputers = async (signal: AbortSignal) =>
       teamComputerDirectorySchema,
     )
   ).computers;
+
+/** The Team's Agents, as Grove's workbench preview knows the first two. */
+export const workbenchAgents = () =>
+  Promise.resolve([
+    {
+      agentId: "gardener",
+      name: "Gardener",
+      avatar: {
+        v: 1,
+        character: "cat",
+        appearance: { body: "#9bd47a", stripes: "#e6f8d8" },
+        expression: "normal",
+        renderStyle: "plain",
+      },
+    },
+    {
+      agentId: "librarian",
+      name: "Librarian",
+      avatar: {
+        v: 1,
+        character: "burger",
+        appearance: { topBun: "#9b8cf0", bottomBun: "#ebe6ff" },
+        expression: "normal",
+        renderStyle: "plain",
+      },
+    },
+  ] as const);
+
+/**
+ * The Hub's session events as a proof sends them, apart from any open App:
+ * `globalThis.teamWork(sessions)` is what the Team's inbox would report.
+ */
+export const workbenchWork: WorkWatch = (listener) => {
+  Reflect.set(globalThis, "teamWork", listener);
+  return () => {
+    Reflect.deleteProperty(globalThis, "teamWork");
+  };
+};

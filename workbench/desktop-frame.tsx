@@ -11,7 +11,12 @@ import {
   PlatformControlsView,
 } from "../src/platform-controls.js";
 import { createDesktopFixture } from "./fixtures.js";
-import { workbenchComputers, workbenchDirectory } from "./host-ports.js";
+import {
+  workbenchAgents,
+  workbenchComputers,
+  workbenchDirectory,
+  workbenchWork,
+} from "./host-ports.js";
 import "./workbench.css";
 
 export function Desktop({
@@ -80,6 +85,8 @@ export function Desktop({
             teamId="workbench"
             teamName={teamName}
             platform={platform}
+            agentsReader={workbenchAgents}
+            workWatch={workbenchWork}
             directoryReader={workbenchDirectory}
             computersReader={workbenchComputers}
             desktopStorage={fixture.storage}

@@ -13,10 +13,12 @@ import {
 } from "@fungi.computer/caps/components/dropdown-menu";
 import { FocusedAppMenus } from "./FocusedAppMenus.js";
 import { MushroomMark } from "./MushroomMark.js";
-import { OwnSprite } from "./member-avatar.js";
+import { QuickChatButton, type QuickChatFace } from "./QuickChatButton.js";
 import { DesktopNoticeMenu } from "./desktop-notices.js";
 
 /** Presentation only: window state and command ownership stay with their owners. */
+const noChat: QuickChatFace = { agent: null, phase: null };
+
 export function DesktopMenuBar({
   phone = false,
   teamName,
@@ -29,6 +31,7 @@ export function DesktopMenuBar({
   onArrangeDesktop,
   launcherEditor,
   onQuickChat,
+  chat = noChat,
   focusedControls,
   onOpenSettings,
   onEditAvatar,
@@ -51,6 +54,8 @@ export function DesktopMenuBar({
     Readonly<{ available: boolean; open: () => void }> | undefined;
   /** Quick chat: opens Grove's window, or brings it forward. */
   onQuickChat?: (() => void) | undefined;
+  /** The Agent Quick chat shows, and what its chat is doing. */
+  chat?: QuickChatFace;
   focusedControls?: ReactNode;
   onOpenSettings: () => void;
   /** Absent when the host offers no avatar Settings. */
@@ -177,16 +182,7 @@ export function DesktopMenuBar({
         ) : null}
       </div>
       {onQuickChat ? (
-        <button
-          type="button"
-          className="btn btn-circle btn-ghost tourtois-quick-chat"
-          aria-label="Quick chat"
-          title="Quick chat"
-          data-quick-chat
-          onClick={onQuickChat}
-        >
-          <OwnSprite className="tourtois-quick-chat-avatar" />
-        </button>
+        <QuickChatButton chat={chat} onOpen={onQuickChat} />
       ) : null}
       {focusedControls}
       <MaosaicoRank layer="popover" className="tourtois-notice-rank">

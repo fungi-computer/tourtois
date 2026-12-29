@@ -84,21 +84,6 @@ export function launchForRoleIntent(
   return { ...launch, openRequest };
 }
 
-/**
- * Quick chat on a Grove window that is already open: its own launch, asking
- * for a composer. An empty compose is that request; a compose with text is a
- * draft to write.
- */
-export function launchForQuickChat(
-  open: AppLaunchDescriptor,
-  requestId: string,
-): AppLaunchDescriptor {
-  return {
-    ...open,
-    openRequest: { kind: "compose", requestId, text: "" },
-  };
-}
-
 export const composeOpenRequests = defineIdFamily({
   family: "tourtois-compose-open-request",
   version: 1,

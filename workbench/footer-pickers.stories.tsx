@@ -88,6 +88,7 @@ export const Pickers: Story = () => {
     windowId: `app:${title.toLowerCase()}`,
     container,
     status: "ready",
+    agentActivity: null,
     generation: 1,
     navigation: null,
     statusItems: items,

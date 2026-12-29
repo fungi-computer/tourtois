@@ -1,3 +1,4 @@
+import type { WorkWatch } from "./use-quick-chat.js";
 import type { DesktopMethods } from "./desktop-api.js";
 import { tourtoisQueryKeys } from "./queries.js";
 import { TourtoisLayers } from "./layers.js";
@@ -12,6 +13,7 @@ import type { ReactNode } from "react";
 import type { AppBarItem } from "@fungi.computer/caps/blocks/app-bar";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import type { PlatformControls } from "./platform-controls.js";
+import type { TeamAgentFace } from "./top-bar-agent.js";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
@@ -35,6 +37,9 @@ export type TeamTourtoisProps = Readonly<{
   computersReader: (signal: AbortSignal) => Promise<readonly ComputerOption[]>;
   /** Read the Team's App directory through the host's `directory()` port. */
   directoryReader: () => Promise<WorkbenchDirectory>;
+  /** The Team's Agents through the host's `agents()` port. */
+  agentsReader: () => Promise<readonly TeamAgentFace[]>;
+  workWatch?: WorkWatch;
   /** Take the host address's App-open handoff once, instead of this URL's. */
   takeAppOpenRequest?: () => Promise<AppOpenInput | null>;
   /** Team administration, rendered by the host with the owner's authority. */
@@ -86,6 +91,8 @@ export function TeamTourtois({
   systemMenuItems,
   computersReader,
   directoryReader,
+  agentsReader,
+  workWatch,
   takeAppOpenRequest,
   platform,
   desktopStorage,
@@ -151,6 +158,8 @@ export function TeamTourtois({
               settingsSections={settingsSections}
               {...(systemMenuItems ? { systemMenuItems } : {})}
               directoryReader={directoryReader}
+              agentsReader={agentsReader}
+              {...(workWatch ? { workWatch } : {})}
               {...(takeAppOpenRequest ? { takeAppOpenRequest } : {})}
             />
           </MaosaicoRoot>

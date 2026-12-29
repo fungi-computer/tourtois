@@ -3,15 +3,12 @@ import {
   defaultMemberAvatar,
   type MemberAvatar,
 } from "@fungi.computer/sprite-zdog/avatar";
-import type { RenderStyle } from "@fungi.computer/sprite";
-import { AvatarPreview } from "./AvatarPreview.js";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
   useEffect,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
@@ -82,23 +79,4 @@ export function useMemberAvatar(): MemberAvatar {
     () => defaultMemberAvatar,
   );
   return fromAccount ?? local;
-}
-
-/** The person's sprite as the shell presents it: saved style and appearance. */
-export function OwnSprite(props: {
-  readonly activity?: string;
-  readonly expression?: string;
-  readonly className?: string;
-  readonly style?: CSSProperties;
-  readonly renderStyle?: RenderStyle;
-  readonly "aria-hidden"?: "true";
-}) {
-  const saved = useMemberAvatar().avatar;
-  const { renderStyle, ...rest } = props;
-  return (
-    <AvatarPreview
-      avatar={{ ...saved, renderStyle: renderStyle ?? saved.renderStyle }}
-      {...rest}
-    />
-  );
 }

@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.55.0
+
+### Minor Changes
+
+- Changes since 0.54.6:
+
+  - fix(tourtois): follow Agent work only when seen, and keep the open chat
+  - fix(grove): keep the top bar on the chat the person opened, and show its
+    state
+  - fix(parakeet): list the agent mood files in the packed package
+  - feat(tourtois): wear the last opened chat's Agent in the top bar
+  - feat(tourtois): dance while thinking and skip very short phases
+  - feat(tourtois): move the top bar avatar with the open chat
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.0
+  - @fungi.computer/nacre@0.24.0
+  - @fungi.computer/parakeet@0.34.0
+  - @fungi.computer/session-wire@0.2.6
+
 ## 0.54.6
 
 ### Patch Changes
