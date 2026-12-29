@@ -420,7 +420,8 @@ function AppWindowControls({
 /**
  * Back and Forward on every window, disabled while the App cannot move (or
  * has published no history), so every title keeps its place. A phone bar has
- * no room for two dead keys: there they show only when one leads somewhere.
+ * no room for dead keys: there Back shows once either direction leads
+ * somewhere, and Forward only while it does.
  */
 export function historyProps(
   navigation: AppNavigationState | null,
@@ -435,13 +436,15 @@ export function historyProps(
     navigation?.canGoForward !== true
   )
     return {};
+  const back = {
+    label: `Back in ${title}`,
+    hint: backHint(),
+    disabled: navigation?.canGoBack !== true,
+    onBack,
+  };
+  if (phone && navigation?.canGoForward !== true) return { back };
   return {
-    back: {
-      label: `Back in ${title}`,
-      hint: backHint(),
-      disabled: navigation?.canGoBack !== true,
-      onBack,
-    },
+    back,
     forward: {
       label: `Forward in ${title}`,
       hint: forwardHint(),
