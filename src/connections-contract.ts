@@ -14,6 +14,11 @@ export type ConnectionAccess = z.output<typeof connectionAccessSchema>;
 export const connectionsViewSchema = z.strictObject({
   /** The redirect URL to register when bringing your own OAuth app; null when the host has no sign-in. */
   callbackUrl: z.string().min(1).nullable(),
+  /**
+   * What Agents may do with a connection here: nothing yet, or only read.
+   * Absent on a host that sets no limit.
+   */
+  agentUse: z.enum(["off", "read-only"]).optional(),
   agents: z.array(
     z.strictObject({ agentId: z.string().min(1), name: z.string() }),
   ),
@@ -39,6 +44,13 @@ export const connectionsViewSchema = z.strictObject({
 });
 export type ConnectionsView = z.output<typeof connectionsViewSchema>;
 export type ConnectionRecord = ConnectionsView["connections"][number];
+
+export type ConnectionToolReview = Readonly<{
+  name: string;
+  /** The service's own word for it. */
+  suggested: "read" | "write";
+  confirmed: boolean;
+}>;
 
 export const connectionToolsSchema = z.strictObject({
   tools: z.array(z.string().min(1)).max(1_024),
@@ -71,6 +83,10 @@ export type ConnectionsPort = Readonly<{
   remove(connectionId: string): Promise<void>;
   /** The tool names an MCP server offers, for choosing a narrower grant. */
   tools(connectionId: string): Promise<readonly string[]>;
+  /** Each tool an MCP server offers, and whether it counts as reading. */
+  reads(connectionId: string): Promise<readonly ConnectionToolReview[]>;
+  /** Replace which tools count as reading. */
+  confirmReads(connectionId: string, names: readonly string[]): Promise<void>;
   /** Where the host edits a connection it has its own editor for, or null. */
   editor?(connection: ConnectionRecord): ConnectorsTarget | null;
   /**

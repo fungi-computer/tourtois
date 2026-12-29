@@ -828,6 +828,12 @@ function connectorsStory(
         ungrant: () => Promise.resolve(),
         remove: () => Promise.resolve(),
         tools: () => Promise.resolve(["list_issues", "create_issue"]),
+        reads: () =>
+          Promise.resolve([
+            { name: "list_issues", suggested: "read", confirmed: true },
+            { name: "create_issue", suggested: "write", confirmed: false },
+          ]),
+        confirmReads: () => Promise.resolve(),
         // The Hub's own section, laid out as the Hub lays it out.
         hostAdd: options.hosted
           ? { label: "App or repository", target: { kind: "new" } }
