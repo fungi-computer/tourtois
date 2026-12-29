@@ -6,44 +6,68 @@ import { AvatarPreview } from "./AvatarPreview.js";
 import {
   chatFace,
   unshownChat,
-  type ChatMood,
+  type ChatFace,
+  type FaceTouch,
 } from "@fungi.computer/parakeet/agent-mood";
 import type { TeamAgentFace } from "./top-bar-agent.js";
 
-/** The phase the bar draws and its mood now; empty while no chat says anything. */
+/**
+ * The phase the bar draws and its face now, from the one clock it has. The
+ * face itself decides every pose and gesture; this only wakes it.
+ */
 function useChatFace(reported: AgentActivityPhase | null) {
   const still = useReducedMotion();
   const state = useRef(unshownChat);
-  const [face, setFace] = useState<
-    Readonly<{ phase: AgentActivityPhase | null; mood: ChatMood | null }>
-  >({ phase: null, mood: null });
+  const wake = useRef<(touch?: FaceTouch) => void>();
+  const [face, setFace] = useState<ChatFace | null>(null);
   useEffect(() => {
     let next: ReturnType<typeof setTimeout> | undefined;
-    const read = () => {
+    const read = (touch?: FaceTouch) => {
       clearTimeout(next);
       const now = Date.now();
-      const drawn = chatFace(state.current, reported, now, still);
+      const drawn = chatFace(state.current, reported, now, { still, touch });
       state.current = drawn.state;
-      setFace({ phase: drawn.state.shown, mood: drawn.mood });
+      setFace(drawn);
       // Nobody sees a hidden page: nothing ticks until it is shown again.
       if (drawn.wakeAt !== null && document.visibilityState !== "hidden")
-        next = setTimeout(read, drawn.wakeAt - now);
+        next = setTimeout(look, drawn.wakeAt - now);
     };
+    const look = () => {
+      read();
+    };
+    wake.current = read;
     read();
-    document.addEventListener("visibilitychange", read);
+    document.addEventListener("visibilitychange", look);
     return () => {
       clearTimeout(next);
-      document.removeEventListener("visibilitychange", read);
+      wake.current = undefined;
+      document.removeEventListener("visibilitychange", look);
     };
   }, [reported, still]);
-  return { ...face, still };
+  const touch = (how: FaceTouch) => {
+    wake.current?.(how);
+  };
+  return { face, still, touch };
 }
 
-/** The status dot a phase wears, over its calm or fallen face. */
+/** What a chat does without needing anyone; a wait or an end is not work. */
+const working: ReadonlySet<AgentActivityPhase> = new Set([
+  "sending",
+  "queued",
+  "thinking",
+  "compacting",
+  "tool",
+  "retrying",
+  "responding",
+]);
+
+/** The status dot a phase wears: at 20px the face alone is easy to miss. */
 function dotFor(phase: AgentActivityPhase | null) {
   if (phase === "waiting")
     return { tone: "warning", says: "Waiting for you" } as const;
   if (phase === "failed") return { tone: "error", says: "Failed" } as const;
+  if (phase !== null && working.has(phase))
+    return { tone: "info", says: "Working" } as const;
   return null;
 }
 
@@ -60,7 +84,9 @@ export function QuickChatButton({
   chat,
   onOpen,
 }: Readonly<{ chat: QuickChatFace; onOpen: () => void }>) {
-  const { phase, mood, still } = useChatFace(chat.phase);
+  const { face, still, touch } = useChatFace(chat.phase);
+  const phase = face?.state.shown ?? null;
+  const mood = face?.mood;
   const dot = dotFor(phase);
   const label = chat.agent ? `Open chat with ${chat.agent.name}` : "Quick chat";
   return (
@@ -75,20 +101,26 @@ export function QuickChatButton({
       data-phase={phase ?? undefined}
       data-still={still || undefined}
       data-face={mood ? `${mood.activity}/${mood.expression}` : undefined}
-      onClick={onOpen}
+      data-gesture={face?.performance.gesture?.name}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") touch("hover");
+      }}
+      onClick={() => {
+        touch("press");
+        onOpen();
+      }}
     >
       <AvatarPreview
         className="tourtois-quick-chat-avatar"
         avatar={chat.agent?.avatar ?? null}
-        {...(mood && {
-          activity: mood.activity,
-          expression: mood.expression,
-        })}
+        {...(face && { performance: face.performance })}
+        {...mood}
       />
       {dot ? (
         <Status
           aria-hidden="true"
           className="tourtois-quick-chat-dot"
+          data-breathes={(dot.tone === "info" && !still) || undefined}
           size="compact"
           tone={dot.tone}
         />

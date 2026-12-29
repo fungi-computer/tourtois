@@ -48,8 +48,8 @@ export function LauncherGill({
   warnings = [],
   preferences,
   onEditLauncher,
-  editHandle,
   onContentHeight,
+  editHandle,
   installing = [],
   onRetryInstall,
   loadingCount = 6,
@@ -144,6 +144,7 @@ export function LauncherGill({
   return (
     <GillFrame
       title="Apps"
+      headerless
       size={size}
       onContentHeight={onContentHeight}
       editHandle={editHandle}

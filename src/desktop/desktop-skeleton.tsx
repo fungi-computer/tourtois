@@ -50,7 +50,7 @@ const defaultLauncherTiles = 8;
  */
 export function defaultLayoutSnapshot(phone: boolean): LayoutSnapshot {
   // Two rows of keys on a desktop, three compact ones on a phone.
-  const defaultLauncherHeight = phone ? 361 : 352;
+  const defaultLauncherHeight = phone ? 321 : 304;
   if (phone)
     return {
       version: 1,
@@ -174,10 +174,15 @@ function GillSkeleton({
   count?: number;
 }) {
   return (
-    <div className="tourtois-gill-skeleton">
-      <div className="tourtois-gill-skeleton-header">
-        <Skeleton className="tourtois-skeleton-title" />
-      </div>
+    <div
+      className="tourtois-gill-skeleton"
+      data-headerless={kind === "launcher" ? "" : undefined}
+    >
+      {kind === "launcher" ? null : (
+        <div className="tourtois-gill-skeleton-header">
+          <Skeleton className="tourtois-skeleton-title" />
+        </div>
+      )}
       {kind === "launcher" ? (
         <LauncherTilesSkeleton count={count} />
       ) : kind === "rows" ? (

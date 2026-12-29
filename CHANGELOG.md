@@ -1,5 +1,32 @@
 # @fungi.computer/tourtois
 
+## 0.57.0
+
+### Minor Changes
+
+- Changes since 0.56.2:
+
+  - fix(tourtois): give the launcher card its controls row while arranging
+  - fix(tourtois): paint the headerless launcher card from the first byte
+  - fix(tourtois): drop the launcher card's Apps heading
+  - fix(caps): keep title bar text and targets full size, and mark the main
+    command
+  - feat(tourtois): make the working face read at a glance
+  - feat(tourtois): give the top bar's face small, calm gestures
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.1
+  - @fungi.computer/caps@0.30.1
+  - @fungi.computer/parakeet@0.35.0
+  - @fungi.computer/sprite-zdog@0.4.0
+  - @fungi.computer/nacre@0.25.3
+  - @fungi.computer/session-wire@0.2.7
+
 ## 0.56.2
 
 ### Patch Changes
