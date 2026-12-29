@@ -1,3 +1,4 @@
+import type { AppLaunchDescriptor } from "./app-windows.js";
 import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
@@ -100,6 +101,12 @@ export type PlatformControls = Readonly<{
   ) => Promise<WorkbenchDesktopRegistration>;
   /** Observe Team App changes these controls made, to refresh a directory. */
   subscribeChanges: (listener: () => void) => () => void;
+  /** Hear the host refuse the shell's own doors; absent where it never does. */
+  subscribeShellRefusals?:
+    ((listener: (runningReleaseId?: string) => void) => () => void) | undefined;
+  /** Whether the host admits this launch now; absent where it cannot say. */
+  prepareReplacement?:
+    ((launch: AppLaunchDescriptor) => Promise<boolean>) | undefined;
 }>;
 
 /** The mounted App asking for access, identified by its directory surface. */

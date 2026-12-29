@@ -149,7 +149,7 @@ export async function reconcileAppWindowFromDirectory<
   return after?.generation !== generation;
 }
 
-function appLaunchRequiresReplacement(
+export function appLaunchRequiresReplacement(
   current: AppLaunchDescriptor,
   next: AppLaunchDescriptor,
 ): boolean {

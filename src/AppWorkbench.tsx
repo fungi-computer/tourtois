@@ -52,10 +52,13 @@ import {
 } from "@fungi.computer/nacre/app-directory";
 import { reconcileAppDirectory } from "./app-directory-reconciliation.js";
 import {
-  createSelectionRefreshes,
   refreshWidgetSelection,
   refreshWindowSelection,
 } from "./selection-refresh.js";
+import {
+  useSelectionRecoveries,
+  useShellRefusalRecovery,
+} from "./use-selection-recovery.js";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { appDirectoryQueryOptions, useAppDirectory } from "./app-directory.js";
 import { useAppsNotUpdated } from "./apps-not-updated.js";
@@ -372,8 +375,14 @@ export function AppWorkbench({
   });
   const revealVersion = useRef(0);
   const appSurfaceHost = useAppSurfaceHost();
-  const [windowRefreshes] = useState(createSelectionRefreshes);
-  const [widgetRefreshes] = useState(createSelectionRefreshes);
+  const {
+    window: windowRecovery,
+    widget: widgetRecovery,
+    shell: shellRecovery,
+    notices: selectionNotices,
+    stuck: stuckWindows,
+    latest: latestSelection,
+  } = useSelectionRecoveries();
   const shellEvents: WindowEvents = {
     onNavigation: (input, callerWindowId, askedBy) =>
       openNavigation(input, callerWindowId, askedBy),
@@ -466,10 +475,12 @@ export function AppWorkbench({
   useEffect(() => {
     // A mount becoming ready does not renew the recovery budget: only a move to
     // another Release or closing the window does.
-    windowRefreshes.keep(
-      new Set(appProjection.windows.map((window) => window.windowId)),
+    const live = new Map(
+      appProjection.windows.map((w) => [w.windowId, w.launch.releaseId]),
     );
-  }, [appProjection, windowRefreshes]);
+    windowRecovery.keep(live);
+    selectionNotices.keep(live);
+  }, [appProjection, windowRecovery, selectionNotices]);
   // Boxed, so the same failure a second time is a second notice.
   const [notice, setNotice] = useState<{ status: string | Error } | null>(null);
   const setAppStatus = useCallback((status: string | Error | null) => {
@@ -866,40 +877,81 @@ export function AppWorkbench({
     const refreshed = await appsQuery.refetch({ throwOnError: true });
     return refreshed.data?.apps ?? [];
   };
-  const refreshAppDirectory = async (launch: AppLaunchDescriptor) => {
+  const readWindowSelection = async () => {
+    const apps = await latestSelection.current.readSelection();
+    reconciledDirectoryRef.current = apps;
+    return apps;
+  };
+  const followSelection = async (
+    launch: AppLaunchDescriptor,
+    reload?: boolean,
+  ) => {
     const outcome = await refreshWindowSelection({
-      refreshes: windowRefreshes,
+      recovery: windowRecovery,
       appWindows,
       launch,
-      readApps: async () => {
-        const apps = await readSelection();
-        reconciledDirectoryRef.current = apps;
-        return apps;
-      },
+      reload,
+      readApps: readWindowSelection,
       launchFor,
+      ready: async (next) =>
+        (await platform.prepareReplacement?.(next)) ?? true,
+      notify: (notice) => {
+        if (notice.kind === "kept")
+          setAppStatus(
+            "The App selection changed. This window stayed open; close it after saving or discarding work, then reopen the App.",
+          );
+        else if (notice.kind === "failed")
+          setAppStatus(
+            failureMessage(
+              appDirectoryFailureTitles[notice.action],
+              notice.cause,
+            ),
+          );
+        else selectionNotices.set(launch.windowId, notice.kind);
+      },
     });
-    if (outcome.kind === "kept")
-      setAppStatus(
-        "The App selection changed. This window stayed open; close it after saving or discarding work, then reopen the App.",
-      );
-    else if (outcome.kind === "failed")
-      setAppStatus(
-        failureMessage(
-          appDirectoryFailureTitles[outcome.action],
-          outcome.cause,
-        ),
-      );
-    return outcome.kind === "replaced";
+    return outcome.kind;
   };
+  /**
+   * Replace one window for the person's own Reload. It waits out a Team's move,
+   * then asks the App, which saves what it holds or keeps the window.
+   */
+  const reloadWindow = async (windowId: string) => {
+    const current = appWindows
+      .read()
+      .windows.find((window) => window.windowId === windowId);
+    if (!current) return "moved";
+    windowRecovery.forget(windowId);
+    const kind = await followSelection(current.launch, true);
+    if (kind === "waiting") return "waiting";
+    return kind === "replaced" || kind === "gone" ? "moved" : "stayed";
+  };
+  // A wait outlives the render it began in: it acts through the latest one.
+  latestSelection.current = {
+    listedApps,
+    readSelection,
+    windowIds: () => appWindows.read().windows.map((w) => w.windowId),
+    reloadWindow,
+  };
+  const refreshAppDirectory = async (launch: AppLaunchDescriptor) =>
+    (await followSelection(launch)) === "replaced";
   const refreshWidget = async (launch: AppLaunchDescriptor) => {
     await refreshWidgetSelection({
-      refreshes: widgetRefreshes,
+      recovery: widgetRecovery,
       launch,
-      listed: appsQuery.data?.apps ?? [],
-      readApps: readSelection,
+      listed: listedApps ?? [],
+      readApps: () => latestSelection.current.readSelection(),
     });
     return false;
   };
+  useShellRefusalRecovery({
+    platform,
+    roles: directoryRoles,
+    listedApps,
+    recovery: shellRecovery,
+    notices: selectionNotices,
+    latest: latestSelection,
+  });
 
   /** The file whose editor window failed to open, for that window's Reopen. */
   const unopened = useRef<{
@@ -1137,6 +1189,7 @@ export function AppWorkbench({
 
   useEffect(() => {
     if (!listedApps) return;
+    void windowRecovery.listed(listedApps);
     if (reconciledDirectoryRef.current === listedApps) {
       reconciledDirectoryRef.current = null;
       return;
@@ -1674,6 +1727,11 @@ export function AppWorkbench({
                 onReopened={reopened}
                 projection={projection}
                 nextLaunch={app ? launchFor(app, projection.launch) : null}
+                onReloadStuck={
+                  stuckWindows.has(projection.windowId)
+                    ? selectionNotices.reloadWindow
+                    : undefined
+                }
                 icon={app?.icon}
                 onError={setAppStatus}
                 onSelectComputer={(windowId, computerId) => {

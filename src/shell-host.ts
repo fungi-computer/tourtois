@@ -198,6 +198,30 @@ export function sharedWorkWatch(
   };
 }
 
+/** The host's refusals of the shell, or nothing on a host built without them. */
+function shellRefusals(
+  workbench: Pick<TeamWorkbenchHostHandle, "watchShellRefusals">,
+): PlatformControls["subscribeShellRefusals"] {
+  if (!workbench.watchShellRefusals) return undefined;
+  const listeners = new Set<(runningReleaseId?: string) => void>();
+  let watching: Promise<void> | undefined;
+  return (listener) => {
+    listeners.add(listener);
+    watching ??= workbench
+      .watchShellRefusals?.((runningReleaseId) => {
+        for (const notify of listeners) notify(runningReleaseId);
+        return Promise.resolve();
+      })
+      .catch((cause: unknown) => {
+        console.error("The shell's refusals could not be followed", cause);
+        return undefined;
+      });
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+}
+
 export function createTourtoisShell(
   workbench: TeamWorkbenchHostHandle,
 ): TourtoisShell {
@@ -371,6 +395,12 @@ export function createTourtoisShell(
   const changeListeners = new Set<() => void>();
   let watching: Promise<void> | undefined;
   const platform: PlatformControls = {
+    subscribeShellRefusals: shellRefusals(workbench),
+    prepareReplacement:
+      workbench.prepareReplacement &&
+      ((launch) =>
+        workbench.prepareReplacement?.(childLaunch(launch)) ??
+        Promise.resolve(true)),
     setup: workbench.setup,
     retryInstall: workbench.retryInstall?.bind(workbench),
     registerDesktopSettings: (handler) =>
