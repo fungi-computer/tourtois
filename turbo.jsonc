@@ -23,6 +23,13 @@
     "typecheck": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        // Its workbench renders the real Apps from source.
+        "$TURBO_ROOT$/apps/{grove,inkcap,prints,shed,trellis}/{src,backend,shared,workbench}/**",
+        "$TURBO_ROOT$/apps/{games,grove,inkcap,prints,shed,trellis,vishnu}/package.json",
+        "$TURBO_ROOT$/apps/grove/test/fixtures/live-tool-output.frames.json",
+        "$TURBO_ROOT$/apps/hub/src/**",
+        "$TURBO_ROOT$/apps/prints/library-folder.ts",
+        "$TURBO_ROOT$/packages/{billing,hub-client}/src/**",
         "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",
       ],
       "dependsOn": [

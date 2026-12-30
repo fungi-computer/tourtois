@@ -52,6 +52,7 @@ import {
 } from "@fungi.computer/nacre/app-directory";
 import { reconcileAppDirectory } from "./app-directory-reconciliation.js";
 import {
+  launchSelection,
   refreshWidgetSelection,
   refreshWindowSelection,
 } from "./selection-refresh.js";
@@ -474,9 +475,9 @@ export function AppWorkbench({
   );
   useEffect(() => {
     // A mount becoming ready does not renew the recovery budget: only a move to
-    // another Release or closing the window does.
+    // another selection or closing the window does.
     const live = new Map(
-      appProjection.windows.map((w) => [w.windowId, w.launch.releaseId]),
+      appProjection.windows.map((w) => [w.windowId, launchSelection(w.launch)]),
     );
     windowRecovery.keep(live);
     selectionNotices.keep(live);
@@ -841,6 +842,61 @@ export function AppWorkbench({
       return null;
     return unsavedDesktop(projectAppCatalog(directory), stored.canWriteTeam);
   }, [queryClient, teamId]);
+  const windowMoves = useRef(new Set<Promise<unknown>>());
+  const pageCheck = useRef(0);
+  const canLeave = useRef<(asked?: true) => number | null>(() => null);
+  const saveLayout = useRef<() => void>(() => undefined);
+  canLeave.current = (asked) => {
+    // The host asks this before it leaves the page: a move or resize a moment
+    // ago is sent now, while the desktop is still up.
+    if (asked) saveLayout.current();
+    // A window whose App never started holds nothing, so none has to be open.
+    return windowMoves.current.size === 0 &&
+      (asked || appWindows.read().windows.length === 0) &&
+      desktopEditor === null &&
+      !appDialOpen &&
+      !layout.interacting &&
+      document.querySelector('dialog[open], [role="dialog"]:not([hidden])') ===
+        null &&
+      !document.activeElement?.matches(
+        'input, textarea, [contenteditable="true"]',
+      )
+      ? appWindows.read().windows.length
+      : null;
+  };
+  const requestPageUpdate = useCallback(
+    (asked?: true) => {
+      if (asked) {
+        platform.checkPageUpdate?.(
+          () => canLeave.current(true),
+          selectionNotices.stalePage,
+          true,
+        );
+        return;
+      }
+      const request = ++pageCheck.current;
+      void (async () => {
+        // Recovery owns retry-triggered reads/admissions after followSelection
+        // returns. Wait for those current moves too, not future retry timers.
+        while (request === pageCheck.current) {
+          await Promise.allSettled([
+            windowRecovery.whenIdle(),
+            widgetRecovery.whenIdle(),
+            shellRecovery.whenIdle(),
+            ...windowMoves.current,
+          ]);
+          if (windowMoves.current.size === 0) break;
+        }
+        if (request !== pageCheck.current) return;
+        platform.checkPageUpdate?.(
+          () => canLeave.current(),
+          selectionNotices.stalePage,
+          asked,
+        );
+      })();
+    },
+    [platform, selectionNotices, windowRecovery, widgetRecovery, shellRecovery],
+  );
   const refetchApps = appsQuery.refetch;
   useEffect(
     () =>
@@ -885,21 +941,22 @@ export function AppWorkbench({
   const followSelection = async (
     launch: AppLaunchDescriptor,
     reload?: boolean,
+    listed?: readonly AppDirectoryApp[],
   ) => {
-    const outcome = await refreshWindowSelection({
+    const moving = refreshWindowSelection({
       recovery: windowRecovery,
       appWindows,
       launch,
       reload,
+      listed,
+      recovered: platform.reportWindowRecovery,
       readApps: readWindowSelection,
       launchFor,
       ready: async (next) =>
         (await platform.prepareReplacement?.(next)) ?? true,
       notify: (notice) => {
         if (notice.kind === "kept")
-          setAppStatus(
-            "The App selection changed. This window stayed open; close it after saving or discarding work, then reopen the App.",
-          );
+          selectionNotices.set(launch.windowId, "gave-up");
         else if (notice.kind === "failed")
           setAppStatus(
             failureMessage(
@@ -910,7 +967,12 @@ export function AppWorkbench({
         else selectionNotices.set(launch.windowId, notice.kind);
       },
     });
-    return outcome.kind;
+    windowMoves.current.add(moving);
+    try {
+      return (await moving).kind;
+    } finally {
+      windowMoves.current.delete(moving);
+    }
   };
   /**
    * Replace one window for the person's own Reload. It waits out a Team's move,
@@ -930,8 +992,23 @@ export function AppWorkbench({
   latestSelection.current = {
     listedApps,
     readSelection,
-    windowIds: () => appWindows.read().windows.map((w) => w.windowId),
     reloadWindow,
+    get requestPageUpdate() {
+      return platform.checkPageUpdate
+        ? () => {
+            requestPageUpdate(true);
+          }
+        : undefined;
+    },
+    reloadPage: () => {
+      // Only a person's explicit fallback request reaches here, never a poll.
+      if (
+        window.confirm(
+          "Reload this page? Any unsent text in open Apps will be lost.",
+        )
+      )
+        window.location.reload();
+    },
   };
   const refreshAppDirectory = async (launch: AppLaunchDescriptor) =>
     (await followSelection(launch)) === "replaced";
@@ -1189,20 +1266,41 @@ export function AppWorkbench({
 
   useEffect(() => {
     if (!listedApps) return;
-    void windowRecovery.listed(listedApps);
+    const recovering = windowRecovery.listed(listedApps);
+    windowMoves.current.add(recovering);
+    void recovering.finally(() => windowMoves.current.delete(recovering));
     if (reconciledDirectoryRef.current === listedApps) {
       reconciledDirectoryRef.current = null;
       return;
     }
-    void reconcileAppDirectory(
+    const moving = reconcileAppDirectory(
       appWindows,
       listedApps,
       launchFor,
       (action, cause) => {
         setAppStatus(failureMessage(appDirectoryFailureTitles[action], cause));
       },
+      async (launch) =>
+        (await followSelection(launch, false, listedApps)) === "replaced",
+    );
+    windowMoves.current.add(moving);
+    void moving.then(
+      () => windowMoves.current.delete(moving),
+      (cause: unknown) => {
+        windowMoves.current.delete(moving);
+        setAppStatus(failureMessage("Open Apps could not be updated", cause));
+      },
     );
   }, [appWindows, listedApps, initialComputerId, computers]);
+
+  // React Query keeps the same directory object across Hub-only releases.
+  // Start only after this read's window moves (including replacement) finish.
+  useEffect(() => {
+    if (appsQuery.dataUpdatedAt) requestPageUpdate();
+    return () => {
+      pageCheck.current += 1;
+    };
+  }, [appsQuery.dataUpdatedAt, requestPageUpdate]);
 
   const directory = useMemo(() => listedApps ?? [], [listedApps]);
   const windowSession = useWindowSession({
@@ -1214,6 +1312,7 @@ export function AppWorkbench({
     snapshot: {
       tiled: mode === "tiled",
       activeWindowId: activeId,
+      zoomedWindowId: layout.zoomedId,
       stacking: layout.stacking,
       windows: appProjection.windows.map((item) => ({
         windowId: item.windowId,
@@ -1225,6 +1324,7 @@ export function AppWorkbench({
     installing: installingApps(appsQuery.data),
     bounds: layout.bounds,
     restoreStacking: layout.restoreStacking,
+    zoom: layout.zoom,
     interacting: layout.interacting,
     phone,
     onTiledChange: onLayoutChange,
@@ -1232,6 +1332,7 @@ export function AppWorkbench({
     focusRequest: () => focusRequest.current,
     onError: setAppStatus,
   });
+  saveLayout.current = windowSession.saveForLeaving;
   // Settings opens over the desktop, in front of a floating Grove. A person
   // who tiles or moves it keeps it there while it stays open.
   placeNewWindow.current = ({ roles, windowId }) => {

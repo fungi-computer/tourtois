@@ -152,7 +152,12 @@ export function Desktop(props: DesktopProps) {
   // lives across directory polls; only a changed App set re-reads it. The
   // owner can arrive before the directory's first read, which is no change.
   const catalog = JSON.stringify(
-    props.apps.map((app) => [app.surfaceId, app.releaseId, app.availability]),
+    props.apps.map((app) => [
+      app.surfaceId,
+      app.releaseId,
+      app.authorityVersion,
+      app.availability,
+    ]),
   );
   const readCatalog = useRef<string | null>(null);
   const appsLoading = props.loading;
@@ -942,6 +947,7 @@ function ArrangedDesktop({
                       gillId: item.gillId,
                     }}
                     releaseId={app.releaseId}
+                    authorityVersion={app.authorityVersion}
                     mount={props.mountSurface}
                     editing={editing}
                     paused={props.paused}

@@ -1,5 +1,39 @@
 # @fungi.computer/tourtois
 
+## 0.58.3
+
+### Patch Changes
+
+- Changes since 0.58.2:
+
+  - perf(hub): keep settings forms out of the Team entry
+  - fix(tourtois): leave the window in use in front when the screen widens
+  - fix(app): a refused permission change asks the App before it moves
+  - fix(tourtois): keep the desktop maximize after a phone width
+  - fix(tourtois): take back the notice that replaced a closed one
+  - fix(tourtois): save the layout before Update and let its offer close
+  - fix(hub): preserve unconfirmed App work across updates
+  - fix(tourtois): retain desktop maximize choice across reloads
+  - fix(ci): hash the App source loaded by two workbench typechecks
+  - fix(windows): preserve automatic recovery and close ownership
+  - fix(desktop): recheck manual page updates behind an input barrier
+  - fix(agar): keep busy windows and unsaved work open silently on polls
+  - fix(tourtois): recover refused windows after a directory poll
+  - fix(hub): update idle desktops across hub releases
+  - fix(hub): move open app windows safely across releases
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.61.1
+  - @fungi.computer/caps@0.30.3
+  - @fungi.computer/nacre@0.25.11
+  - @fungi.computer/parakeet@0.37.0
+  - @fungi.computer/puffball@0.30.6
+  - @fungi.computer/session-wire@0.3.2
+
 ## 0.58.2
 
 ### Patch Changes

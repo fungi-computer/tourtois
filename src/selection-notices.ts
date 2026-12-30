@@ -6,9 +6,11 @@ export type ReloadResult = "moved" | "waiting" | "stayed";
 
 /** How the notice acts on the desktop it speaks for. */
 export type NoticeDesktop = Readonly<{
-  windowIds: () => readonly string[];
   /** Replace one window, asking its App first. */
   reloadWindow: (windowId: string) => Promise<ReloadResult>;
+  /** Ask the host for a fresh safety check; never directly navigate. */
+  requestPageUpdate: (() => void) | undefined;
+  /** Previous page hosts cannot check departure; explicitly warn before reloading. */
   reloadPage: () => void;
 }>;
 
@@ -25,7 +27,7 @@ const words = {
   },
   stale: {
     title: "Fungi was updated",
-    description: "Reload to finish updating this desktop.",
+    description: "Update your desktop; open Apps will ask to save first.",
   },
 } as const;
 
@@ -33,6 +35,7 @@ const words = {
 export type NoticeSurface = Readonly<{
   show: (
     notice: Readonly<{
+      action: "Update" | "Reload page" | "Reload" | undefined;
       title: string;
       description: string | undefined;
       reload: (() => void) | undefined;
@@ -46,25 +49,31 @@ let toasts = 0;
 const standingToastId = () => `${toastId}-${String(toasts)}`;
 
 const standingToast: NoticeSurface = {
-  show: ({ title, description, reload }) => {
+  show: ({ title, description, reload, action }) => {
     toast(title, {
       id: standingToastId(),
       toasterId: WORKBENCH_STANDING,
       duration: Infinity,
-      closeButton: true,
-      dismissible: true,
+      closeButton: action !== "Reload page",
+      dismissible: action !== "Reload page",
+      // A closed toast is gone: the next one needs an id of its own.
+      // A toast the code dismissed reports late, after the next one stands.
+      onDismiss: ({ id }) => {
+        if (id === standingToastId()) toasts += 1;
+      },
       description,
-      action: reload
-        ? {
-            label: "Reload",
-            onClick: (event) => {
-              // The notice stays and changes: closed and reopened under one id,
-              // it would be lost.
-              event.preventDefault();
-              reload();
-            },
-          }
-        : undefined,
+      action:
+        action && reload
+          ? {
+              label: action,
+              onClick: (event) => {
+                // The notice stays and changes: closed and reopened under one id,
+                // it would be lost.
+                event.preventDefault();
+                reload();
+              },
+            }
+          : undefined,
     });
   },
   hide: () => {
@@ -84,9 +93,9 @@ export function createSelectionNotices(
   const waiting = new Set<string>();
   let stuck: ReadonlySet<string> = new Set();
   let staleShell = false;
+  let stalePage = false;
   let shown: keyof typeof words | undefined;
-  /** The person asked for the page: it goes once the last window has moved. */
-  let pageWanted = false;
+  let outcome: string | undefined;
   const listeners = new Set<() => void>();
 
   const reloadWindow = async (windowId: string) => {
@@ -99,35 +108,43 @@ export function createSelectionNotices(
     stuck: async () => {
       await Promise.all([...stuck].map(reloadWindow));
     },
-    /**
-     * The page goes last: every window is replaced first, which is how its App
-     * saves what is unsent. An App that keeps its window keeps the page too.
-     */
-    stale: async () => {
-      const results = await Promise.all(
-        desktop.windowIds().map(desktop.reloadWindow),
-      );
-      pageWanted = results.includes("waiting") && !results.includes("stayed");
-      if (results.every((result) => result === "moved")) desktop.reloadPage();
+    /** A window replacement is not permission to leave the whole page. */
+    stale: () => {
+      if (desktop.requestPageUpdate) desktop.requestPageUpdate();
+      else desktop.reloadPage();
+      return Promise.resolve();
     },
   };
 
-  const render = () => {
+  const render = (repeat = false) => {
     let next: keyof typeof words | undefined;
-    if (stuck.size > 0) next = "stuck";
+    if (stalePage || staleShell) next = "stale";
+    else if (stuck.size > 0) next = "stuck";
     else if (waiting.size > 0) next = "waiting";
-    else if (staleShell) next = "stale";
     // Said once: a notice the person closed stays closed until it changes.
-    if (next === shown) return;
+    if (next === shown && !repeat) return;
     shown = next;
     if (next === undefined) {
       surface.hide();
       return;
     }
     const { title, description } = words[next];
+    const previousPage = next === "stale" && !desktop.requestPageUpdate;
     surface.show({
+      action:
+        next === "waiting"
+          ? undefined
+          : next === "stale"
+            ? previousPage
+              ? "Reload page"
+              : "Update"
+            : "Reload",
       title,
-      description,
+      description: previousPage
+        ? "Save or copy unsent text, then reload this page to update; anything still unsent will be lost."
+        : next === "stale"
+          ? (outcome ?? description)
+          : description,
       reload:
         next === "waiting"
           ? undefined
@@ -148,14 +165,15 @@ export function createSelectionNotices(
       for (const listener of listeners) listener();
     }
     render();
-    if (pageWanted && waiting.size === 0 && stuck.size === 0) {
-      pageWanted = false;
-      void reload.stale();
-    }
   };
 
   return {
     set,
+    stalePage: (message?: string) => {
+      stalePage = true;
+      if (message !== undefined) outcome = message;
+      render(message !== undefined);
+    },
     staleShell: (): void => {
       staleShell = true;
       render();
@@ -163,7 +181,6 @@ export function createSelectionNotices(
     /** The directory names the running shell again: nothing to reload for. */
     currentShell: (): void => {
       staleShell = false;
-      pageWanted = false;
       render();
     },
     /** Forget the windows that are closed. */

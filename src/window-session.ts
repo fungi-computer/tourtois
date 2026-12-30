@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { z } from "zod";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
@@ -29,6 +29,8 @@ const sessionBase = {
   tiled: z.boolean(),
   /** The focused window's surface, raised last so it stays on top. */
   active: z.string().nullable(),
+  /** The surface whose window was maximized, if one was. */
+  zoomed: z.string().exactOptional(),
   /** Open windows in tiling order, minimized ones included. */
   windows: z.array(savedWindowSchema).max(16),
   /** The surfaces stacked over the other tiles, front last. */
@@ -41,10 +43,32 @@ export const windowSessionSchema = z.object(sessionBase);
 export type WindowSession = z.output<typeof windowSessionSchema>;
 export type WindowPlacement = z.infer<typeof frameSchema>;
 
+/** JSON omits an absent zoom instead of storing an undefined value. */
+function withZoom(
+  session: WindowSession,
+  zoomed: string | undefined,
+): WindowSession {
+  const next = { ...session };
+  const active = session.windows.find(
+    (item) => item.surfaceId === session.active,
+  );
+  const zoom = session.windows.find((item) => item.surfaceId === zoomed);
+  if (
+    zoomed === undefined ||
+    !zoom ||
+    zoom.minimized ||
+    (active !== undefined && active.surfaceId !== zoomed && !active.floats)
+  )
+    delete next.zoomed;
+  else next.zoomed = zoomed;
+  return next;
+}
+
 /** What the shell reads from layout and windows to describe the session. */
 export type WindowSessionSnapshot = Readonly<{
   tiled: boolean;
   activeWindowId: string | null;
+  zoomedWindowId: string | null;
   /** Window ids stacked over the other tiles, front last. */
   stacking: readonly string[];
   windows: readonly Readonly<{
@@ -57,6 +81,27 @@ export type WindowSessionSnapshot = Readonly<{
 }>;
 
 const windowIdFor = (surfaceId: string) => "app:" + surfaceId;
+
+/** A phone presents one tile but keeps the desktop's saved layout choices. */
+function snapshotForDevice(
+  snapshot: WindowSessionSnapshot,
+  phone: boolean,
+  desktop: Pick<
+    WindowSessionSnapshot,
+    "tiled" | "stacking" | "zoomedWindowId" | "activeWindowId"
+  >,
+): WindowSessionSnapshot {
+  if (!phone) return snapshot;
+  return {
+    ...snapshot,
+    ...desktop,
+    // Without a desktop zoom, focus still follows the phone's current tile.
+    activeWindowId:
+      desktop.zoomedWindowId === null
+        ? snapshot.activeWindowId
+        : desktop.activeWindowId,
+  };
+}
 
 /** Where a new window floats until the person moves it. */
 export const cascade = (index: number): WindowPlacement => ({
@@ -79,8 +124,13 @@ export function windowSessionFrom(
   const active = snapshot.windows.find(
     (item) => item.windowId === snapshot.activeWindowId,
   );
+  const zoomed = snapshot.windows.find(
+    (item) =>
+      item.windowId === snapshot.zoomedWindowId && item.status !== "minimized",
+  );
   return windowSessionSchema.parse({
     tiled: snapshot.tiled,
+    ...(zoomed && { zoomed: zoomed.surfaceId }),
     active:
       active &&
       windows.some(
@@ -122,16 +172,21 @@ export function sessionWhileRestoring(
     if (open.has(merged[index]?.surfaceId ?? "")) index += 1;
     else merged.splice(index, 1);
   }
-  return windowSessionSchema.parse({
-    tiled: current.tiled,
-    active: current.active ?? stored.active,
-    windows: merged.slice(0, 16),
-    // What the person stacked since stands over what is not back yet.
-    stacking: [
-      ...stored.stacking.filter((id) => !current.stacking.includes(id)),
-      ...current.stacking,
-    ].slice(-16),
-  });
+  return windowSessionSchema.parse(
+    withZoom(
+      {
+        tiled: current.tiled,
+        active: current.active ?? stored.active,
+        windows: merged.slice(0, 16),
+        // What the person stacked since stands over what is not back yet.
+        stacking: [
+          ...stored.stacking.filter((id) => !current.stacking.includes(id)),
+          ...current.stacking,
+        ].slice(-16),
+      },
+      current.zoomed ?? stored.zoomed,
+    ),
+  );
 }
 
 /** The stored session without the windows the person has since closed. */
@@ -142,7 +197,12 @@ function withoutClosed(
   return closed.size === 0
     ? stored
     : {
-        ...stored,
+        ...withZoom(
+          stored,
+          stored.zoomed !== undefined && closed.has(stored.zoomed)
+            ? undefined
+            : stored.zoomed,
+        ),
         active:
           stored.active !== null && closed.has(stored.active)
             ? null
@@ -552,15 +612,26 @@ function mergeWindowSession(
         ...remote.stacking.filter((id) => !incoming.has(id)),
         ...current.stacking,
       ];
-  const parsed = windowSessionSchema.safeParse({
-    tiled: base?.tiled === current.tiled ? remote.tiled : current.tiled,
-    active:
-      active && merged.has(active) && !merged.get(active)?.minimized
-        ? active
-        : null,
-    windows,
-    stacking: stacking.filter((id) => merged.has(id)).slice(-16),
-  });
+  const zoomed =
+    base?.zoomed === current.zoomed ? remote.zoomed : current.zoomed;
+  const parsed = windowSessionSchema.safeParse(
+    withZoom(
+      {
+        tiled: base?.tiled === current.tiled ? remote.tiled : current.tiled,
+        active:
+          active && merged.has(active) && !merged.get(active)?.minimized
+            ? active
+            : null,
+        windows,
+        stacking: stacking.filter((id) => merged.has(id)).slice(-16),
+      },
+      zoomed !== undefined &&
+        merged.has(zoomed) &&
+        !merged.get(zoomed)?.minimized
+        ? zoomed
+        : undefined,
+    ),
+  );
   if (!parsed.success)
     throw new WindowSessionError(
       "window_limit",
@@ -776,6 +847,7 @@ export type RestorableApp = Readonly<{
 const arrangementOf = (session: WindowSession): string =>
   JSON.stringify([
     session.tiled,
+    session.zoomed ?? null,
     session.stacking,
     session.windows.map((item) => [
       item.surfaceId,
@@ -816,6 +888,8 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     /** Give the layout the kept stacking before the windows' panes exist. */
     restoreStacking: (windowIds: readonly string[]) => void;
     interacting: boolean;
+    /** Maximize once the window's pane is registered; null restores all. */
+    zoom: (windowId: string | null) => void;
     /** A phone is always tiled, so it neither reads nor overwrites the choice. */
     phone: boolean;
     onTiledChange: ((tiled: boolean) => void) | undefined;
@@ -825,6 +899,58 @@ export type WindowSessionInput<App extends RestorableApp = AppDirectoryApp> =
     /** Shown to the person as a toast; the session is never lost silently. */
     onError: (message: string) => void;
   }>;
+
+/** A newer open-window choice supersedes the stored desktop maximize. */
+function zoomForRestore(
+  stored: WindowSession,
+  current: Pick<WindowSessionInput, "phone" | "manager">,
+  asked: string | undefined,
+): string | null {
+  const zoomed =
+    stored.zoomed === undefined ? undefined : windowIdFor(stored.zoomed);
+  const chosenOther =
+    asked !== zoomed &&
+    current.manager.read().windows.some((item) => item.windowId === asked);
+  return zoomed !== undefined && !current.phone && !chosenOther ? zoomed : null;
+}
+
+/** What widening changes in the layout; null leaves the person's view alone. */
+function zoomOnWidening(
+  snapshot: WindowSessionInput["snapshot"],
+  preferred: string | null,
+  floats: (windowId: string) => boolean,
+): Readonly<{ zoom: string | null; focus: string | null }> | null {
+  const { activeWindowId: active, tiled, windows } = snapshot;
+  const shown = windows.some(
+    (item) => item.windowId === preferred && item.status !== "minimized",
+  );
+  const zoom = shown ? preferred : null;
+  if (zoom === snapshot.zoomedWindowId) return null;
+  if (zoom === null || active === null || active === zoom)
+    return { zoom, focus: zoom };
+  // Another window brought forward at phone width is the newer choice, unless
+  // it floats over the maximized one. Only a tiled desktop has such windows.
+  return tiled && floats(active) ? { zoom, focus: active } : null;
+}
+
+/** Seed Grove if needed, exclude closed windows, then normalize active/zoom. */
+function sessionForRestore(
+  read: LoadedSession | null,
+  current: Pick<WindowSessionInput, "inboxSurfaceId" | "bounds">,
+  onboarding: boolean,
+  closed: ReadonlySet<string>,
+): WindowSession | null {
+  const wanted = withGroveWindow(
+    read,
+    current.inboxSurfaceId === null
+      ? null
+      : { surfaceId: current.inboxSurfaceId, bounds: current.bounds },
+    onboarding,
+  );
+  if (wanted === null) return null;
+  const kept = withoutClosed(wanted, closed);
+  return withZoom(kept, kept.zoomed);
+}
 
 /**
  * Restore the member's windows once the App directory is known, then keep
@@ -857,12 +983,28 @@ export function useWindowSession<App extends RestorableApp>(
   const preferredTiled = useRef(true);
   // A phone stacks nothing: it keeps the desktop's order as it was.
   const preferredStacking = useRef<readonly string[]>([]);
+  // A phone's one-pane layout does not change the desktop's maximize.
+  const preferredZoom = useRef<string | null>(null);
+  const preferredActive = useRef<string | null>(null);
   // Which windows float over the tiles: seeded from the stored session, then
   // whatever the person chooses.
   const floatSeeds = useRef(new Map<string, boolean>());
   const [chosenFloats, setChosenFloats] = useState<
     ReadonlyMap<string, boolean>
   >(new Map());
+  // The stored maximized window, until its pane is there to take the zoom. A
+  // phone sets no such wish: its choice stays in `preferredZoom` until the page
+  // is wide again.
+  const [zoomWanted, setZoomWanted] = useState<
+    Readonly<{ windowId: string; focus: FocusRequest }> | undefined
+  >(undefined);
+  // Focusing renders at once, before React clears the wish above: without this
+  // the next render gave the turn back again, without end.
+  const zoomSettled = useRef(false);
+  // At phone width the layout's maximize is the phone's own. This stays set
+  // until the desktop's choice is back in the layout.
+  const awayFromDesktop = useRef(false);
+  const [, renderDesktopAgain] = useReducer((count: number) => count + 1, 0);
   const setWindowFloats = useCallback((windowId: string, floats: boolean) => {
     setChosenFloats((current) => new Map(current).set(windowId, floats));
   }, []);
@@ -875,11 +1017,78 @@ export function useWindowSession<App extends RestorableApp>(
   // The surfaces this page has shown, and those of them since closed.
   const openHere = useRef(new Set<string>());
   const closedHere = useRef(new Set<string>());
+  // Both the early pending-save read and the directory-ready restore seed the
+  // same existing pair; neither waits for the phone's presentation to settle.
+  function rememberActiveZoom(session: WindowSession) {
+    preferredZoom.current =
+      session.zoomed === undefined ? null : windowIdFor(session.zoomed);
+    preferredActive.current =
+      session.active === null ? null : windowIdFor(session.active);
+  }
+  /** Setup may still be starting; only a pending first launch seeds Grove. */
+  function prepareFirstLaunch(status: Awaited<ReturnType<typeof setupStatus>>) {
+    // Not spent: the first launch waits for the host's setup to begin.
+    if (status === "unknown" || status === "silent") setAwaitingSetup(true);
+    if (status === "silent") setSetupSilent(true);
+    const current = latest.current;
+    const firstLaunch = status === "pending";
+    const onboarding = firstLaunch && current.inboxSurfaceId !== null;
+    // Grove can install after the directory arrives on a new trial.
+    if (firstLaunch && !onboarding) setAwaitingGrove(true);
+    return { current, onboarding };
+  }
+  function restoreStored(
+    stored: WindowSession,
+    current: WindowSessionInput<App>,
+    hasStoredChoice: boolean,
+  ) {
+    if (!current.apps) return;
+    // A first launch has no stored choice: it keeps the host's tiling.
+    if (hasStoredChoice) {
+      preferredTiled.current = stored.tiled;
+      current.onTiledChange?.(stored.tiled);
+    }
+    const launches = restorableLaunches(
+      stored,
+      current.apps,
+      current.launchFor,
+    );
+    for (const { launch, frame, floats } of launches) {
+      seeds.current.set(launch.windowId, frame);
+      floatSeeds.current.set(launch.windowId, floats);
+    }
+    preferredStacking.current = stored.stacking.map(windowIdFor);
+    current.restoreStacking(preferredStacking.current);
+    const asked = current.focusRequest()?.windowId;
+    rememberActiveZoom(stored);
+    const zoomed = zoomForRestore(stored, current, asked);
+    const { focus, settled } = restoreWindows(
+      launches,
+      stored.active,
+      current.manager,
+      current.focusRequest,
+    );
+    // Raising happens now; keyboard focus enters once the pane has rendered.
+    if (focus) latest.current.focusWindow(focus);
+    // A removed App has no window, so no pane will ever take its maximize.
+    if (current.manager.read().windows.some((item) => item.windowId === zoomed))
+      setZoomWanted({
+        windowId: String(zoomed),
+        focus: current.focusRequest(),
+      });
+    // Every window exists now; only the Apps' own openings remain unsettled.
+    pendingStored.current = null;
+    setRestored(true);
+    return settled;
+  }
   useEffect(() => {
     reading.current ??= store.load();
     reading.current.then(
       (read) => {
         if (read?.retiredChat !== null || started.current) return;
+        // Pending saves begin here, before the directory permits restoration.
+        // A phone must already keep the desktop's pair in those saves.
+        rememberActiveZoom(read.session);
         pendingStored.current = read.session;
         sentArrangement.current ??= arrangementOf(read.session);
         setWaiting(read.session);
@@ -901,57 +1110,19 @@ export function useWindowSession<App extends RestorableApp>(
                 latest.current.onError(message);
               })
             : "none";
-        const firstLaunch = status === "pending";
-        // Not spent: the first launch waits for the host's setup to begin.
-        if (status === "unknown" || status === "silent") setAwaitingSetup(true);
-        if (status === "silent") setSetupSilent(true);
-        const current = latest.current;
-        // Grove installs in the background on a new trial: a first launch
-        // that finds no Grove yet opens it once it is there.
-        const onboarding = firstLaunch && current.inboxSurfaceId !== null;
-        if (firstLaunch && !onboarding) setAwaitingGrove(true);
-        const wanted = withGroveWindow(
+        const { current, onboarding } = prepareFirstLaunch(status);
+        const stored = sessionForRestore(
           read,
-          current.inboxSurfaceId === null
-            ? null
-            : { surfaceId: current.inboxSurfaceId, bounds: current.bounds },
+          current,
           onboarding,
+          closedHere.current,
         );
-        const stored = wanted && withoutClosed(wanted, closedHere.current);
         pendingStored.current = stored;
         if (read === null) automaticSeed.current = stored;
         setLoaded(true);
-        if (!stored || !current.apps) return;
-        // A first launch has no stored choice: it keeps the host's tiling.
-        if (read !== null) {
-          preferredTiled.current = stored.tiled;
-          current.onTiledChange?.(stored.tiled);
-        }
-        const launches = restorableLaunches(
-          stored,
-          current.apps,
-          current.launchFor,
-        );
-        for (const { launch, frame, floats } of launches) {
-          seeds.current.set(launch.windowId, frame);
-          floatSeeds.current.set(launch.windowId, floats);
-        }
-        preferredStacking.current = stored.stacking.map(windowIdFor);
-        current.restoreStacking(preferredStacking.current);
-        const { focus, settled } = restoreWindows(
-          launches,
-          stored.active,
-          current.manager,
-          current.focusRequest,
-        );
-        // `focusWindow` raises the window now and moves keyboard focus into
-        // its pane on the next animation frame, once the pane has rendered.
-        if (focus) latest.current.focusWindow(focus);
-        // Every window exists now: what the restore still waits for is each
-        // App's own opening, which setup and saving do not depend on.
-        pendingStored.current = null;
-        setRestored(true);
-        await settled;
+        const settling =
+          stored && restoreStored(stored, current, read !== null);
+        if (settling) await settling;
       } catch (cause) {
         console.error("Open windows could not be restored", cause);
         latest.current.onError(
@@ -1122,6 +1293,54 @@ export function useWindowSession<App extends RestorableApp>(
     },
     [],
   );
+  function restoreZoom(wanted: NonNullable<typeof zoomWanted>) {
+    const inUse = wanted.focus?.windowId;
+    const newer = input.focusRequest()?.windowId !== inUse;
+    const zoomed = input.snapshot.zoomedWindowId;
+    if (!newer && zoomed === null) {
+      input.zoom(wanted.windowId);
+      return;
+    }
+    zoomSettled.current = true;
+    setZoomWanted(undefined);
+    // Maximizing takes the front. A window floating over it that was in use
+    // gets it back.
+    if (
+      !newer &&
+      inUse !== undefined &&
+      inUse !== zoomed &&
+      floatSeeds.current.get(inUse) === true
+    )
+      input.focusWindow(inUse);
+  }
+  /** A page leaving phone width takes back the desktop's maximize. */
+  function returnDesktopZoom() {
+    const change = zoomOnWidening(
+      input.snapshot,
+      preferredZoom.current,
+      (windowId) =>
+        (chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId)) ===
+        true,
+    );
+    if (change === null) return;
+    input.zoom(change.zoom);
+    if (change.focus !== null) input.focusWindow(change.focus);
+  }
+  useEffect(() => {
+    if (input.phone || !awayFromDesktop.current) return;
+    // Cleared first: focusing renders at once and must not come back here.
+    awayFromDesktop.current = false;
+    // An unfinished restore applies the stored choice itself.
+    if (!restored || zoomWanted !== undefined) return;
+    returnDesktopZoom();
+    renderDesktopAgain();
+  });
+  // Tried after each render, as the pane arrives. A window the person brought
+  // forward or maximized meanwhile is their newer choice.
+  useEffect(() => {
+    if (zoomWanted === undefined || zoomSettled.current || input.phone) return;
+    restoreZoom(zoomWanted);
+  });
   const openNow = new Set(snapshot.windows.map((item) => item.surfaceId));
   for (const id of openHere.current)
     if (!openNow.has(id)) closedHere.current.add(id);
@@ -1129,14 +1348,32 @@ export function useWindowSession<App extends RestorableApp>(
     openHere.current.add(id);
     closedHere.current.delete(id);
   }
-  if (!phone && restored) preferredStacking.current = snapshot.stacking;
-  const session = windowSessionFrom({
-    ...snapshot,
-    stacking: phone ? preferredStacking.current : snapshot.stacking,
-    frames: new Map([...seeds.current, ...reported]),
-    floats: new Map([...floatSeeds.current, ...chosenFloats]),
-    tiled: phone ? preferredTiled.current : snapshot.tiled,
-  });
+  const desktopZoom = zoomWanted?.windowId ?? snapshot.zoomedWindowId;
+  if (phone) awayFromDesktop.current = true;
+  // The first wide render still shows the phone's layout.
+  const holdDesktop = phone || awayFromDesktop.current;
+  if (!holdDesktop && restored) {
+    preferredStacking.current = snapshot.stacking;
+    preferredZoom.current = desktopZoom;
+    preferredActive.current = snapshot.activeWindowId;
+  }
+  const session = windowSessionFrom(
+    snapshotForDevice(
+      {
+        ...snapshot,
+        zoomedWindowId: desktopZoom,
+        frames: new Map([...seeds.current, ...reported]),
+        floats: new Map([...floatSeeds.current, ...chosenFloats]),
+      },
+      holdDesktop,
+      {
+        tiled: preferredTiled.current,
+        stacking: preferredStacking.current,
+        zoomedWindowId: preferredZoom.current,
+        activeWindowId: preferredActive.current,
+      },
+    ),
+  );
   // Until the stored windows are back, store them beside the open ones.
   const stored =
     restored || pendingStored.current === null
@@ -1193,6 +1430,11 @@ export function useWindowSession<App extends RestorableApp>(
   };
   const saveNow = useRef(save);
   saveNow.current = save;
+  /** Send what is not yet saved, ahead of any save still unanswered. */
+  const saveForLeaving = useCallback(() => {
+    saveNow.current();
+    store.flush();
+  }, [store]);
   useEffect(() => {
     if (!savable || saved.current === body) return;
     sentArrangement.current ??= arrangement;
@@ -1212,20 +1454,18 @@ export function useWindowSession<App extends RestorableApp>(
   useEffect(() => {
     // A closing or reloading tab runs no more timers. Capture runs before the
     // host's own `pagehide` listener takes this desktop down.
-    const leaving = () => {
-      saveNow.current();
-      store.flush();
-    };
     const hidden = () => {
-      if (document.visibilityState === "hidden") leaving();
+      if (document.visibilityState === "hidden") saveForLeaving();
     };
-    window.addEventListener("pagehide", leaving, { capture: true });
+    window.addEventListener("pagehide", saveForLeaving, { capture: true });
     document.addEventListener("visibilitychange", hidden);
     return () => {
-      window.removeEventListener("pagehide", leaving, { capture: true });
+      window.removeEventListener("pagehide", saveForLeaving, {
+        capture: true,
+      });
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [store]);
+  }, [saveForLeaving]);
   /** Where the next open of this window floats: the frame and floating are seeded. */
   const placeFloating = useCallback(
     (windowId: string, frame: WindowPlacement) => {
@@ -1244,6 +1484,7 @@ export function useWindowSession<App extends RestorableApp>(
     /** What a first launch still waiting for Grove's window says, or null. */
     firstChatWait,
     placeFloating,
+    saveForLeaving,
     floatsOf: (windowId: string): boolean =>
       chosenFloats.get(windowId) ?? floatSeeds.current.get(windowId) ?? false,
     setWindowFloats,
