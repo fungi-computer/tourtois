@@ -65,6 +65,7 @@ export function SurfaceGill({
   size,
   target,
   releaseId,
+  authorityVersion,
   mount,
   editing,
   events,
@@ -81,6 +82,7 @@ export function SurfaceGill({
    * instead, so what they typed or scrolled is never thrown away.
    */
   releaseId: string | null;
+  authorityVersion?: number;
   mount: SurfaceMount;
   editing: boolean;
   events?: SurfaceEvents;
@@ -140,12 +142,13 @@ export function SurfaceGill({
   // only when that loses nothing: the widget failed, or the person never used
   // it. Otherwise it waits for the person's own Update, as App windows do, for
   // a draft or a half-filled form stays in the frame whatever has focus.
-  const [mountedRelease, setMountedRelease] = useState(releaseId);
+  const selection = JSON.stringify([releaseId, authorityVersion]);
+  const [mountedRelease, setMountedRelease] = useState(selection);
   const [touched, setTouched] = useState(false);
-  const newer = releaseId !== mountedRelease;
+  const newer = selection !== mountedRelease;
   useEffect(() => {
-    if (newer && (failed || !touched)) setMountedRelease(releaseId);
-  }, [newer, failed, touched, releaseId]);
+    if (newer && (failed || !touched)) setMountedRelease(selection);
+  }, [newer, failed, touched, selection]);
   useEffect(() => {
     // A click or key inside the sandboxed frame never reaches this document,
     // but it moves focus into the frame: the window blurs and the frame becomes
@@ -290,7 +293,7 @@ export function SurfaceGill({
                   })
                   .then((mayGo) => {
                     if (mayGo && live.current === frame)
-                      setMountedRelease(releaseId);
+                      setMountedRelease(selection);
                   });
               }}
             >

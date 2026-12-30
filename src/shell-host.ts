@@ -203,13 +203,16 @@ function shellRefusals(
   workbench: Pick<TeamWorkbenchHostHandle, "watchShellRefusals">,
 ): PlatformControls["subscribeShellRefusals"] {
   if (!workbench.watchShellRefusals) return undefined;
-  const listeners = new Set<(runningReleaseId?: string) => void>();
+  const listeners = new Set<
+    (runningReleaseId?: string, runningAuthority?: string) => void
+  >();
   let watching: Promise<void> | undefined;
   return (listener) => {
     listeners.add(listener);
     watching ??= workbench
-      .watchShellRefusals?.((runningReleaseId) => {
-        for (const notify of listeners) notify(runningReleaseId);
+      .watchShellRefusals?.((runningReleaseId, runningAuthority) => {
+        for (const notify of listeners)
+          notify(runningReleaseId, runningAuthority);
         return Promise.resolve();
       })
       .catch((cause: unknown) => {
@@ -365,10 +368,13 @@ export function createTourtoisShell(
     return {
       setVisibility: (visibility) => handle.setVisibility(visibility),
       reconfigure: (nextLaunch) => handle.reconfigure(childLaunch(nextLaunch)),
-      requestClose: (replacement) =>
-        handle.requestClose(
-          replacement === undefined ? undefined : childLaunch(replacement),
-        ),
+      requestClose: (replacement, mode) =>
+        mode === "automatic" && workbench.automaticReplacement !== true
+          ? Promise.resolve(false)
+          : handle.requestClose(
+              replacement === undefined ? undefined : childLaunch(replacement),
+              mode,
+            ),
       requestBack: () => handle.requestBack(),
       requestForward: () => handle.requestForward(),
       activateNavigation: (activation) => handle.activateNavigation(activation),
@@ -396,6 +402,8 @@ export function createTourtoisShell(
   let watching: Promise<void> | undefined;
   const platform: PlatformControls = {
     subscribeShellRefusals: shellRefusals(workbench),
+    checkPageUpdate: workbench.checkPageUpdate,
+    reportWindowRecovery: workbench.reportWindowRecovery,
     prepareReplacement:
       workbench.prepareReplacement &&
       ((launch) =>

@@ -9,8 +9,11 @@ import { sameOfferedComputers } from "./app-launch.js";
 type AppWindow = ReturnType<AppWindowManager["read"]>["windows"][number];
 
 export type AppWindowReconciliationTrigger =
-  | Readonly<{ kind: "background-directory-update" }>
-  | Readonly<{ kind: "selection-changed" }>;
+  | Readonly<{
+      kind: "background-directory-update";
+      follow: (launch: AppLaunchDescriptor) => Promise<boolean>;
+    }>
+  | Readonly<{ kind: "selection-changed"; automatic?: boolean }>;
 
 export type AppWindowReconciliationAction = "close" | "replace" | "reconfigure";
 
@@ -23,6 +26,7 @@ export async function reconcileAppDirectory<A extends { surfaceId: string }>(
     currentLaunch?: AppLaunchDescriptor,
   ) => AppLaunchDescriptor | null,
   onFailure: (action: AppWindowReconciliationAction, cause: unknown) => void,
+  follow: (launch: AppLaunchDescriptor) => Promise<boolean>,
 ): Promise<void> {
   await Promise.all(
     appWindows.read().windows.map(async (open) => {
@@ -31,7 +35,7 @@ export async function reconcileAppDirectory<A extends { surfaceId: string }>(
         open.launch,
         apps,
         launchFor,
-        { kind: "background-directory-update" },
+        { kind: "background-directory-update", follow },
         onFailure,
       );
     }),
@@ -66,11 +70,13 @@ export async function reconcileAppWindowFromDirectory<
   );
   const next = app ? launchFor(app, current.launch) : null;
   if (
+    trigger.kind === "background-directory-update" &&
     next &&
-    !(trigger.kind === "selection-changed"
-      ? appLaunchRequiresReplacement(current.launch, next)
-      : appLaunchRequiresDirectoryUpdate(current.launch, next))
+    next.releaseId !== current.launch.releaseId
   ) {
+    return trigger.follow(current.launch);
+  }
+  if (next && !appLaunchRequiresReplacement(current.launch, next)) {
     // The same mount keeps its iframe; only the Computers its status bar
     // offers follow the Team's current grants and names. An unreadable
     // inventory offers nothing new, so the window keeps its last offer.
@@ -121,6 +127,8 @@ export async function reconcileAppWindowFromDirectory<
         onFailure("reconfigure", cause);
         return false;
       }
+      // A new mount drops the frame's work, so it takes the move that asks first.
+      return trigger.follow(current.launch);
     }
   }
 
@@ -134,6 +142,9 @@ export async function reconcileAppWindowFromDirectory<
         windowIsOpening(current.status)
           ? { ...next, openRequest: current.launch.openRequest }
           : next,
+        trigger.kind === "selection-changed" && trigger.automatic
+          ? "automatic"
+          : undefined,
       );
     else await appWindows.close(current.windowId);
   } catch (cause) {
@@ -161,28 +172,8 @@ export function appLaunchRequiresReplacement(
   );
 }
 
-function appLaunchRequiresDirectoryUpdate(
-  current: AppLaunchDescriptor,
-  next: AppLaunchDescriptor,
-): boolean {
-  return (
-    next.appId !== current.appId ||
-    next.surfaceId !== current.surfaceId ||
-    stableLaunchHref(next.href, true, next.releaseId !== current.releaseId) !==
-      stableLaunchHref(current.href, true, next.releaseId !== current.releaseId)
-  );
-}
-
-function stableLaunchHref(
-  href: string,
-  ignoreReleaseId = false,
-  ignoreAuthorityVersion = false,
-): string {
+function stableLaunchHref(href: string): string {
   const url = new URL(href, "https://tourtois.invalid");
-  if (ignoreReleaseId) url.searchParams.delete("releaseId");
-  // A promotion changes both selection facts. Leave the admitted mount alone
-  // until Reload; other authority/permission changes still reconcile normally.
-  if (ignoreAuthorityVersion) url.searchParams.delete("authorityVersion");
   return url.pathname + url.search;
 }
 

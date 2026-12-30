@@ -14,16 +14,18 @@ import {
 export type Desktop = Readonly<{
   listedApps: readonly AppDirectoryApp[] | undefined;
   readSelection: () => Promise<readonly AppDirectoryApp[]>;
-  windowIds: () => readonly string[];
   reloadWindow: (windowId: string) => Promise<ReloadResult>;
+  requestPageUpdate: (() => void) | undefined;
+  reloadPage: () => void;
 }>;
 export type LatestDesktop = { current: Desktop };
 /** Until the desktop's first render has written itself in. */
 const notYet: Desktop = {
   listedApps: undefined,
   readSelection: () => Promise.resolve([]),
-  windowIds: () => [],
   reloadWindow: () => Promise.resolve("stayed"),
+  requestPageUpdate: undefined,
+  reloadPage: () => undefined,
 };
 
 /**
@@ -37,10 +39,12 @@ export function useSelectionRecoveries() {
     widget: createSelectionRecovery<AppDirectoryApp>(),
     shell: createSelectionRecovery<AppDirectoryApp>(),
     notices: createSelectionNotices({
-      windowIds: () => latest.current.windowIds(),
       reloadWindow: (windowId) => latest.current.reloadWindow(windowId),
+      get requestPageUpdate() {
+        return latest.current.requestPageUpdate;
+      },
       reloadPage: () => {
-        window.location.reload();
+        latest.current.reloadPage();
       },
     }),
   }));
@@ -78,26 +82,33 @@ export function useShellRefusalRecovery({
   const surfaceId = roles.shell?.surfaceId;
   /** The shell Release the host says is running, once it has said. */
   const running = useRef<string | undefined>(undefined);
-  const listed = listedApps?.find(
-    (app) => app.surfaceId === surfaceId,
-  )?.releaseId;
+  const listed = listedApps?.find((app) => app.surfaceId === surfaceId);
   useEffect(() => {
-    if (running.current !== undefined && listed === running.current)
+    if (
+      running.current !== undefined &&
+      JSON.stringify([
+        listed?.releaseId,
+        listed?.authorityVersion.toString(),
+      ]) === running.current
+    )
       notices.currentShell();
   }, [listed, notices]);
   useEffect(() => {
     if (!surfaceId) return;
-    return platform.subscribeShellRefusals?.((runningReleaseId) => {
-      running.current = runningReleaseId;
-      void refreshShellSelection({
-        recovery,
-        surfaceId,
-        listed: latest.current.listedApps ?? [],
-        running: runningReleaseId,
-        readApps: () => latest.current.readSelection(),
-        onStale: notices.staleShell,
-        onCurrent: notices.currentShell,
-      });
-    });
+    return platform.subscribeShellRefusals?.(
+      (runningReleaseId, runningAuthority) => {
+        running.current = JSON.stringify([runningReleaseId, runningAuthority]);
+        void refreshShellSelection({
+          recovery,
+          surfaceId,
+          listed: latest.current.listedApps ?? [],
+          running: runningReleaseId,
+          runningAuthority,
+          readApps: () => latest.current.readSelection(),
+          onStale: notices.staleShell,
+          onCurrent: notices.currentShell,
+        });
+      },
+    );
   }, [latest, notices, platform, recovery, surfaceId]);
 }

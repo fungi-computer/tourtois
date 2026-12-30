@@ -16,7 +16,7 @@ export const selectionRetryDelaysMs = [
 ] as const;
 /** How long one refusal is followed before the person is told. */
 export const selectionRetryCeilingMs = 10 * 60_000;
-/** How often one Release's window may be replaced. */
+/** How often one selection's window may be replaced. */
 const replaceLimit = 3;
 /** The read after which a wait that is still going is worth saying. */
 const sayWaitingAfter = 2;
@@ -42,16 +42,34 @@ export type SelectionNotice =
 export type DirectoryApp = Readonly<{
   surfaceId: string;
   releaseId: string | null;
+  authorityVersion?: number;
 }>;
+
+export function launchSelection(launch: AppLaunchDescriptor): string {
+  return JSON.stringify([
+    launch.releaseId,
+    new URL(launch.href, "https://tourtois.invalid").searchParams.get(
+      "authorityVersion",
+    ),
+  ]);
+}
+
+function listedSelection(app: DirectoryApp | undefined): string {
+  return JSON.stringify([
+    app?.releaseId ?? "",
+    app?.authorityVersion?.toString() ?? null,
+  ]);
+}
 
 type Refused<A> = Readonly<{
   key: string;
-  releaseId: string;
+  selection: string;
   readApps: () => Promise<readonly A[]>;
   attempt: (apps: readonly A[]) => Promise<SelectionAttempt>;
   notify?: (notice: SelectionNotice) => void;
   /** The person asked: a wait is worth saying at once. */
   announce?: boolean;
+  listed?: readonly A[] | undefined;
 }>;
 
 type Wait<A> = {
@@ -73,6 +91,15 @@ type Wait<A> = {
  */
 export function createSelectionRecovery<A extends DirectoryApp>() {
   const waits = new Map<string, Wait<A>>();
+  const moving = new Set<Promise<unknown>>();
+  const track = <T>(work: Promise<T>): Promise<T> => {
+    moving.add(work);
+    const finished = () => {
+      moving.delete(work);
+    };
+    void work.then(finished, finished);
+    return work;
+  };
   let reading: Promise<readonly A[]> | undefined;
   /** Apps refused together share one directory read. */
   const read = (readApps: Refused<A>["readApps"]) => {
@@ -85,17 +112,18 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
   const drop = (wait: Wait<A>) => {
     clearTimeout(wait.timer);
     wait.phase = "ended";
-    if (wait.told) wait.refused.notify?.({ kind: "settled" });
+    wait.refused.notify?.({ kind: "settled" });
     wait.told = false;
   };
 
   const finish = (wait: Wait<A>, outcome: SelectionAttempt) => {
-    if (wait.told) wait.refused.notify?.({ kind: "settled" });
+    if (wait.told || outcome.kind === "replaced" || outcome.kind === "gone")
+      wait.refused.notify?.({ kind: "settled" });
     wait.told = false;
     wait.phase = "idle";
-    // Asking again about a kept window would only repeat what was answered.
+    // Only a person’s decision is final. A poll can find a busy window.
     if (outcome.kind === "kept") {
-      wait.replaced = replaceLimit;
+      if (wait.refused.announce) wait.replaced = replaceLimit;
       wait.refused.notify?.({ kind: "kept" });
     } else if (outcome.kind === "replaced") wait.replaced += 1;
     else if (outcome.kind === "failed") {
@@ -110,21 +138,29 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
   ): Promise<SelectionAttempt> => {
     try {
       return await wait.refused.attempt(await apps);
-    } catch (cause) {
+    } catch {
       // The Hub is restarting or the network is down: the next read may answer.
-      console.info("The App directory could not be read yet", cause);
+      console.info("app_directory_read_failed");
       return { kind: "waiting" };
     }
   };
 
   const step = async (wait: Wait<A>, reads: number) => {
     wait.phase = "reading";
-    const outcome = await attempt(wait, read(wait.refused.readApps));
+    const outcome = await attempt(
+      wait,
+      reads === 0 && wait.refused.listed
+        ? Promise.resolve(wait.refused.listed)
+        : read(wait.refused.readApps),
+    );
     // Closed or superseded while the directory was being read.
     if (waits.get(wait.refused.key) !== wait) return outcome;
     if (outcome.kind !== "waiting") {
       finish(wait, outcome);
-      return outcome;
+      // One refused save may be all the window says. A transient automatic
+      // keep (typing, a running answer, or a failed silent save) must retry
+      // after it becomes safe, without requiring another request.
+      if (outcome.kind !== "kept" || wait.refused.announce) return outcome;
     }
     if (Date.now() - wait.since >= selectionRetryCeilingMs) {
       // One refused save may be all an App ever says, so one refusal is enough.
@@ -133,8 +169,12 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
       wait.refused.notify?.({ kind: "gave-up" });
       return outcome;
     }
-    wait.phase = "waiting";
-    if (!wait.told && (wait.refused.announce || reads >= sayWaitingAfter)) {
+    if (outcome.kind === "waiting") wait.phase = "waiting";
+    if (
+      outcome.kind === "waiting" &&
+      !wait.told &&
+      (wait.refused.announce || reads >= sayWaitingAfter)
+    ) {
       wait.told = true;
       wait.refused.notify?.({ kind: "waiting" });
     }
@@ -143,16 +183,20 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
         Math.min(reads, selectionRetryDelaysMs.length - 1)
       ];
     wait.timer = setTimeout(() => {
-      void step(wait, reads + 1);
+      void track(step(wait, reads + 1));
     }, delay);
     return outcome;
   };
 
   return {
+    /** Wait for current reads, admissions and moves, not future retry timers. */
+    async whenIdle(): Promise<void> {
+      while (moving.size > 0) await Promise.all(moving);
+    },
     /** The Hub refused this App. Resolves with what the first read did. */
     refused(refused: Refused<A>): Promise<SelectionRefresh> {
       let wait = waits.get(refused.key);
-      if (wait && wait.refused.releaseId !== refused.releaseId) {
+      if (wait && wait.refused.selection !== refused.selection) {
         drop(wait);
         wait = undefined;
       }
@@ -164,28 +208,33 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
       }
       if (wait && (wait.phase === "gave-up" || wait.replaced >= replaceLimit))
         return Promise.resolve({ kind: "spent" });
+      clearTimeout(wait?.timer);
       const next: Wait<A> = {
         refused,
         replaced: wait?.replaced ?? 0,
-        since: Date.now(),
+        since: wait?.since ?? Date.now(),
         phase: "reading",
         first: Promise.resolve({ kind: "waiting" }),
         told: false,
         timer: undefined,
       };
       waits.set(refused.key, next);
-      next.first = step(next, 0);
+      next.first = track(step(next, 0));
       return next.first;
     },
     /**
      * Someone else read the directory: an App given up on moves if it can.
      */
-    async listed(apps: readonly A[]): Promise<void> {
-      for (const wait of waits.values()) {
-        if (wait.phase !== "gave-up") continue;
-        const outcome = await attempt(wait, Promise.resolve(apps));
-        if (outcome.kind !== "waiting") finish(wait, outcome);
-      }
+    listed(apps: readonly A[]): Promise<void> {
+      return track(
+        (async () => {
+          for (const wait of waits.values()) {
+            if (wait.phase !== "gave-up") continue;
+            const outcome = await attempt(wait, Promise.resolve(apps));
+            if (outcome.kind !== "waiting") finish(wait, outcome);
+          }
+        })(),
+      );
     },
     /** The person reloaded this App: its next refusal starts over. */
     forget(key: string): void {
@@ -200,7 +249,7 @@ export function createSelectionRecovery<A extends DirectoryApp>() {
      */
     keep(live: ReadonlyMap<string, string>): void {
       for (const [key, wait] of waits)
-        if (live.get(key) !== wait.refused.releaseId) {
+        if (live.get(key) !== wait.refused.selection) {
           drop(wait);
           waits.delete(key);
         }
@@ -232,20 +281,26 @@ export function refreshWindowSelection<A extends DirectoryApp>(
     ready: (launch: AppLaunchDescriptor) => Promise<boolean>;
     /** The person's Reload: replace even on the same Release, once admitted. */
     reload?: boolean | undefined;
+    listed?: readonly A[] | undefined;
+    recovered?: (() => void) | undefined;
   }>,
 ): Promise<SelectionRefresh> {
   const { appWindows, launch } = input;
   return input.recovery.refused({
     key: launch.windowId,
-    releaseId: launch.releaseId,
+    selection: launchSelection(launch),
     readApps: input.readApps,
     notify: input.notify,
     announce: input.reload === true,
+    listed: input.listed,
     attempt: async (apps) => {
       const current = appWindows
         .read()
         .windows.find((window) => window.windowId === launch.windowId);
-      if (current?.launch.releaseId !== launch.releaseId)
+      if (
+        !current ||
+        launchSelection(current.launch) !== launchSelection(launch)
+      )
         return { kind: "gone" };
       const app = apps.find((entry) => entry.surfaceId === launch.surfaceId);
       const next = app ? input.launchFor(app, current.launch) : null;
@@ -268,12 +323,25 @@ export function refreshWindowSelection<A extends DirectoryApp>(
         launch,
         apps,
         input.launchFor,
-        { kind: "selection-changed" },
+        { kind: "selection-changed", automatic: true },
         (action, cause) => {
           failure = { kind: "failed", action, cause };
         },
       );
-      if (replaced) return { kind: "replaced" };
+      if (replaced) {
+        const after = appWindows
+          .read()
+          .windows.find((w) => w.windowId === launch.windowId);
+        if (
+          next &&
+          after &&
+          after.generation !== current.generation &&
+          launchSelection(after.launch) === launchSelection(next) &&
+          !after.error
+        )
+          input.recovered?.();
+        return { kind: "replaced" };
+      }
       if (failure !== undefined) return failure;
       // The App was asked to leave this window and kept it.
       return { kind: moves ? "kept" : "waiting" };
@@ -297,12 +365,14 @@ export async function refreshWidgetSelection<A extends DirectoryApp>(
   const { launch } = input;
   const moved = (apps: readonly A[]) => {
     const app = apps.find((entry) => entry.surfaceId === launch.surfaceId);
-    return app !== undefined && app.releaseId !== launch.releaseId;
+    return (
+      app !== undefined && listedSelection(app) !== launchSelection(launch)
+    );
   };
   if (moved(input.listed)) return;
   await input.recovery.refused({
     key: launch.windowId,
-    releaseId: launch.releaseId,
+    selection: launchSelection(launch),
     readApps: input.readApps,
     attempt: (apps) =>
       Promise.resolve({ kind: moved(apps) ? "gone" : "waiting" }),
@@ -321,21 +391,26 @@ export async function refreshShellSelection<A extends DirectoryApp>(
     listed: readonly A[];
     /** The shell Release this desktop runs, where the host names it. */
     running: string | undefined;
+    runningAuthority?: string | undefined;
     readApps: () => Promise<readonly A[]>;
     onStale: () => void;
     /** The directory names the shell this desktop runs: nothing to reload. */
     onCurrent: () => void;
   }>,
 ): Promise<void> {
-  const releaseOf = (apps: readonly A[]) =>
-    apps.find((entry) => entry.surfaceId === input.surfaceId)?.releaseId;
-  const releaseId = input.running ?? releaseOf(input.listed) ?? "";
+  const shell = (apps: readonly A[]) =>
+    apps.find((entry) => entry.surfaceId === input.surfaceId);
+  const listed = shell(input.listed);
+  const selection = JSON.stringify([
+    input.running ?? listed?.releaseId ?? "",
+    input.runningAuthority ?? listed?.authorityVersion?.toString() ?? null,
+  ]);
   await input.recovery.refused({
     key: input.surfaceId,
-    releaseId,
+    selection,
     readApps: input.readApps,
     attempt: (apps) => {
-      const moved = (releaseOf(apps) ?? "") !== releaseId;
+      const moved = listedSelection(shell(apps)) !== selection;
       if (moved) input.onStale();
       else input.onCurrent();
       return Promise.resolve({ kind: moved ? "replaced" : "waiting" });

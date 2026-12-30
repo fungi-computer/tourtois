@@ -415,7 +415,7 @@ export type SettingsHeader = Readonly<{
 
 export type SettingsPagesHandle = Readonly<{
   /** Close unless a person still has to decide about unsaved changes. */
-  requestClose: () => boolean;
+  requestClose: (mode?: "automatic") => boolean;
   /** Go back one page; `true` when there was one. */
   goBack: () => boolean;
 }>;
@@ -617,7 +617,10 @@ export const SettingsPages = forwardRef<
     onHeader({ title, back: backLabel });
   }, [onHeader, title, backLabel]);
   useImperativeHandle(ref, () => ({
-    requestClose: () => requestNavigation(null),
+    requestClose: (mode) =>
+      mode === "automatic"
+        ? [...guards.current].every((read) => read() === "clean")
+        : requestNavigation(null),
     goBack: () => {
       back?.go();
       return back !== undefined;

@@ -1,5 +1,8 @@
 import type { AppLaunchDescriptor } from "./app-windows.js";
-import type { WorkbenchSetupPort } from "@fungi.computer/nacre/workbench";
+import type {
+  TeamWorkbenchHostHandle,
+  WorkbenchSetupPort,
+} from "@fungi.computer/nacre/workbench";
 import type { WorkbenchHostControls } from "@fungi.computer/nacre/workbench";
 import type { WorkbenchDirectory } from "@fungi.computer/nacre/workbench-directory";
 import { AppError } from "@fungi.computer/agar/errors";
@@ -41,6 +44,7 @@ import {
   type SettingsLocation,
 } from "./settings-routes.js";
 export { parseSettingsLocation } from "./settings-routes.js";
+export { WORKBENCH_NOTICES };
 import type { SettingsSectionPorts } from "./settings-sections.js";
 export type {
   SettingsIdentity,
@@ -103,7 +107,15 @@ export type PlatformControls = Readonly<{
   subscribeChanges: (listener: () => void) => () => void;
   /** Hear the host refuse the shell's own doors; absent where it never does. */
   subscribeShellRefusals?:
-    ((listener: (runningReleaseId?: string) => void) => () => void) | undefined;
+    | ((
+        listener: (
+          runningReleaseId?: string,
+          runningAuthority?: string,
+        ) => void,
+      ) => () => void)
+    | undefined;
+  checkPageUpdate?: TeamWorkbenchHostHandle["checkPageUpdate"];
+  reportWindowRecovery?: (() => void) | undefined;
   /** Whether the host admits this launch now; absent where it cannot say. */
   prepareReplacement?:
     ((launch: AppLaunchDescriptor) => Promise<boolean>) | undefined;
