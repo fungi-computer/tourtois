@@ -121,6 +121,7 @@ function ConnectedTourtois({
         <TeamCreditSource
           teamId={connection.team.teamId}
           read={connection.workbench.teamCredit}
+          watch={connection.workbench.watchTeamCredit}
           openBilling={() => {
             connection.workbench.platform.openSettings({ category: "billing" });
           }}

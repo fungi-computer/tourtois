@@ -131,6 +131,7 @@ export type TourtoisShell = Readonly<{
   memberAvatar(): Promise<MemberAvatar | null>;
   /** Absent on a host without credit; null for a member who may not see it. */
   teamCredit?: (() => Promise<TeamCredit | null>) | undefined;
+  watchTeamCredit?: ((onChanged: () => void) => () => void) | undefined;
   /** The Team's Agents, first Agent first; none on a host that offers none. */
   agents(): Promise<readonly TeamAgentFace[]>;
   /** Hear conversations' run state; silent on a host that does not tell it. */
@@ -455,7 +456,12 @@ export function createTourtoisShell(
   return {
     ...(teamCredit && {
       teamCredit: async () =>
-        teamCreditSchema.nullable().parse(await teamCredit()),
+        teamCreditSchema
+          .nullable()
+          .parse(await teamCredit({ readsApprovalQuote: true })),
+    }),
+    ...(workbench.watchTeamCredit && {
+      watchTeamCredit: workbench.watchTeamCredit.bind(workbench),
     }),
     team: async () => teamIdentitySchema.parse(await workbench.team()).team,
     computers: async (input) =>
