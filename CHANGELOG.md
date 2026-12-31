@@ -1,5 +1,21 @@
 # @fungi.computer/tourtois
 
+## 0.60.3
+
+### Patch Changes
+
+- Changes since 0.60.2:
+
+  - fix: keep saved channel refusal explanations readable
+  - fix: finish hosted channel choices and disclose saved refusals
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.66.0
+  - @fungi.computer/nacre@0.28.3
+  - @fungi.computer/parakeet@0.39.3
+  - @fungi.computer/session-wire@0.3.10
+
 ## 0.60.2
 
 ### Patch Changes

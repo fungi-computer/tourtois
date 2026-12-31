@@ -376,6 +376,15 @@
   gap: 8px;
   height: 32px;
 }
+/* An owner must be able to read a refusal, also in a wide window. */
+.tourtois-settings-window .list > .list-row.tourtois-settings-row-wrap {
+  height: auto;
+  min-height: 32px;
+  padding-block: 2px;
+}
+.tourtois-settings-row-wrap > .tourtois-settings-row-label > small {
+  white-space: normal;
+}
 /* An owned App's ways on wrap under its line without a gap. */
 .tourtois-settings-window .list > .list-row.tourtois-settings-step {
   row-gap: 0;
