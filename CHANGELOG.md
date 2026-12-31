@@ -1,5 +1,26 @@
 # @fungi.computer/tourtois
 
+## 0.59.0
+
+### Minor Changes
+
+- Changes since 0.58.4:
+
+  - fix(channels): keep the instructions notice out of the first Team page load
+  - fix(channels): treat every outside writer as a stranger to the owner
+  - feat(channels): choose outside access without private prompt context
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.62.0
+  - @fungi.computer/nacre@0.26.0
+  - @fungi.computer/parakeet@0.38.0
+  - @fungi.computer/session-wire@0.3.4
+
 ## 0.58.4
 
 ### Patch Changes
