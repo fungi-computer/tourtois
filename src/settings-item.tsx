@@ -96,15 +96,24 @@ export function SettingsRow({
   icon,
   title,
   detail,
+  detailWrap = false,
   end,
 }: {
   icon?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
+  /** Keep an explanation whole instead of using the compact one-line detail. */
+  detailWrap?: boolean;
   end?: ReactNode;
 }) {
   return (
-    <DataRow className="tourtois-settings-row">
+    <DataRow
+      className={
+        detailWrap
+          ? "tourtois-settings-row tourtois-settings-row-wrap"
+          : "tourtois-settings-row"
+      }
+    >
       {icon === undefined ? null : (
         <span className="tourtois-settings-row-icon" aria-hidden="true">
           {icon}

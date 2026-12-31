@@ -63,7 +63,10 @@ export type WebsiteDirectory = Readonly<{
     chat: readonly string[];
     check: readonly string[];
   }>;
+  /** Raw directory names, including Agents on saved websites. */
   agents: readonly WebsiteAgent[];
+  /** Only Agents this host permits for a new website. */
+  createAgents: readonly WebsiteAgent[];
   sites: readonly WebsiteSite[];
 }>;
 
@@ -234,6 +237,7 @@ export function createOysterWebsiteChannelsPort(
         embedOrigin: wire.embedOrigin,
         missing: wire.missing,
         agents: wire.agents,
+        createAgents: wire.agents,
         sites: wire.websites,
       };
     },
@@ -298,6 +302,7 @@ export function WebsiteChannels({
   copy,
   assistant,
   siteNotice,
+  siteWarning,
   children,
 }: {
   port: WebsiteChannelsPort;
@@ -306,6 +311,8 @@ export function WebsiteChannels({
   assistant?: (done: () => void, cancel: () => void) => ReactNode;
   /** A host's note under one website, such as an Agent delivery state. */
   siteNotice?: (site: WebsiteSite) => ReactNode;
+  /** Host refusal shown even while the website's setup details are closed. */
+  siteWarning?: (site: WebsiteSite) => ReactNode;
   /** Further sections the host keeps under the websites. */
   children?: ReactNode;
 }) {
@@ -319,7 +326,8 @@ export function WebsiteChannels({
   const [guided, setGuided] = useState(false);
   const [createdSite, setCreatedSite] = useState<string | null>(null);
   const [openSite, setOpenSite] = useState<string | null>(null);
-  const agents = directory.data?.agents ?? [];
+  const agents = directory.data?.createAgents ?? [];
+  const savedAgents = directory.data?.agents ?? [];
   const mayAdd = agents.length > 0 || assistant !== undefined;
   return (
     <section
@@ -385,6 +393,7 @@ export function WebsiteChannels({
                 copy={copy}
                 site={site}
                 notice={siteNotice?.(site)}
+                warning={siteWarning?.(site)}
                 embedOrigin={directory.data.embedOrigin}
                 hostKind={directory.data.missing.host}
                 missing={[
@@ -399,7 +408,7 @@ export function WebsiteChannels({
                   setOpenSite(open ? site.bindingId : null);
                 }}
                 agentName={
-                  agents.find((agent) => agent.agentId === site.agentId)
+                  savedAgents.find((agent) => agent.agentId === site.agentId)
                     ?.name ?? "Unavailable Agent"
                 }
               />
@@ -698,6 +707,7 @@ function WebsiteRow({
   copy,
   site,
   notice,
+  warning,
   embedOrigin,
   hostKind,
   missing,
@@ -710,6 +720,7 @@ function WebsiteRow({
   copy: WebsiteChannelsCopy;
   site: WebsiteSite;
   notice: ReactNode;
+  warning: ReactNode;
   embedOrigin: string;
   hostKind: WebsiteHostKind;
   /** Host settings this website needs before a visitor can chat. */
@@ -747,7 +758,8 @@ function WebsiteRow({
   const { origins, siteKey, turnstile } = site.selector;
   const snippet = websiteEmbedSnippet(embedOrigin, siteKey);
   const active = site.lifecycle === "active";
-  const closed = active && missing.length > 0;
+  const missingSettings = active && missing.length > 0;
+  const closed = missingSettings || Boolean(warning);
   const hosts = origins.map(siteHost).join(", ");
   return (
     <DataRow className="tourtois-website-row">
@@ -777,7 +789,10 @@ function WebsiteRow({
             {open ? "Close" : "Set up"}
           </Button>
         </div>
-        {closed ? <MissingSettings host={hostKind} names={missing} /> : null}
+        {warning}
+        {missingSettings ? (
+          <MissingSettings host={hostKind} names={missing} />
+        ) : null}
         {open ? (
           <div
             className="tourtois-connector-row-details tourtois-website-guide"

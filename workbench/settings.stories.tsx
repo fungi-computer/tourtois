@@ -245,6 +245,7 @@ const channelsWebsitePort: WebsiteChannelsPort = {
       embedOrigin: "https://my-oyster.example",
       missing: { host: "cloudflare", chat: [], check: [] },
       agents: channelsFixtureAgents,
+      createAgents: channelsFixtureAgents,
       sites: [channelsFixtureSite],
     }),
   create: () => Promise.resolve(channelsFixtureSite),
