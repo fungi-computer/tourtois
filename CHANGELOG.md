@@ -1,5 +1,29 @@
 # @fungi.computer/tourtois
 
+## 0.60.0
+
+### Minor Changes
+
+- Changes since 0.59.3:
+
+  - fix(credits): refresh open cards with the shared balance
+  - fix(credits): bind previews to approval authority and clarify costs
+  - feat(credits): preview open approval ceilings in the credit bar
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.64.0
+  - @fungi.computer/approvals@0.10.0
+  - @fungi.computer/caps@0.31.0
+  - @fungi.computer/nacre@0.28.0
+  - @fungi.computer/parakeet@0.39.0
+  - @fungi.computer/session-wire@0.3.7
+
 ## 0.59.3
 
 ### Patch Changes
