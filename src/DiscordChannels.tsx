@@ -18,7 +18,7 @@ import { Prose } from "@fungi.computer/caps/components/prose";
 import { Status } from "@fungi.computer/caps/components/status";
 import { Sigil } from "@fungi.computer/sigils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as z from "zod";
@@ -264,7 +264,13 @@ const portalUrl = "https://discord.com/developers/applications";
  * Agent members talk to, add `/ask` to your servers and pause it. Sits under
  * the Website section of Channels, in the same shape.
  */
-export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
+export function DiscordChannels({
+  port,
+  bindingNotice,
+}: {
+  port: DiscordChannelsPort;
+  bindingNotice?: (binding: DiscordBinding) => ReactNode;
+}) {
   const directory = useQuery({
     queryKey: tourtoisQueryKeys.discordChannels(port.scope),
     retry: false,
@@ -345,6 +351,7 @@ export function DiscordChannels({ port }: { port: DiscordChannelsPort }) {
                 <DiscordRow
                   key={binding.bindingId}
                   port={port}
+                  notice={bindingNotice?.(binding)}
                   binding={binding}
                   interactionsOrigin={directory.data.interactionsOrigin}
                   open={openBinding === binding.bindingId}
@@ -395,6 +402,7 @@ function DiscordRow({
   open,
   justCreated,
   onOpenChange,
+  notice,
 }: {
   port: DiscordChannelsPort;
   binding: DiscordBinding;
@@ -403,6 +411,7 @@ function DiscordRow({
   open: boolean;
   justCreated: boolean;
   onOpenChange: (open: boolean) => void;
+  notice?: ReactNode;
 }) {
   const cache = useQueryClient();
   const guideId = useId();
@@ -448,6 +457,7 @@ function DiscordRow({
   return (
     <DataRow>
       <div className="tourtois-connector-row grid gap-md">
+        {notice}
         <div className="tourtois-website-summary">
           <Sigil name="agent" size={28} />
           <div className="min-w-0 flex-1">

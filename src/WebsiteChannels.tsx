@@ -1,3 +1,4 @@
+import { OUTSIDE_INSTRUCTIONS_NOTICE } from "@fungi.computer/agar/settings";
 import {
   SettingsEmpty,
   SettingsPageHead,
@@ -678,6 +679,7 @@ function AddWebsite({
             </Button>
           ) : null}
           {cost === undefined ? null : <p className="text-sm">{cost}</p>}
+          <p className="text-sm">{OUTSIDE_INSTRUCTIONS_NOTICE}</p>
           <Button
             type="submit"
             loading={create.isPending}
