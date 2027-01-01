@@ -198,14 +198,15 @@ function arrangeDesktop(
 }
 
 /**
- * The Apps a restore may open: none yet while the Team's Computers are still
- * being read, because each window's launch names whether the Team has any.
+ * The Apps a restore may open: none until the Team's Computers are known.
+ * Loading or a failed inventory must not consume the saved window set as empty;
+ * the existing window session keeps it until an explicit Retry succeeds.
  */
 function restorableApps<App>(
   apps: readonly App[] | undefined,
-  computersLoading: boolean,
+  computersUnavailable: boolean,
 ): readonly App[] | undefined {
-  return computersLoading ? undefined : apps;
+  return computersUnavailable ? undefined : apps;
 }
 
 export type AppWorkbenchProps = Readonly<{
@@ -216,12 +217,6 @@ export type AppWorkbenchProps = Readonly<{
   computersUnavailable: boolean;
   /** Why the Computers are unavailable, when they are. */
   computersUnread?: ComputersUnread | undefined;
-  /**
-   * The Team's Computers are still being read. Each window's launch names
-   * whether the Team has Computers, so restored windows wait for the answer
-   * rather than open with "unknown" and reopen once it arrives.
-   */
-  computersLoading: boolean;
   paneLayerRef: RefObject<HTMLDivElement>;
   phone: boolean;
   extraPanes?: (context: {
@@ -321,7 +316,6 @@ export function AppWorkbench({
   computers,
   computersUnavailable,
   computersUnread,
-  computersLoading,
   extraPanes,
   initialFocusId,
   onLayoutChange,
@@ -1307,7 +1301,7 @@ export function AppWorkbench({
     setup: platform.setup,
     storage: desktopStorage,
     manager: appWindows,
-    apps: restorableApps(listedApps, computersLoading),
+    apps: restorableApps(listedApps, computersUnavailable),
     launchFor: (app) => launchFor(app),
     snapshot: {
       tiled: mode === "tiled",

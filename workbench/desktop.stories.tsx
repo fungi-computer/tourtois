@@ -23,6 +23,9 @@ import {
 import { useAppWindowManager } from "../src/useAppWindowManager.js";
 import { attachWindowComputer } from "../src/app-launch.js";
 import { Desktop } from "./desktop-frame.js";
+import { readWorkbenchComputers } from "../src/shell-host.js";
+import { workbenchComputers } from "./host-ports.js";
+import { workbenchComputerDirectorySchema } from "@fungi.computer/nacre/workbench-directory";
 import { TeamCreditSource } from "../src/team-credit-meter.js";
 import "./workbench.css";
 
@@ -557,3 +560,37 @@ export const ConcurrentSession: Story = () => (
   <Desktop fixture={concurrentSession.fixture} clean />
 );
 ConcurrentSession.msw = concurrentSession.handlers;
+
+const silentComputers = createDesktopFixture("computer-choice");
+/** Only computers() is silent: the real desktop, App mount and Prints keep running. */
+export const SilentComputerInventory: Story = () => {
+  const endpoint = new URLSearchParams(location.search).get(
+    "computerInventoryUrl",
+  );
+  return (
+    <Desktop
+      fixture={silentComputers}
+      computersReader={(signal) =>
+        endpoint === null
+          ? workbenchComputers(signal)
+          : readWorkbenchComputers(
+              {
+                computers: async ({ limit, offset }) => {
+                  const url = new URL(endpoint);
+                  url.searchParams.set("limit", String(limit));
+                  url.searchParams.set("offset", String(offset));
+                  const response = await fetch(url, { signal });
+                  if (!response.ok)
+                    throw new Error("The Computer inventory could not be read");
+                  return workbenchComputerDirectorySchema.parse(
+                    await response.json(),
+                  );
+                },
+              },
+              signal,
+            )
+      }
+    />
+  );
+};
+SilentComputerInventory.msw = silentComputers.handlers;
