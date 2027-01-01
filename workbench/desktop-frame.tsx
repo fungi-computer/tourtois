@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
 import { toast } from "@fungi.computer/caps/components/toaster";
-import { TeamTourtois } from "../src/TeamDesktop.js";
+import { TeamTourtois, type TeamTourtoisProps } from "../src/TeamDesktop.js";
 import { tourtoisLaunchers } from "../src/desktop/own-launchers.js";
 import { AppSurfaceHostProvider } from "../src/app-surface.js";
 import {
@@ -21,6 +21,7 @@ import "./workbench.css";
 
 export function Desktop({
   fixture,
+  computersReader = workbenchComputers,
   setup,
   demo = false,
   noticeProof = false,
@@ -31,6 +32,7 @@ export function Desktop({
   teamName = "Local workbench",
 }: {
   fixture: ReturnType<typeof createDesktopFixture>;
+  computersReader?: TeamTourtoisProps["computersReader"];
   /** The Team's setup status; a first launch opens Grove while it is pending. */
   setup?: WorkbenchSetupPort;
   demo?: boolean;
@@ -88,7 +90,7 @@ export function Desktop({
             agentsReader={workbenchAgents}
             workWatch={workbenchWork}
             directoryReader={workbenchDirectory}
-            computersReader={workbenchComputers}
+            computersReader={computersReader}
             desktopStorage={fixture.storage}
             desktopMethods={fixture.methods}
             gills={fixture.gills}

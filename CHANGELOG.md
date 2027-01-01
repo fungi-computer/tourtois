@@ -1,5 +1,20 @@
 # @fungi.computer/tourtois
 
+## 0.60.12
+
+### Patch Changes
+
+- Changes since 0.60.11:
+
+  - fix(prints): admit picture reads and preserve pending windows
+  - fix(prints): keep unread Computers distinct from an empty library
+
+- Updated dependencies
+  - @fungi.computer/agar@0.69.1
+  - @fungi.computer/nacre@0.28.9
+  - @fungi.computer/parakeet@0.39.12
+  - @fungi.computer/session-wire@0.3.17
+
 ## 0.60.11
 
 ### Patch Changes

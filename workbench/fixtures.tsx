@@ -1253,19 +1253,37 @@ function createFixtureHost(
         initialLaunch.appId === "trellis"
           ? memoryDraftStore(emptyDraft(), {})
           : null;
-      const prints =
-        initialLaunch.appId === "prints"
-          ? createPrintsFixture(
-              "studio",
-              () => {
-                throw new Error(
-                  "Cross-app file handoff is not connected in this local workbench.",
-                );
-              },
-              "workbench-laptop",
-              hero ? { status, imageCount: 16, wall: true } : { status },
-            )
-          : null;
+      const createPrints = (launch: AppLaunchDescriptor) => {
+        if (launch.appId !== "prints") return null;
+        const selected = computerChoice
+          ? launchComputerId(launch.href)
+          : "workbench-laptop";
+        const offered = new URL(launch.href, location.origin).searchParams.get(
+          "teamHasComputers",
+        );
+        const capture: Parameters<typeof createPrintsFixture>[3] = { status };
+        if (hero) {
+          capture.imageCount = 16;
+          capture.wall = true;
+        }
+        if (computerChoice) {
+          capture.imageCount = 3;
+          capture.computerSelected = selected !== null;
+          capture.teamHasComputers =
+            offered === "true" ? true : offered === "false" ? false : null;
+        }
+        return createPrintsFixture(
+          "studio",
+          () => {
+            throw new Error(
+              "Cross-app file handoff is not connected in this local workbench.",
+            );
+          },
+          selected ?? "workbench-laptop",
+          capture,
+        );
+      };
+      let prints = createPrints(initialLaunch);
       const grove =
         initialLaunch.appId === "grove"
           ? createGroveFixture(
@@ -1371,6 +1389,10 @@ function createFixtureHost(
           if (inkcap && computerChoice) {
             inkcap.connection.app.dispose();
             inkcap = createInkcap(nextLaunch);
+          }
+          if (prints && computerChoice) {
+            prints.dispose();
+            prints = createPrints(nextLaunch);
           }
           grove?.updateOpenRequest(nextLaunch.openRequest);
           render();

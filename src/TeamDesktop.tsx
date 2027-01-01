@@ -17,6 +17,9 @@ import type { TeamAgentFace } from "./top-bar-agent.js";
 import type { AppStorage } from "@fungi.computer/agar/storage";
 import type { DesktopGillTransport } from "./desktop/row-gill.js";
 import type { AppOpenInput } from "@fungi.computer/agar/apps";
+import { answerWithin } from "@fungi.computer/cairn/deadline";
+import { failureNotice } from "@fungi.computer/agar/notices";
+import { clearDesktopNotice, reportDesktopNotice } from "./desktop-notices.js";
 
 export type TeamTourtoisProps = Readonly<{
   teamId: string;
@@ -118,10 +121,32 @@ export function TeamTourtois({
       stopSetup?.();
     };
   }, [platform, queryClient, teamId]);
-  const { data, isError, isLoading } = useQuery({
+  const { data, isError, isLoading, error, refetch } = useQuery({
     queryKey: tourtoisQueryKeys.workbenchComputers(teamId),
-    queryFn: ({ signal }) => computersReader(signal),
+    queryFn: ({ signal }) =>
+      answerWithin(
+        { service: "The Computer list", ms: 20_000, signal },
+        computersReader,
+      ),
+    retry: false,
   });
+  useEffect(() => {
+    const key = "computer-inventory";
+    if (isError)
+      reportDesktopNotice(
+        failureNotice("Your Computers could not be loaded", error, {
+          key,
+          actions: [{ id: "retry", label: "Retry" }],
+        }),
+        () => {
+          void refetch();
+        },
+      );
+    else clearDesktopNotice(key);
+    return () => {
+      clearDesktopNotice(key);
+    };
+  }, [isError, error, refetch]);
   return (
     <main className="tourtois-shell" data-tourtois-shell>
       <TourtoisLayers>
@@ -147,7 +172,6 @@ export function TeamTourtois({
               computers={data ?? []}
               computersUnavailable={isLoading || isError}
               computersUnread={computersUnread(isLoading, isError)}
-              computersLoading={isLoading}
               onLayoutChange={phone ? undefined : setTiled}
               platform={platform}
               desktopStorage={desktopStorage}

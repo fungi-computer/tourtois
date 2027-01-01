@@ -1110,6 +1110,12 @@ export function useWindowSession<App extends RestorableApp>(
                 latest.current.onError(message);
               })
             : "none";
+        // Inventory may have failed while storage or setup was answering.
+        // Keep the read/pending session and saving gate intact until Retry.
+        if (latest.current.apps === undefined) {
+          started.current = false;
+          return;
+        }
         const { current, onboarding } = prepareFirstLaunch(status);
         const stored = sessionForRestore(
           read,
@@ -1128,11 +1134,12 @@ export function useWindowSession<App extends RestorableApp>(
         latest.current.onError(
           failureMessage("Your open windows could not be restored", cause),
         );
-      } finally {
-        pendingStored.current = null;
-        setLoaded(true);
-        setRestored(true);
       }
+      // A deferred restore returned above: only a completed attempt enables
+      // ordinary saves and drops the pending stored layout.
+      pendingStored.current = null;
+      setLoaded(true);
+      setRestored(true);
     })();
   }, [ready, store]);
   // The arrangement last handed to the store: at first, the stored one.
