@@ -1,5 +1,25 @@
 # @fungi.computer/tourtois
 
+## 0.60.17
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.69.3
+  - @fungi.computer/approvals@0.10.3
+  - @fungi.computer/cairn@0.1.4
+  - @fungi.computer/parakeet@0.39.16
+  - @fungi.computer/nacre@0.28.12
+  - @fungi.computer/session-wire@0.3.20
+  - @fungi.computer/ear-tag@0.3.8
+  - @fungi.computer/puffball@0.31.2
+  - @fungi.computer/sprite@0.2.8
+  - @fungi.computer/caps@0.31.0
+  - @fungi.computer/sprite-zdog@0.4.1
+
 ## 0.60.16
 
 ### Patch Changes
